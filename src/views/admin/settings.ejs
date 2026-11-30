@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= locals.title || 'Settings — DevRelay' %></title>
+  <link rel="stylesheet" href="/css/bootstrap.min.css">
+  <style>
+    body { min-height: 100vh; display: flex; flex-direction: column; background-color: #fdfdfd; }
+    .main-wrapper { display: flex; flex: 1; }
+    .content-area { flex: 1; padding: 2rem; }
+  </style>
+</head>
+<body>
+  <%- include('../partials/navbar') %>
+
+  <div class="main-wrapper">
+    <%- include('../partials/sidebar') %>
+
+    <main class="content-area">
+      <%- include('../partials/flash') %>
+
+      <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
+        <div>
+          <h2 class="h3 fw-bold mb-0">Settings &amp; Operations</h2>
+          <p class="text-muted small mb-0">System configuration overview, cache recovery, and admin credentials.</p>
+        </div>
+      </div>
+
+      <div class="row g-4">
+        <!-- Runtime Configuration -->
+        <div class="col-lg-6">
+          <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white border-bottom py-3">
+              <h5 class="card-title mb-0">Runtime Configuration</h5>
+            </div>
+            <div class="card-body">
+              <p class="small text-muted mb-3">
+                Read-only runtime parameters loaded from environment variables. DevRelay persists no settings collection in MongoDB (ADR 0001).
+              </p>
+              <ul class="list-group list-group-flush small">
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                  <span>MongoDB Connection</span>
+                  <span class="badge <%= health.mongodb === 'up' ? 'bg-success' : 'bg-danger' %>"><%= health.mongodb.toUpperCase() %></span>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                  <span>Redis Connection</span>
+                  <span class="badge <%= health.redis === 'up' ? 'bg-success' : 'bg-danger' %>"><%= health.redis.toUpperCase() %></span>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                  <span>Config Cache Prefix</span>
+                  <code><%= runtimeConfig.redisCachePrefix %></code>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                  <span>Config Cache Sensitive TTL</span>
+                  <strong><%= runtimeConfig.cacheTtlSensitiveSeconds %>s</strong>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                  <span>Config Cache Standard TTL</span>
+                  <strong><%= runtimeConfig.cacheTtlStandardSeconds %>s</strong>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                  <span>Queue Worker Concurrency</span>
+                  <strong><%= runtimeConfig.queueConcurrency %></strong>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                  <span>Provider Request Timeout</span>
+                  <strong><%= runtimeConfig.providerTimeoutMs %>ms</strong>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                  <span>Max Payload Size</span>
+                  <strong><%= runtimeConfig.notificationMaxBodyBytes %> bytes (16 KB)</strong>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                  <span>Project API Rate Limit</span>
+                  <strong><%= runtimeConfig.rateLimitProjectPerMinute %> req / min</strong>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                  <span>Unauth API Rate Limit</span>
+                  <strong><%= runtimeConfig.rateLimitUnauthPerMinute %> req / min</strong>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                  <span>Admin Login Rate Limit</span>
+                  <strong><%= runtimeConfig.rateLimitLoginPer15Min %> attempts / 15 min</strong>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cache Recovery & Password -->
+        <div class="col-lg-6">
+          <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white border-bottom py-3">
+              <h5 class="card-title mb-0">Configuration Cache</h5>
+            </div>
+            <div class="card-body">
+              <p class="small text-muted mb-3">
+                DevRelay caches projects, integrations, and routing matrices in Redis under prefix <code>devrelay:config:v1:*</code>. Flushing the configuration cache forces a clean reload from MongoDB.
+              </p>
+              <div class="alert alert-info py-2 px-3 small mb-3">
+                <strong>Safety Guarantee:</strong> Strictly scans and deletes keys matching <code>devrelay:config:v1:*</code>. Never issues <code>FLUSHDB</code> or <code>FLUSHALL</code>; sessions, rate limits, and BullMQ queues remain untouched.
+              </div>
+              <form action="/admin/settings/flush-cache" method="POST">
+                <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+                <button type="submit" class="btn btn-outline-warning">
+                  Flush Config Cache
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <div class="card shadow-sm border-0">
+            <div class="card-header bg-white border-bottom py-3">
+              <h5 class="card-title mb-0">Change Admin Password</h5>
+            </div>
+            <div class="card-body">
+              <form action="/admin/settings/password" method="POST">
+                <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+                <div class="mb-3">
+                  <label for="currentPassword" class="form-label small fw-bold">Current Password</label>
+                  <input type="password" class="form-control form-control-sm" id="currentPassword" name="currentPassword" required>
+                </div>
+                <div class="mb-3">
+                  <label for="newPassword" class="form-label small fw-bold">New Password (min 8 chars)</label>
+                  <input type="password" class="form-control form-control-sm" id="newPassword" name="newPassword" minlength="8" required>
+                </div>
+                <div class="mb-3">
+                  <label for="confirmPassword" class="form-label small fw-bold">Confirm New Password</label>
+                  <input type="password" class="form-control form-control-sm" id="confirmPassword" name="confirmPassword" minlength="8" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">Update Password</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <%- include('../partials/footer') %>
+</body>
+</html>

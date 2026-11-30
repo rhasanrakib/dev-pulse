@@ -44,6 +44,10 @@ export class RedisService implements OnModuleInit, OnApplicationShutdown {
     this.isFaultInjected = fault;
   }
 
+  isFaulty(): boolean {
+    return this.isFaultInjected;
+  }
+
   async ping(): Promise<string> {
     if (this.isFaultInjected) {
       throw new Error('Injected Redis fault');
