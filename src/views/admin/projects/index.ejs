@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/navbar') %>
+
+  <div class="main-wrapper">
+    <%- include('../../partials/sidebar') %>
+
+    <main class="content-area">
+      <%- include('../../partials/flash') %>
+
+      <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
+        <div>
+          <h2 class="h3 fw-bold mb-0">Projects</h2>
+          <p class="text-muted small mb-0">Manage client applications, structured API keys, and IP allowlists.</p>
+        </div>
+        <div>
+          <a href="/admin/projects/new" class="btn btn-primary">+ New Project</a>
+        </div>
+      </div>
+
+      <!-- Search & Filters -->
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body py-3">
+          <form method="GET" action="/admin/projects" class="row g-2 align-items-center">
+            <div class="col-auto flex-grow-1">
+              <input type="text" name="q" class="form-control" placeholder="Search by name, slug, or description..." value="<%= searchQuery %>">
+            </div>
+            <div class="col-auto">
+              <button type="submit" class="btn btn-outline-secondary">Search</button>
+              <% if (searchQuery) { %>
+                <a href="/admin/projects" class="btn btn-link text-muted">Clear</a>
+              <% } %>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Projects Table -->
+      <div class="card shadow-sm border-0">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Name / Slug</th>
+                <th>Status</th>
+                <th>API Key ID</th>
+                <th>Allowed IPs</th>
+                <th>Created</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (projects.length === 0) { %>
+                <tr>
+                  <td colspan="6" class="text-center py-4 text-muted">
+                    No projects found. <a href="/admin/projects/new">Create one now</a>.
+                  </td>
+                </tr>
+              <% } else { %>
+                <% projects.forEach(function(p) { %>
+                  <tr>
+                    <td>
+                      <a href="/admin/projects/<%= p._id %>" class="fw-bold text-decoration-none text-dark">
+                        <%= p.name %>
+                      </a>
+                      <div class="small text-muted font-monospace"><%= p.slug %></div>
+                    </td>
+                    <td>
+                      <% if (p.enabled) { %>
+                        <span class="badge bg-success">Active</span>
+                      <% } else { %>
+                        <span class="badge bg-secondary">Disabled</span>
+                      <% } %>
+                    </td>
+                    <td>
+                      <% if (p.apiKeyId) { %>
+                        <code class="text-dark bg-light px-2 py-1 rounded">dr_live_<%= p.apiKeyId %>...</code>
+                      <% } else { %>
+                        <span class="badge bg-warning text-dark">Revoked</span>
+                      <% } %>
+                    </td>
+                    <td>
+                      <% if (p.allowedIps && p.allowedIps.length > 0) { %>
+                        <span class="badge bg-info text-dark"><%= p.allowedIps.length %> restricted</span>
+                      <% } else { %>
+                        <span class="badge bg-light text-secondary border">Unrestricted</span>
+                      <% } %>
+                    </td>
+                    <td class="small text-muted">
+                      <%= new Date(p.createdAt).toLocaleDateString() %>
+                    </td>
+                    <td class="text-end">
+                      <a href="/admin/projects/<%= p._id %>" class="btn btn-sm btn-outline-primary me-1">View</a>
+                      <a href="/admin/projects/<%= p._id %>/edit" class="btn btn-sm btn-outline-secondary">Edit</a>
+                    </td>
+                  </tr>
+                <% }); %>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <%- include('../../partials/footer') %>
+</body>
+</html>

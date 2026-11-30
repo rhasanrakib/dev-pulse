@@ -1,12 +1,26 @@
-<% if (flash && flash.error) { %>
+<% if (locals.flash && flash.error) { %>
   <div class="alert alert-danger alert-dismissible fade show" role="alert">
     <%= flash.error %>
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
   </div>
 <% } %>
-<% if (flash && flash.success) { %>
+<% if (locals.flash && flash.warning) { %>
+  <div class="alert alert-warning alert-dismissible fade show" role="alert">
+    <%= flash.warning %>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+  </div>
+<% } %>
+<% if (locals.flash && flash.success) { %>
   <div class="alert alert-success alert-dismissible fade show" role="alert">
     <%= flash.success %>
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+  </div>
+<% } %>
+<% if (locals.flash && flash.apiKey) { %>
+  <div class="alert alert-info border-info shadow-sm" role="alert">
+    <div class="fw-bold mb-1">One-Time API Key (copy now — it will never be shown again):</div>
+    <div class="p-2 bg-dark text-light rounded api-key-box">
+      <code class="text-warning" id="one-time-api-key"><%= flash.apiKey %></code>
+    </div>
   </div>
 <% } %>

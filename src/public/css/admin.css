@@ -1,0 +1,50 @@
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #fdfdfd;
+}
+
+body.login-page {
+  background-color: #f8f9fa;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 2rem;
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  background: #ffffff;
+}
+
+.main-wrapper {
+  display: flex;
+  flex: 1;
+}
+
+.content-area {
+  flex: 1;
+  padding: 2rem;
+  min-width: 0;
+}
+
+.sidebar-nav {
+  width: 240px;
+}
+
+.api-key-box {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  word-break: break-all;
+}
+
+.matrix-table th.integration-col,
+.matrix-table td.integration-cell {
+  min-width: 150px;
+  text-align: center;
+  vertical-align: middle;
+}

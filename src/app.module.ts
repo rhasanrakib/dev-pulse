@@ -8,6 +8,7 @@ import { HealthModule } from './health/health.module';
 import { AdminAuthModule } from './admin-auth/admin-auth.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { SettingsModule } from './settings/settings.module';
+import { ProjectsModule } from './projects/projects.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { SettingsModule } from './settings/settings.module';
     AdminAuthModule,
     DashboardModule,
     SettingsModule,
+    ProjectsModule,
   ],
 })
 export class AppModule {}

@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/navbar') %>
+
+  <div class="main-wrapper">
+    <%- include('../../partials/sidebar') %>
+
+    <main class="content-area">
+      <%- include('../../partials/flash') %>
+
+      <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
+        <div>
+          <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1 small">
+              <li class="breadcrumb-item"><a href="/admin/projects" class="text-decoration-none">Projects</a></li>
+              <li class="breadcrumb-item active" aria-current="page"><%= project.name %></li>
+            </ol>
+          </nav>
+          <div class="d-flex align-items-center gap-2">
+            <h2 class="h3 fw-bold mb-0"><%= project.name %></h2>
+            <% if (project.enabled) { %>
+              <span class="badge bg-success">Active</span>
+            <% } else { %>
+              <span class="badge bg-secondary">Disabled</span>
+            <% } %>
+          </div>
+          <div class="font-monospace text-muted small mt-1">slug: <%= project.slug %></div>
+        </div>
+        <div class="d-flex gap-2">
+          <form action="/admin/projects/<%= project._id %>/toggle" method="POST" class="d-inline">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn btn-outline-<%= project.enabled ? 'warning' : 'success' %>">
+              <%= project.enabled ? 'Disable Project' : 'Enable Project' %>
+            </button>
+          </form>
+          <a href="/admin/projects/<%= project._id %>/edit" class="btn btn-outline-secondary">Edit Details</a>
+        </div>
+      </div>
+
+      <div class="row g-4">
+        <!-- Project Metadata & Overview -->
+        <div class="col-lg-7">
+          <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white border-bottom py-3">
+              <h5 class="card-title mb-0">Project Overview</h5>
+            </div>
+            <div class="card-body">
+              <div class="mb-3">
+                <label class="text-muted small fw-bold">Description</label>
+                <p class="mb-0"><%= project.description || 'No description provided.' %></p>
+              </div>
+              <div class="row g-3">
+                <div class="col-sm-6">
+                  <label class="text-muted small fw-bold">Project ID</label>
+                  <div class="font-monospace small"><%= project._id %></div>
+                </div>
+                <div class="col-sm-6">
+                  <label class="text-muted small fw-bold">Created</label>
+                  <div class="small"><%= new Date(project.createdAt).toLocaleString() %></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- IP Allowlist -->
+          <div class="card shadow-sm border-0">
+            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+              <h5 class="card-title mb-0">IP / CIDR Allowlist</h5>
+              <span class="badge bg-<%= project.allowedIps.length > 0 ? 'info text-dark' : 'light text-secondary border' %>">
+                <%= project.allowedIps.length > 0 ? `${project.allowedIps.length} entries` : 'Unrestricted' %>
+              </span>
+            </div>
+            <div class="card-body">
+              <% if (project.allowedIps.length === 0) { %>
+                <p class="text-muted small mb-0">
+                  No IP restrictions configured. Requests with a valid API key will be accepted from any client IP address.
+                </p>
+              <% } else { %>
+                <ul class="list-group list-group-flush font-monospace small">
+                  <% project.allowedIps.forEach(function(ip) { %>
+                    <li class="list-group-item px-0 py-2"><%= ip %></li>
+                  <% }); %>
+                </ul>
+              <% } %>
+            </div>
+          </div>
+        </div>
+
+        <!-- API Key Operations & Danger Zone -->
+        <div class="col-lg-5">
+          <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white border-bottom py-3">
+              <h5 class="card-title mb-0">API Key Management</h5>
+            </div>
+            <div class="card-body">
+              <% if (project.apiKeyId) { %>
+                <div class="mb-3">
+                  <label class="text-muted small fw-bold">Active Key ID</label>
+                  <div><code class="fs-6">dr_live_<%= project.apiKeyId %>...</code></div>
+                  <div class="small text-muted mt-1">Status: <span class="badge bg-success">Active</span></div>
+                </div>
+                <hr>
+                <div class="mb-3">
+                  <h6 class="fw-bold small mb-1">Rotate API Key</h6>
+                  <p class="text-muted small mb-2">
+                    Generates a new key and immediately invalidates the existing key in MongoDB and Redis.
+                  </p>
+                  <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#rotateKeyModal">
+                    Rotate API Key
+                  </button>
+                </div>
+                <hr>
+                <div>
+                  <h6 class="fw-bold small mb-1">Revoke API Key</h6>
+                  <p class="text-muted small mb-2">
+                    Revokes the key without deleting the project. All incoming API calls will be rejected until regenerated.
+                  </p>
+                  <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#revokeKeyModal">
+                    Revoke API Key
+                  </button>
+                </div>
+              <% } else { %>
+                <div class="alert alert-warning py-2 mb-3 small">
+                  <strong>API Key Revoked:</strong> This project currently has no active API key.
+                </div>
+                <form action="/admin/projects/<%= project._id %>/regenerate-key" method="POST">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button type="submit" class="btn btn-sm btn-primary">
+                    Generate New API Key
+                  </button>
+                </form>
+              <% } %>
+            </div>
+          </div>
+
+          <!-- Danger Zone -->
+          <div class="card shadow-sm border-danger">
+            <div class="card-header bg-danger text-white py-3">
+              <h5 class="card-title mb-0 fs-6">Danger Zone</h5>
+            </div>
+            <div class="card-body">
+              <p class="text-muted small mb-3">
+                Hard delete this project. Associated notification types and routes will be removed permanently.
+              </p>
+              <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deleteProjectModal">
+                Delete Project Permanently
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rotate Key Modal -->
+      <div class="modal fade" id="rotateKeyModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title">Rotate API Key</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body small">
+              Rotating the API key will immediately invalidate <code>dr_live_<%= project.apiKeyId || '' %>...</code> across MongoDB and Redis. Any clients using it will receive 401 Unauthorized immediately.
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+              <form action="/admin/projects/<%= project._id %>/rotate-key" method="POST" class="d-inline">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-sm btn-warning">Confirm Rotate</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Revoke Key Modal -->
+      <div class="modal fade" id="revokeKeyModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title">Revoke API Key</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body small">
+              Revoking this API key clears credentials from the project. Incoming API requests will fail with 401 until a new key is generated.
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+              <form action="/admin/projects/<%= project._id %>/revoke-key" method="POST" class="d-inline">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-sm btn-danger">Confirm Revoke</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Delete Project Modal -->
+      <div class="modal fade" id="deleteProjectModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+              <h5 class="modal-title">Delete Project</h5>
+              <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body small">
+              Are you sure you want to permanently delete <strong><%= project.name %></strong>? This action cannot be undone.
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+              <form action="/admin/projects/<%= project._id %>/delete" method="POST" class="d-inline">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-sm btn-danger">Delete Permanently</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <%- include('../../partials/footer') %>
+</body>
+</html>

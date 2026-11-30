@@ -1,15 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><%= locals.title || 'Dashboard — DevRelay' %></title>
-  <link rel="stylesheet" href="/css/bootstrap.min.css">
-  <style>
-    body { min-height: 100vh; display: flex; flex-direction: column; background-color: #fdfdfd; }
-    .main-wrapper { display: flex; flex: 1; }
-    .content-area { flex: 1; padding: 2rem; }
-  </style>
+  <%- include('../partials/head') %>
 </head>
 <body>
   <%- include('../partials/navbar') %>
