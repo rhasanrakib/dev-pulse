@@ -88,6 +88,89 @@
               <% } %>
             </div>
           </div>
+
+          <!-- Notification Types -->
+          <div class="card shadow-sm border-0 mt-4">
+            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+              <h5 class="card-title mb-0">Notification Types</h5>
+              <span class="badge bg-primary"><%= (locals.notificationTypes || []).length %> registered</span>
+            </div>
+            <div class="card-body">
+              <div class="table-responsive mb-3">
+                <table class="table table-sm table-hover align-middle mb-0">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Key / Slug</th>
+                      <th>Name</th>
+                      <th>Status</th>
+                      <th class="text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <% if (!locals.notificationTypes || locals.notificationTypes.length === 0) { %>
+                      <tr>
+                        <td colspan="4" class="text-center py-3 text-muted small">
+                          No notification types registered yet for this project.
+                        </td>
+                      </tr>
+                    <% } else { %>
+                      <% notificationTypes.forEach(function(t) { %>
+                        <tr>
+                          <td><code class="text-dark bg-light px-2 py-1 rounded"><%= t.key %></code></td>
+                          <td><%= t.name %></td>
+                          <td>
+                            <% if (t.enabled) { %>
+                              <span class="badge bg-success">Active</span>
+                            <% } else { %>
+                              <span class="badge bg-secondary">Disabled</span>
+                            <% } %>
+                          </td>
+                          <td class="text-end">
+                            <form action="/admin/projects/<%= project._id %>/notification-types/<%= t._id %>/toggle" method="POST" class="d-inline">
+                              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                              <button type="submit" class="btn btn-sm btn-outline-<%= t.enabled ? 'secondary' : 'success' %>">
+                                <%= t.enabled ? 'Disable' : 'Enable' %>
+                              </button>
+                            </form>
+                            <button type="button" class="btn btn-sm btn-outline-primary ms-1" data-bs-toggle="modal" data-bs-target="#editTypeModal-<%= t._id %>">
+                              Edit
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-danger ms-1" data-bs-toggle="modal" data-bs-target="#deleteTypeModal-<%= t._id %>">
+                              Delete
+                            </button>
+                          </td>
+                        </tr>
+                      <% }); %>
+                    <% } %>
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Add Notification Type Form -->
+              <div class="border rounded p-3 bg-light">
+                <h6 class="fw-bold mb-2 small text-uppercase text-secondary">Register Notification Type</h6>
+                <form action="/admin/projects/<%= project._id %>/notification-types" method="POST">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <div class="row g-2 mb-2">
+                    <div class="col-sm-5">
+                      <input type="text" class="form-control form-control-sm font-monospace" name="key" placeholder="Key (e.g. deploy.success)" pattern="^[a-z0-9][a-z0-9._-]{0,63}$" required>
+                    </div>
+                    <div class="col-sm-7">
+                      <input type="text" class="form-control form-control-sm" name="name" placeholder="Friendly Name (e.g. Deploy Success)" required>
+                    </div>
+                  </div>
+                  <div class="row g-2">
+                    <div class="col-sm-9">
+                      <input type="text" class="form-control form-control-sm" name="description" placeholder="Optional description...">
+                    </div>
+                    <div class="col-sm-3 text-end">
+                      <button type="submit" class="btn btn-sm btn-primary w-100">+ Add Type</button>
+                    </div>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- API Key Operations & Danger Zone -->
@@ -219,6 +302,59 @@
           </div>
         </div>
       </div>
+      <!-- Notification Type Edit & Delete Modals -->
+      <% if (locals.notificationTypes && locals.notificationTypes.length > 0) { %>
+        <% notificationTypes.forEach(function(t) { %>
+          <div class="modal fade" id="editTypeModal-<%= t._id %>" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+              <div class="modal-content">
+                <form action="/admin/projects/<%= project._id %>/notification-types/<%= t._id %>" method="POST">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <div class="modal-header">
+                    <h5 class="modal-title">Edit Notification Type: <code><%= t.key %></code></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                  </div>
+                  <div class="modal-body">
+                    <div class="mb-3">
+                      <label class="form-label small fw-bold">Name *</label>
+                      <input type="text" class="form-control form-control-sm" name="name" value="<%= t.name %>" required>
+                    </div>
+                    <div class="mb-3">
+                      <label class="form-label small fw-bold">Description</label>
+                      <input type="text" class="form-control form-control-sm" name="description" value="<%= t.description || '' %>">
+                    </div>
+                  </div>
+                  <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm btn-primary">Save Changes</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal fade" id="deleteTypeModal-<%= t._id %>" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+              <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                  <h5 class="modal-title">Delete Notification Type</h5>
+                  <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body small">
+                  Permanently delete notification type <code><%= t.key %></code> and all associated routes?
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                  <form action="/admin/projects/<%= project._id %>/notification-types/<%= t._id %>/delete" method="POST" class="d-inline">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit" class="btn btn-sm btn-danger">Delete Type</button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+        <% }); %>
+      <% } %>
     </main>
   </div>
 

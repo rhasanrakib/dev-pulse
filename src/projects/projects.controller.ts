@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  forwardRef,
   Get,
+  Inject,
   Param,
   Post,
   Query,
@@ -14,6 +16,7 @@ import { AdminAuthGuard } from '../admin-auth/admin-auth.guard';
 import { CsrfGuard } from '../admin-auth/csrf.guard';
 import { ProjectsService } from './projects.service';
 import { ConfigCacheInvalidationError } from '../cache/config-cache.service';
+import { NotificationTypesService } from '../notification-types/notification-types.service';
 
 function redirectWithSession(req: Request, res: Response, url: string) {
   const session = (req as any).session;
@@ -29,7 +32,11 @@ function redirectWithSession(req: Request, res: Response, url: string) {
 @Controller('admin/projects')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class ProjectsController {
-  constructor(private readonly projectsService: ProjectsService) {}
+  constructor(
+    private readonly projectsService: ProjectsService,
+    @Inject(forwardRef(() => NotificationTypesService))
+    private readonly notificationTypesService: NotificationTypesService,
+  ) {}
 
   @Get()
   async listProjects(
@@ -127,6 +134,9 @@ export class ProjectsController {
       return redirectWithSession(req, res, '/admin/projects');
     }
 
+    const notificationTypes =
+      await this.notificationTypesService.findByProject(id);
+
     return res.render('admin/projects/show', {
       title: `${project.name} - DevRelay`,
       activeNav: 'projects',
@@ -134,6 +144,7 @@ export class ProjectsController {
       csrfToken: session?.csrfToken,
       flash,
       project,
+      notificationTypes: notificationTypes || [],
     });
   }
 
