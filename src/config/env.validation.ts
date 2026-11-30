@@ -1,0 +1,216 @@
+import 'reflect-metadata';
+import { plainToInstance, Transform } from 'class-transformer';
+import {
+  IsBoolean,
+  IsEnum,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Min,
+  MinLength,
+  validateSync,
+} from 'class-validator';
+
+export enum Environment {
+  Development = 'development',
+  Production = 'production',
+  Test = 'test',
+}
+
+export class EnvironmentVariables {
+  @IsEnum(Environment)
+  @IsOptional()
+  NODE_ENV: Environment = Environment.Development;
+
+  @IsInt()
+  @Min(1)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  PORT: number = 3000;
+
+  @IsString()
+  @IsNotEmpty()
+  @IsOptional()
+  TRUST_PROXY: string = 'false';
+
+  @IsString()
+  @IsNotEmpty()
+  MONGODB_URI!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @IsOptional()
+  REDIS_HOST: string = '127.0.0.1';
+
+  @IsInt()
+  @Min(1)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  REDIS_PORT: number = 6379;
+
+  @IsString()
+  @IsOptional()
+  REDIS_PASSWORD?: string;
+
+  @IsInt()
+  @Min(0)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  REDIS_DB: number = 0;
+
+  @IsString()
+  @IsNotEmpty()
+  @IsOptional()
+  REDIS_CACHE_PREFIX: string = 'devrelay:config:v1:';
+
+  @IsString()
+  @IsNotEmpty()
+  @IsOptional()
+  REDIS_BULL_PREFIX: string = 'devrelay:bull';
+
+  @IsString()
+  @IsNotEmpty()
+  @IsOptional()
+  REDIS_SESSION_PREFIX: string = 'devrelay:session:';
+
+  @IsString()
+  @IsNotEmpty()
+  @IsOptional()
+  REDIS_RATELIMIT_PREFIX: string = 'devrelay:ratelimit:';
+
+  @IsInt()
+  @Min(1)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  CACHE_TTL_SENSITIVE_SECONDS: number = 60;
+
+  @IsInt()
+  @Min(1)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  CACHE_TTL_STANDARD_SECONDS: number = 300;
+
+  @IsString()
+  @MinLength(16)
+  SESSION_SECRET!: string;
+
+  @IsInt()
+  @Min(1000)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  SESSION_MAX_AGE_MS: number = 86400000;
+
+  @IsString()
+  @IsNotEmpty()
+  ADMIN_BOOTSTRAP_USERNAME!: string;
+
+  @IsString()
+  @MinLength(8)
+  ADMIN_BOOTSTRAP_PASSWORD!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  ENCRYPTION_KEY!: string;
+
+  @IsString()
+  @MinLength(16)
+  API_KEY_PEPPER!: string;
+
+  @IsInt()
+  @Min(1)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  QUEUE_CONCURRENCY: number = 5;
+
+  @IsInt()
+  @Min(1000)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  PROVIDER_TIMEOUT_MS: number = 10000;
+
+  @IsInt()
+  @Min(1024)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  NOTIFICATION_MAX_BODY_BYTES: number = 16384;
+
+  @IsInt()
+  @Min(1)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  RATE_LIMIT_PROJECT_PER_MINUTE: number = 120;
+
+  @IsInt()
+  @Min(1)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  RATE_LIMIT_UNAUTH_PER_MINUTE: number = 60;
+
+  @IsInt()
+  @Min(1)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  RATE_LIMIT_LOGIN_PER_15MIN: number = 10;
+
+  @IsBoolean()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsOptional()
+  ALLOW_CUSTOM_WEBHOOK_HOSTS: boolean = false;
+}
+
+export function parseEncryptionKey(rawKey: string): Buffer {
+  if (!rawKey) {
+    throw new Error('ENCRYPTION_KEY is required and cannot be empty');
+  }
+
+  // Check if hex-encoded 32-byte key (64 hex characters)
+  if (/^[0-9a-fA-F]{64}$/.test(rawKey)) {
+    return Buffer.from(rawKey, 'hex');
+  }
+
+  // Check if raw 32-byte string
+  const buf = Buffer.from(rawKey, 'utf8');
+  if (buf.length === 32) {
+    return buf;
+  }
+
+  throw new Error(
+    `ENCRYPTION_KEY must be exactly 32 bytes (got ${buf.length} bytes as UTF-8, or 64 hex characters)`,
+  );
+}
+
+export function validateEnvironment(
+  config: Record<string, unknown>,
+): EnvironmentVariables {
+  const validatedConfig = plainToInstance(EnvironmentVariables, config, {
+    enableImplicitConversion: true,
+  });
+
+  const errors = validateSync(validatedConfig, {
+    skipMissingProperties: false,
+  });
+
+  if (errors.length > 0) {
+    const messages = errors
+      .map((err) => Object.values(err.constraints || {}).join(', '))
+      .join('; ');
+    throw new Error(`Environment validation failed: ${messages}`);
+  }
+
+  // Security constraint: Custom webhook hosts must never be enabled in production
+  if (
+    validatedConfig.ALLOW_CUSTOM_WEBHOOK_HOSTS &&
+    validatedConfig.NODE_ENV === Environment.Production
+  ) {
+    throw new Error(
+      'Security error: ALLOW_CUSTOM_WEBHOOK_HOSTS cannot be set to true in production mode',
+    );
+  }
+
+  // Verify encryption key parses cleanly to 32 bytes
+  parseEncryptionKey(validatedConfig.ENCRYPTION_KEY);
+
+  return validatedConfig;
+}
