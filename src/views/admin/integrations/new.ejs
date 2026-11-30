@@ -1,0 +1,77 @@
+<%- include('../../partials/navbar') %>
+
+<div class="container-fluid">
+  <div class="row">
+    <div class="col-auto p-0">
+      <%- include('../../partials/sidebar') %>
+    </div>
+    <main class="col p-4">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+          <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1 small">
+              <li class="breadcrumb-item"><a href="/admin/integrations" class="text-decoration-none">Integrations</a></li>
+              <li class="breadcrumb-item active" aria-current="page">New Integration</li>
+            </ol>
+          </nav>
+          <h1 class="h3 mb-0">Add Integration</h1>
+        </div>
+      </div>
+
+      <%- include('../../partials/flash') %>
+
+      <div class="row">
+        <div class="col-lg-8">
+          <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+              <form action="/admin/integrations" method="POST">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+                <div class="mb-3">
+                  <label for="provider" class="form-label fw-bold">Provider *</label>
+                  <select class="form-select" id="provider" name="provider" required>
+                    <option value="discord">Discord (Webhook)</option>
+                    <option value="slack">Slack (Incoming Webhook)</option>
+                  </select>
+                </div>
+
+                <div class="mb-3">
+                  <label for="name" class="form-label fw-bold">Integration Name *</label>
+                  <input type="text" class="form-control" id="name" name="name" placeholder="e.g. #alerts-eng (Discord) or Production Slack" required>
+                </div>
+
+                <div class="mb-3">
+                  <label for="webhookUrl" class="form-label fw-bold">Webhook URL *</label>
+                  <input type="url" class="form-control font-monospace" id="webhookUrl" name="webhookUrl" placeholder="https://..." required>
+                  <div class="form-text">
+                    Must use HTTPS and target an approved host (<code>discord.com</code> or <code>hooks.slack.com</code>). Credentials are encrypted at rest with AES-256-GCM.
+                  </div>
+                </div>
+
+                <!-- Provider-specific configuration -->
+                <div id="discord-fields" class="border rounded p-3 bg-light mb-4">
+                  <h6 class="fw-bold mb-2 small text-uppercase text-secondary">Discord Optional Overrides</h6>
+                  <div class="mb-2">
+                    <label for="discordUsername" class="form-label small">Bot Username</label>
+                    <input type="text" class="form-control form-control-sm" id="discordUsername" name="discordUsername" placeholder="e.g. DevRelay Bot">
+                  </div>
+                  <div>
+                    <label for="discordAvatarUrl" class="form-label small">Bot Avatar URL</label>
+                    <input type="url" class="form-control form-control-sm" id="discordAvatarUrl" name="discordAvatarUrl" placeholder="https://...">
+                  </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center border-top pt-3">
+                  <a href="/admin/integrations" class="btn btn-outline-secondary">Cancel</a>
+                  <button type="submit" class="btn btn-primary">Save Integration</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<%- include('../../partials/footer') %>
