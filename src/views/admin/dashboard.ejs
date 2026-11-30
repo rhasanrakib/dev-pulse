@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= locals.title || 'Dashboard — DevRelay' %></title>
+  <link rel="stylesheet" href="/css/bootstrap.min.css">
+  <style>
+    body { min-height: 100vh; display: flex; flex-direction: column; background-color: #fdfdfd; }
+    .main-wrapper { display: flex; flex: 1; }
+    .content-area { flex: 1; padding: 2rem; }
+  </style>
+</head>
+<body>
+  <%- include('../partials/navbar') %>
+
+  <div class="main-wrapper">
+    <%- include('../partials/sidebar') %>
+
+    <main class="content-area">
+      <%- include('../partials/flash') %>
+
+      <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
+        <div>
+          <h2 class="h3 fw-bold mb-0">Overview</h2>
+          <p class="text-muted small mb-0">System status and live active configuration metrics.</p>
+        </div>
+      </div>
+
+      <div class="row g-3 mb-4">
+        <div class="col-md-3">
+          <div class="card shadow-sm border-0 border-start border-primary border-4">
+            <div class="card-body">
+              <div class="text-muted small text-uppercase fw-semibold">Projects</div>
+              <h3 class="fw-bold my-1" id="metric-projects"><%= locals.projectCount ?? 0 %></h3>
+              <div class="text-success small fw-medium"><%= locals.enabledProjectCount ?? 0 %> enabled</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card shadow-sm border-0 border-start border-info border-4">
+            <div class="card-body">
+              <div class="text-muted small text-uppercase fw-semibold">Integrations</div>
+              <h3 class="fw-bold my-1" id="metric-integrations"><%= locals.integrationCount ?? 0 %></h3>
+              <div class="text-success small fw-medium"><%= locals.enabledIntegrationCount ?? 0 %> enabled</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card shadow-sm border-0 border-start border-warning border-4">
+            <div class="card-body">
+              <div class="text-muted small text-uppercase fw-semibold">Notification Types</div>
+              <h3 class="fw-bold my-1" id="metric-types"><%= locals.typeCount ?? 0 %></h3>
+              <div class="text-muted small">Registered categories</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card shadow-sm border-0 border-start border-success border-4">
+            <div class="card-body">
+              <div class="text-muted small text-uppercase fw-semibold">Active Routes</div>
+              <h3 class="fw-bold my-1" id="metric-routes"><%= locals.enabledRouteCount ?? 0 %></h3>
+              <div class="text-muted small">Configured routing paths</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white py-3">
+          <h5 class="card-title fw-bold mb-0">Architecture Policy</h5>
+        </div>
+        <div class="card-body">
+          <p class="text-muted mb-0">
+            DevRelay operates under a <strong>strict no-notification-storage architecture</strong>. Notification content, payloads, and individual delivery logs are never persisted in MongoDB. Only live in-flight queue jobs exist temporarily in Redis.
+          </p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <%- include('../partials/footer') %>
+</body>
+</html>

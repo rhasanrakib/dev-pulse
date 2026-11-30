@@ -4,6 +4,8 @@ import { ConfigModule } from './config/config.module';
 import { AppConfigService } from './config/app-config.service';
 import { RedisModule } from './redis/redis.module';
 import { HealthModule } from './health/health.module';
+import { AdminAuthModule } from './admin-auth/admin-auth.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 
 @Module({
   imports: [
@@ -17,6 +19,8 @@ import { HealthModule } from './health/health.module';
     }),
     RedisModule,
     HealthModule,
+    AdminAuthModule,
+    DashboardModule,
   ],
 })
 export class AppModule {}
