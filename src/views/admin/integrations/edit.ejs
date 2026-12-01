@@ -1,11 +1,15 @@
-<%- include('../../partials/navbar') %>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/navbar') %>
 
-<div class="container-fluid">
-  <div class="row">
-    <div class="col-auto p-0">
-      <%- include('../../partials/sidebar') %>
-    </div>
-    <main class="col p-4">
+  <div class="main-wrapper">
+    <%- include('../../partials/sidebar') %>
+
+    <main class="content-area">
       <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
           <nav aria-label="breadcrumb">
@@ -48,16 +52,23 @@
                   </div>
                 </div>
 
+                <%- include('_project-picker', {
+                  projects: projects,
+                  selected: assignedProjectIds,
+                  hint: 'Unticking a Project also deletes its Routes to this Integration.'
+                }) %>
+
                 <% if (integration.provider === 'discord') { %>
                   <div id="discord-fields" class="border rounded p-3 bg-light mb-4">
-                    <h6 class="fw-bold mb-2 small text-uppercase text-secondary">Discord Optional Overrides</h6>
+                    <h6 class="fw-bold mb-2 small text-uppercase text-secondary">Discord Default Bot Identity</h6>
+                  <p class="small text-muted mb-2">Optional. Used when the sending Project has no Discord bot identity of its own (set on the Project).</p>
                     <div class="mb-2">
                       <label for="discordUsername" class="form-label small">Bot Username</label>
-                      <input type="text" class="form-control form-control-sm" id="discordUsername" name="discordUsername" value="<%= integration.config?.username || '' %>">
+                      <input type="text" class="form-control form-control-sm" id="discordUsername" name="username" value="<%= integration.config?.username || '' %>">
                     </div>
                     <div>
                       <label for="discordAvatarUrl" class="form-label small">Bot Avatar URL</label>
-                      <input type="url" class="form-control form-control-sm" id="discordAvatarUrl" name="discordAvatarUrl" value="<%= integration.config?.avatarUrl || '' %>">
+                      <input type="url" class="form-control form-control-sm" id="discordAvatarUrl" name="avatarUrl" value="<%= integration.config?.avatarUrl || '' %>">
                     </div>
                   </div>
                 <% } %>
@@ -73,6 +84,7 @@
       </div>
     </main>
   </div>
-</div>
 
-<%- include('../../partials/footer') %>
+  <%- include('../../partials/footer') %>
+</body>
+</html>

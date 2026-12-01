@@ -10,8 +10,8 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import session from 'express-session';
 import { RedisStore } from 'connect-redis';
-import { AppConfigService } from './config/app-config.service';
-import { RedisService } from './redis/redis.service';
+import { RedisService } from './modules/redis/redis.service';
+import { AppConfigService } from './modules/config/app-config.service';
 
 export function configureApp(app: NestExpressApplication): void {
   const config = app.get(AppConfigService);

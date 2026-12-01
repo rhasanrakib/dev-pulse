@@ -55,6 +55,19 @@
                   </div>
                 </div>
 
+                <div class="border rounded p-3 bg-light mb-4" id="discord-bot-fields">
+                  <h6 class="fw-bold mb-1 small text-uppercase text-secondary">Discord Bot Identity</h6>
+                  <p class="small text-muted mb-2">Name and avatar shown on this Project's Discord messages. Leave blank to use each Integration's default.</p>
+                  <div class="mb-2">
+                    <label for="discordUsername" class="form-label small">Bot Username</label>
+                    <input type="text" class="form-control form-control-sm" id="discordUsername" name="discordUsername" maxlength="80" placeholder="e.g. Payments Bot" value="">
+                  </div>
+                  <div>
+                    <label for="discordAvatarUrl" class="form-label small">Bot Avatar URL</label>
+                    <input type="url" class="form-control form-control-sm" id="discordAvatarUrl" name="discordAvatarUrl" placeholder="https://..." value="">
+                  </div>
+                </div>
+
                 <div class="d-flex justify-content-between align-items-center border-top pt-3">
                   <a href="/admin/projects" class="btn btn-outline-secondary">Cancel</a>
                   <button type="submit" class="btn btn-primary">Create Project & Generate API Key</button>

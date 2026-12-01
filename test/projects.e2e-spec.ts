@@ -4,12 +4,27 @@ import request from 'supertest';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { getModelToken } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { AppModule } from '../src/app.module';
-import { RedisService } from '../src/redis/redis.service';
+import { AppModule } from '../src/modules/app.module';
+import { RedisService } from '../src/modules/redis/redis.service';
 import { configureApp } from '../src/bootstrap-app';
-import { AdminRateLimiterService } from '../src/admin-auth/admin-rate-limiter.service';
-import { Project, ProjectDocument } from '../src/projects/schemas/project.schema';
-import { ConfigCacheService } from '../src/cache/config-cache.service';
+import { AdminRateLimiterService } from '../src/modules/admin-auth/services/admin-rate-limiter.service';
+import { Project, ProjectDocument } from '../src/modules/projects/schemas/project.schema';
+import { ConfigCacheService } from '../src/modules/cache/config-cache.service';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import type { AddressInfo } from 'node:net';
+import { ProjectsService } from '../src/modules/projects/projects.service';
+import { NotificationTypesService } from '../src/modules/notification-types/notification-types.service';
+
+/** Reverses EJS's `<%= %>` escaping. */
+function unescapeHtml(html: string): string {
+  return html
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&#34;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&');
+}
 
 describe('Projects & API Keys & IP Guard (E2E)', () => {
   let app: NestExpressApplication;
@@ -40,7 +55,7 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
 
     // Clean any leftover test projects
     await projectModel.deleteMany({
-      slug: { $in: ['billing-svc-test', 'revoked-one', 'revoked-two'] },
+      slug: { $in: ['billing-svc-test', 'revoked-one', 'revoked-two', 'discord-bot-svc', 'curl-example-svc'] },
     });
 
     await app.init();
@@ -75,7 +90,7 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
   afterAll(async () => {
     redisService.setFaultInjected(false);
     await projectModel.deleteMany({
-      slug: { $in: ['billing-svc-test', 'revoked-one', 'revoked-two'] },
+      slug: { $in: ['billing-svc-test', 'revoked-one', 'revoked-two', 'discord-bot-svc', 'curl-example-svc'] },
     });
     await app.close();
   });
@@ -102,6 +117,112 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
 
     const newPage = await adminAgent.get('/admin/projects/new');
     expect(newPage.text).toContain('Invalid IP address or CIDR range');
+  });
+
+  it('stores a per-Project Discord bot identity and rejects a non-http avatar URL', async () => {
+    const bad = await adminAgent
+      .post('/admin/projects')
+      .type('form')
+      .send({
+        name: 'Discord Bot Service',
+        slug: 'discord-bot-svc',
+        discordAvatarUrl: 'javascript:alert(1)',
+        _csrf: adminCsrf,
+      });
+    expect(bad.headers.location).toBe('/admin/projects/new');
+    const newPage = await adminAgent.get('/admin/projects/new');
+    expect(newPage.text).toContain('Discord bot avatar URL must be an http(s) URL');
+
+    const created = await adminAgent
+      .post('/admin/projects')
+      .type('form')
+      .send({
+        name: 'Discord Bot Service',
+        slug: 'discord-bot-svc',
+        discordUsername: 'Payments Bot',
+        discordAvatarUrl: 'https://cdn.example.com/pay.png',
+        _csrf: adminCsrf,
+      });
+    expect(created.status).toBe(302);
+    const doc = await projectModel.findOne({ slug: 'discord-bot-svc' }).lean();
+    expect(doc).toMatchObject({
+      discordUsername: 'Payments Bot',
+      discordAvatarUrl: 'https://cdn.example.com/pay.png',
+    });
+
+    // Edit: clearing the username falls back to the Integration default
+    await adminAgent
+      .post(`/admin/projects/${doc!._id}`)
+      .type('form')
+      .send({
+        name: 'Discord Bot Service',
+        discordUsername: '',
+        discordAvatarUrl: 'https://cdn.example.com/pay.png',
+        _csrf: adminCsrf,
+      });
+    const show = await adminAgent.get(`/admin/projects/${doc!._id}`);
+    expect(show.text).toMatch(/id="project-discord-username">Integration default</);
+  });
+
+  it('shows a working curl for each Notification Type on the Project page', async () => {
+    const { project, rawApiKey } = await app
+      .get(ProjectsService)
+      .create({ name: 'Curl Example Service', slug: 'curl-example-svc' });
+    const id = project._id.toString();
+    const types = app.get(NotificationTypesService);
+    const deploy = await types.create(id, { key: 'deploy.done', name: "Deploy's done" });
+    const alert = await types.create(id, { key: 'alert.cpu', name: 'CPU alert' });
+
+    try {
+      const page = await adminAgent.get(`/admin/projects/${id}`);
+      expect(page.status).toBe(200);
+      expect(page.text).toContain('Send Notifications (curl)');
+      for (const t of [deploy, alert]) {
+        expect(page.text).toContain(`href="#curl-${t._id}"`);
+        expect(page.text).toContain(`<div id="curl-${t._id}"`);
+        expect(page.text).toContain(`data-copy-target="#curl-code-${t._id}"`);
+      }
+      // Visible without any click: no collapsed containers
+      expect(page.text).not.toContain('class="collapse"');
+      expect(page.text).toContain('<script src="/js/copy.js"></script>');
+
+      // Run the exact command from the page against a live server
+      const shown = page.text.match(
+        new RegExp(`<code id="curl-code-${deploy._id}"[^>]*>([\\s\\S]*?)</code>`),
+      )![1];
+      const curl = unescapeHtml(shown);
+      expect(curl).toContain('/api/v1/notifications');
+
+      const server = await app.listen(0, '127.0.0.1');
+      const { port } = server.address() as AddressInfo;
+      const runnable = curl.replace(
+        /'https?:\/\/[^']+\/api\/v1\/notifications'/,
+        `'http://127.0.0.1:${port}/api/v1/notifications'`,
+      );
+      // Async: the server answering this request runs in this same process
+      const { stdout: out } = await promisify(execFile)(
+        'sh',
+        ['-c', `${runnable} -s -m 10 -w ' %{http_code}'`],
+        { encoding: 'utf8', env: { ...process.env, DEVRELAY_API_KEY: rawApiKey } },
+      );
+      // Registered and enabled, no Routes yet → accepted with nothing queued
+      expect(out).toMatch(/"status":"accepted","queued":0.* 202$/);
+    } finally {
+      await app.get(ProjectsService).delete(id);
+    }
+  });
+
+  it('shows the register-type curl when a Project has no Notification Types', async () => {
+    const { project } = await app
+      .get(ProjectsService)
+      .create({ name: 'Curl Example Service', slug: 'curl-example-svc' });
+    try {
+      const page = await adminAgent.get(`/admin/projects/${project._id}`);
+      expect(page.text).toContain('id="curl-code-register"');
+      expect(page.text).toContain('/api/v1/notification-types');
+    } finally {
+      await app.get(ProjectsService).delete(project._id.toString());
+    }
   });
 
   it('allows multiple projects to share revoked apiKeyId: null via partial unique index', async () => {

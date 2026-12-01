@@ -5,8 +5,8 @@ import request from 'supertest';
 import { getConnectionToken } from '@nestjs/mongoose';
 import mongoose from 'mongoose';
 import type { Connection } from 'mongoose';
-import { AppModule } from '../src/app.module';
-import { RedisService } from '../src/redis/redis.service';
+import { AppModule } from '../src/modules/app.module';
+import { RedisService } from '../src/modules/redis/redis.service';
 
 describe('HealthController (e2e)', () => {
   let app: INestApplication;

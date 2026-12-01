@@ -4,16 +4,19 @@ import request from 'supertest';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { getModelToken } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { AppModule } from '../src/app.module';
-import { RedisService } from '../src/redis/redis.service';
+import { AppModule } from '../src/modules/app.module';
+import { RedisService } from '../src/modules/redis/redis.service';
 import { configureApp } from '../src/bootstrap-app';
-import { AdminRateLimiterService } from '../src/admin-auth/admin-rate-limiter.service';
+import { AdminRateLimiterService } from '../src/modules/admin-auth/services/admin-rate-limiter.service';
 import {
   Integration,
   IntegrationDocument,
-} from '../src/integrations/schemas/integration.schema';
-import { IntegrationsService } from '../src/integrations/integrations.service';
-import { ConfigCacheService } from '../src/cache/config-cache.service';
+} from '../src/modules/integrations/schemas/integration.schema';
+import { IntegrationsService } from '../src/modules/integrations/integrations.service';
+import { ConfigCacheService } from '../src/modules/cache/config-cache.service';
+import { ProjectsService } from '../src/modules/projects/projects.service';
+
+const PROJECT_SLUG = 'e2e-integrations-owner';
 
 describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () => {
   let app: NestExpressApplication;
@@ -23,6 +26,13 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
   let configCache: ConfigCacheService;
   let adminAgent: any;
   let adminCsrf: string;
+  let projectId: string;
+  let projectsService: ProjectsService;
+
+  async function deleteTestProject() {
+    const existing = await projectsService.findBySlug(PROJECT_SLUG);
+    if (existing) await projectsService.delete(existing._id.toString());
+  }
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -40,6 +50,7 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
     );
     integrationsService = app.get(IntegrationsService);
     configCache = app.get(ConfigCacheService);
+    projectsService = app.get(ProjectsService);
 
     const rateLimiter = app.get(AdminRateLimiterService);
     await rateLimiter.reset('127.0.0.1');
@@ -58,6 +69,13 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
     });
 
     await app.init();
+
+    await deleteTestProject();
+    const { project } = await projectsService.create({
+      name: 'E2E Integrations Owner',
+      slug: PROJECT_SLUG,
+    });
+    projectId = project._id.toString();
 
     adminAgent = request.agent(app.getHttpServer());
     const loginPage = await adminAgent.get('/admin/login');
@@ -92,6 +110,7 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
         ],
       },
     });
+    await deleteTestProject();
     await app.close();
   });
 
@@ -99,6 +118,38 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
     const res = await request(app.getHttpServer()).get('/admin/integrations');
     expect(res.status).toBe(302);
     expect(res.headers.location).toBe('/admin/login');
+  });
+
+  it('requires at least one existing Project on create', async () => {
+    const noProject = await adminAgent
+      .post('/admin/integrations')
+      .type('form')
+      .send({
+        name: 'Test Discord Primary',
+        provider: 'discord',
+        webhookUrl: 'https://discord.com/api/webhooks/1/no-project',
+        _csrf: adminCsrf,
+      });
+    expect(noProject.headers.location).toBe('/admin/integrations/new');
+    const form = await adminAgent.get('/admin/integrations/new');
+    expect(form.text).toContain('Select at least one Project');
+    expect(form.text).toContain('E2E Integrations Owner');
+
+    await adminAgent
+      .post('/admin/integrations')
+      .type('form')
+      .send({
+        name: 'Test Discord Primary',
+        provider: 'discord',
+        webhookUrl: 'https://discord.com/api/webhooks/1/no-project',
+        projectIds: ['000000000000000000000000'],
+        _csrf: adminCsrf,
+      });
+    const form2 = await adminAgent.get('/admin/integrations/new');
+    expect(form2.text).toContain('One or more selected Projects do not exist');
+    expect(
+      await integrationModel.countDocuments({ name: 'Test Discord Primary' }),
+    ).toBe(0);
   });
 
   it('creates multiple integrations per provider with AES-256-GCM encryption, non-exposure in HTML, blank retention, encrypted cache, partial-failure handling, and deletion', async () => {
@@ -118,6 +169,7 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
         provider: 'discord',
         webhookUrl: secretDiscordUrl,
         username: 'AlertBot',
+        projectIds: [projectId],
         _csrf: adminCsrf,
       });
     expect(res1.status).toBe(302);
@@ -129,6 +181,7 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
         name: 'Test Discord Secondary',
         provider: 'discord',
         webhookUrl: secretDiscordUrl2,
+        projectIds: [projectId],
         _csrf: adminCsrf,
       });
 
@@ -139,6 +192,7 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
         name: 'Test Slack Ops',
         provider: 'slack',
         webhookUrl: secretSlackUrl,
+        projectIds: [projectId],
         _csrf: adminCsrf,
       });
 
@@ -148,6 +202,7 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
     expect(listRes.text).toContain('Test Discord Primary');
     expect(listRes.text).toContain('Test Discord Secondary');
     expect(listRes.text).toContain('Test Slack Ops');
+    expect(listRes.text).toContain('E2E Integrations Owner');
     expect(listRes.text).not.toContain('super-secret-webhook-token-xyz');
     expect(listRes.text).not.toContain('SECRETTOKEN999');
 
@@ -158,6 +213,8 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
     expect(primaryDoc!.credentialsEncrypted.startsWith('v1:')).toBe(true);
     expect(primaryDoc!.credentialsEncrypted).not.toContain('discord.com');
     const originalEncrypted = primaryDoc!.credentialsEncrypted;
+    expect(primaryDoc!.projectIds.map(String)).toEqual([projectId]);
+    expect(primaryDoc!.config).toEqual({ username: 'AlertBot' });
 
     // 3. Edit form displays masked status and omits decrypted secret
     const editForm = await adminAgent.get(
@@ -175,6 +232,7 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
         name: 'Test Discord Updated',
         webhookUrl: '',
         username: 'AlertBotV2',
+        projectIds: [projectId],
         _csrf: adminCsrf,
       });
 

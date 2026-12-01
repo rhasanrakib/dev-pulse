@@ -9,7 +9,7 @@
     "node": ">=26.13.1"
   },
   "scripts": {
-    "build": "nest build",
+    "build": "nest build && node scripts/mark-dist-commonjs.cjs",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest start --watch",
@@ -50,6 +50,8 @@
     "@nestjs/cli": "12.0.15",
     "@nestjs/schematics": "12.0.2",
     "@nestjs/testing": "12.3.3",
+    "@swc/cli": "^0.8.2",
+    "@swc/core": "^1.16.22",
     "@types/cookie-parser": "^1.4.8",
     "@types/ejs": "^3.1.5",
     "@types/express": "^5.0.0",

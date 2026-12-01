@@ -1,0 +1,23 @@
+name: devrelay
+
+services:
+  devrelay:
+    build:
+      context: .
+      target: runtime
+      args:
+        DOCKER_PORT: ${DOCKER_PORT:-3000}
+    image: devrelay:latest
+    init: true
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - '${HOST_PORT:-3000}:${DOCKER_PORT:-3000}'
+    environment:
+      # The app listens on PORT inside the container; keep it in sync with DOCKER_PORT.
+      PORT: ${DOCKER_PORT:-3000}
+    extra_hosts:
+      # Lets MONGODB_URI / REDIS_HOST point at services on the host machine
+      # via host.docker.internal (needed on Linux; built in on Docker Desktop).
+      - 'host.docker.internal:host-gateway'

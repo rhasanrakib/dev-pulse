@@ -17,7 +17,7 @@ A supported external messaging platform (such as Discord or Slack) that defines 
 _Avoid_: Platform, vendor, integration type
 
 **Integration**:
-A single configured target endpoint belonging to a **Provider**, managed globally and reusable across **Projects**.
+A single configured target endpoint belonging to a **Provider**, assigned to one or more **Projects**. Only those **Projects** can route to it.
 _Avoid_: Channel, destination, webhook, target
 
 **Route**:

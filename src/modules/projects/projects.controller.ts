@@ -1,0 +1,396 @@
+import {
+  Body,
+  Controller,
+  forwardRef,
+  Get,
+  Inject,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { AdminAuthGuard } from '../admin-auth/guards/admin-auth.guard';
+import { CsrfGuard } from '../admin-auth/guards/csrf.guard';
+import { ProjectsService } from './projects.service';
+import { ConfigCacheInvalidationError } from '../cache/config-cache.service';
+import { NotificationTypesService } from '../notification-types/notification-types.service';
+import {
+  buildRegisterTypeCurl,
+  buildSendNotificationCurl,
+} from '../../common/methods/curl-example';
+
+function redirectWithSession(req: Request, res: Response, url: string) {
+  const session = (req as any).session;
+  if (session && typeof session.save === 'function') {
+    session.save(() => {
+      res.redirect(url);
+    });
+  } else {
+    res.redirect(url);
+  }
+}
+
+@Controller('admin/projects')
+@UseGuards(AdminAuthGuard, CsrfGuard)
+export class ProjectsController {
+  constructor(
+    private readonly projectsService: ProjectsService,
+    @Inject(forwardRef(() => NotificationTypesService))
+    private readonly notificationTypesService: NotificationTypesService,
+  ) {}
+
+  @Get()
+  async listProjects(
+    @Query('q') query: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const session = (req as any).session;
+    const flash = session?.flash || null;
+    if (session?.flash) {
+      delete session.flash;
+    }
+
+    const projects = await this.projectsService.findAll(query);
+
+    return res.render('admin/projects/index', {
+      title: 'Projects - DevRelay',
+      activeNav: 'projects',
+      adminUser: session?.adminUser,
+      csrfToken: session?.csrfToken,
+      flash,
+      projects,
+      searchQuery: query || '',
+    });
+  }
+
+  @Get('new')
+  async newProjectForm(@Req() req: Request, @Res() res: Response) {
+    const session = (req as any).session;
+    const flash = session?.flash || null;
+    if (session?.flash) {
+      delete session.flash;
+    }
+
+    return res.render('admin/projects/new', {
+      title: 'New Project - DevRelay',
+      activeNav: 'projects',
+      adminUser: session?.adminUser,
+      csrfToken: session?.csrfToken,
+      flash,
+    });
+  }
+
+  @Post()
+  async createProject(
+    @Body() body: any,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const session = (req as any).session;
+    const {
+      name,
+      slug,
+      description,
+      allowedIps,
+      discordUsername,
+      discordAvatarUrl,
+    } = body;
+
+    try {
+      const { project, rawApiKey } = await this.projectsService.create({
+        name,
+        slug,
+        description,
+        allowedIps,
+        discordUsername,
+        discordAvatarUrl,
+      });
+
+      session.flash = {
+        success: `Project "${project.name}" created successfully. Copy the API key now; it will not be shown again.`,
+        apiKey: rawApiKey,
+        keyId: project.apiKeyId,
+      };
+
+      return redirectWithSession(
+        req,
+        res,
+        `/admin/projects/${project._id.toString()}`,
+      );
+    } catch (err: any) {
+      session.flash = {
+        error: err.message || 'Failed to create project.',
+      };
+      return redirectWithSession(req, res, '/admin/projects/new');
+    }
+  }
+
+  @Get(':id')
+  async showProject(
+    @Param('id') id: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const session = (req as any).session;
+    const flash = session?.flash || null;
+    if (session?.flash) {
+      delete session.flash;
+    }
+
+    const project = await this.projectsService.findById(id).catch(() => null);
+    if (!project) {
+      session.flash = { error: 'Project not found.' };
+      return redirectWithSession(req, res, '/admin/projects');
+    }
+
+    const notificationTypes =
+      (await this.notificationTypesService.findByProject(id)) || [];
+    // Honours X-Forwarded-Proto when TRUST_PROXY is set
+    const apiBaseUrl = `${req.protocol}://${req.get('host')}`;
+    const curlExamples = Object.fromEntries(
+      notificationTypes.map((t) => [
+        t._id.toString(),
+        buildSendNotificationCurl(apiBaseUrl, t),
+      ]),
+    );
+
+    return res.render('admin/projects/show', {
+      title: `${project.name} - DevRelay`,
+      activeNav: 'projects',
+      adminUser: session?.adminUser,
+      csrfToken: session?.csrfToken,
+      flash,
+      project,
+      notificationTypes,
+      curlExamples,
+      registerTypeCurl: buildRegisterTypeCurl(apiBaseUrl),
+    });
+  }
+
+  @Get(':id/edit')
+  async editProjectForm(
+    @Param('id') id: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const session = (req as any).session;
+    const flash = session?.flash || null;
+    if (session?.flash) {
+      delete session.flash;
+    }
+
+    const project = await this.projectsService.findById(id).catch(() => null);
+    if (!project) {
+      session.flash = { error: 'Project not found.' };
+      return redirectWithSession(req, res, '/admin/projects');
+    }
+
+    return res.render('admin/projects/edit', {
+      title: `Edit ${project.name} - DevRelay`,
+      activeNav: 'projects',
+      adminUser: session?.adminUser,
+      csrfToken: session?.csrfToken,
+      flash,
+      project,
+    });
+  }
+
+  @Post(':id')
+  async updateProject(
+    @Param('id') id: string,
+    @Body() body: any,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const session = (req as any).session;
+    const {
+      name,
+      description,
+      allowedIps,
+      discordUsername,
+      discordAvatarUrl,
+    } = body;
+
+    try {
+      await this.projectsService.update(id, {
+        name,
+        description,
+        allowedIps,
+        discordUsername,
+        discordAvatarUrl,
+      });
+      session.flash = {
+        success: 'Project details updated successfully.',
+      };
+    } catch (err: any) {
+      if (err instanceof ConfigCacheInvalidationError) {
+        session.flash = {
+          warning:
+            'Project updated in database, but Redis cache invalidation failed. Please flush the cache from Settings.',
+        };
+      } else {
+        session.flash = {
+          error: err.message || 'Failed to update project.',
+        };
+        return redirectWithSession(req, res, `/admin/projects/${id}/edit`);
+      }
+    }
+
+    return redirectWithSession(req, res, `/admin/projects/${id}`);
+  }
+
+  @Post(':id/toggle')
+  async toggleProject(
+    @Param('id') id: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const session = (req as any).session;
+
+    try {
+      const project = await this.projectsService.toggleEnabled(id);
+      session.flash = {
+        success: `Project "${project.name}" is now ${project.enabled ? 'Enabled' : 'Disabled'}.`,
+      };
+    } catch (err: any) {
+      if (err instanceof ConfigCacheInvalidationError) {
+        session.flash = {
+          warning:
+            'Project status toggled, but Redis cache invalidation failed. Please flush the cache from Settings.',
+        };
+      } else {
+        session.flash = {
+          error: err.message || 'Failed to toggle project status.',
+        };
+      }
+    }
+
+    return redirectWithSession(req, res, `/admin/projects/${id}`);
+  }
+
+  @Post(':id/rotate-key')
+  async rotateKey(
+    @Param('id') id: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const session = (req as any).session;
+
+    try {
+      const { project, rawApiKey } =
+        await this.projectsService.rotateApiKey(id);
+      session.flash = {
+        success: `API key rotated for "${project.name}". The old key is immediately invalid. Copy the new key now.`,
+        apiKey: rawApiKey,
+        keyId: project.apiKeyId,
+      };
+    } catch (err: any) {
+      if (err instanceof ConfigCacheInvalidationError) {
+        session.flash = {
+          warning:
+            'API key rotated, but Redis cache invalidation failed. Please flush the cache from Settings.',
+        };
+      } else {
+        session.flash = {
+          error: err.message || 'Failed to rotate API key.',
+        };
+      }
+    }
+
+    return redirectWithSession(req, res, `/admin/projects/${id}`);
+  }
+
+  @Post(':id/revoke-key')
+  async revokeKey(
+    @Param('id') id: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const session = (req as any).session;
+
+    try {
+      const project = await this.projectsService.revokeApiKey(id);
+      session.flash = {
+        warning: `API key revoked for "${project.name}". Incoming API requests using this key will be rejected.`,
+      };
+    } catch (err: any) {
+      if (err instanceof ConfigCacheInvalidationError) {
+        session.flash = {
+          warning:
+            'API key revoked, but Redis cache invalidation failed. Please flush the cache from Settings.',
+        };
+      } else {
+        session.flash = {
+          error: err.message || 'Failed to revoke API key.',
+        };
+      }
+    }
+
+    return redirectWithSession(req, res, `/admin/projects/${id}`);
+  }
+
+  @Post(':id/regenerate-key')
+  async regenerateKey(
+    @Param('id') id: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const session = (req as any).session;
+
+    try {
+      const { project, rawApiKey } =
+        await this.projectsService.regenerateApiKey(id);
+      session.flash = {
+        success: `New API key generated for "${project.name}". Copy the key now.`,
+        apiKey: rawApiKey,
+        keyId: project.apiKeyId,
+      };
+    } catch (err: any) {
+      if (err instanceof ConfigCacheInvalidationError) {
+        session.flash = {
+          warning:
+            'API key regenerated, but Redis cache invalidation failed. Please flush the cache from Settings.',
+        };
+      } else {
+        session.flash = {
+          error: err.message || 'Failed to regenerate API key.',
+        };
+      }
+    }
+
+    return redirectWithSession(req, res, `/admin/projects/${id}`);
+  }
+
+  @Post(':id/delete')
+  async deleteProject(
+    @Param('id') id: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const session = (req as any).session;
+
+    try {
+      await this.projectsService.delete(id);
+      session.flash = {
+        success: 'Project deleted successfully.',
+      };
+    } catch (err: any) {
+      if (err instanceof ConfigCacheInvalidationError) {
+        session.flash = {
+          warning:
+            'Project deleted, but Redis cache invalidation failed. Please flush the cache from Settings.',
+        };
+      } else {
+        session.flash = {
+          error: err.message || 'Failed to delete project.',
+        };
+      }
+    }
+
+    return redirectWithSession(req, res, '/admin/projects');
+  }
+}

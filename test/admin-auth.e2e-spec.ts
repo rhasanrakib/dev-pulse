@@ -10,11 +10,11 @@ import session from 'express-session';
 import { RedisStore } from 'connect-redis';
 import path from 'node:path';
 import { NestExpressApplication } from '@nestjs/platform-express';
-import { AppModule } from '../src/app.module';
-import { RedisService } from '../src/redis/redis.service';
-import { AppConfigService } from '../src/config/app-config.service';
-import { AdminRateLimiterService } from '../src/admin-auth/admin-rate-limiter.service';
-import { AdminUser, AdminUserDocument } from '../src/admin-auth/schemas/admin-user.schema';
+import { AppModule } from '../src/modules/app.module';
+import { RedisService } from '../src/modules/redis/redis.service';
+import { AppConfigService } from '../src/modules/config/app-config.service';
+import { AdminRateLimiterService } from '../src/modules/admin-auth/services/admin-rate-limiter.service';
+import { AdminUser, AdminUserDocument } from '../src/modules/admin-auth/schemas/admin-user.schema';
 
 describe('Admin Authentication & Session (e2e)', () => {
   let app: NestExpressApplication;

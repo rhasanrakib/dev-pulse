@@ -7,14 +7,14 @@ import session from 'express-session';
 import { RedisStore } from 'connect-redis';
 import { join } from 'node:path';
 import { NestExpressApplication } from '@nestjs/platform-express';
-import { AppModule } from '../src/app.module';
-import { RedisService } from '../src/redis/redis.service';
-import { AppConfigService } from '../src/config/app-config.service';
+import { AppModule } from '../src/modules/app.module';
+import { RedisService } from '../src/modules/redis/redis.service';
+import { AppConfigService } from '../src/modules/config/app-config.service';
 import {
   ConfigCacheInvalidationError,
   ConfigCacheService,
-} from '../src/cache/config-cache.service';
-import { AdminRateLimiterService } from '../src/admin-auth/admin-rate-limiter.service';
+} from '../src/modules/cache/config-cache.service';
+import { AdminRateLimiterService } from '../src/modules/admin-auth/services/admin-rate-limiter.service';
 
 describe('Settings & Config Cache (E2E)', () => {
   let app: NestExpressApplication;

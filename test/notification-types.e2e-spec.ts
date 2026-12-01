@@ -3,13 +3,13 @@ import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { NestExpressApplication } from '@nestjs/platform-express';
-import { AppModule } from '../src/app.module';
-import { RedisService } from '../src/redis/redis.service';
+import { AppModule } from '../src/modules/app.module';
+import { RedisService } from '../src/modules/redis/redis.service';
 import { configureApp } from '../src/bootstrap-app';
-import { AdminRateLimiterService } from '../src/admin-auth/admin-rate-limiter.service';
-import { ProjectsService } from '../src/projects/projects.service';
-import { NotificationTypesService } from '../src/notification-types/notification-types.service';
-import { ApiRateLimiterService } from '../src/common/services/api-rate-limiter.service';
+import { AdminRateLimiterService } from '../src/modules/admin-auth/services/admin-rate-limiter.service';
+import { ProjectsService } from '../src/modules/projects/projects.service';
+import { NotificationTypesService } from '../src/modules/notification-types/notification-types.service';
+import { ApiRateLimiterService } from '../src/modules/shared/services/api-rate-limiter.service';
 
 describe('Notification Types & Rate Limiting (E2E)', () => {
   let app: NestExpressApplication;

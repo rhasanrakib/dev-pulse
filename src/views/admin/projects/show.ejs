@@ -62,6 +62,14 @@
                   <label class="text-muted small fw-bold">Created</label>
                   <div class="small"><%= new Date(project.createdAt).toLocaleString() %></div>
                 </div>
+                <div class="col-sm-6">
+                  <label class="text-muted small fw-bold">Discord Bot Username</label>
+                  <div class="small" id="project-discord-username"><%= project.discordUsername || 'Integration default' %></div>
+                </div>
+                <div class="col-sm-6">
+                  <label class="text-muted small fw-bold">Discord Bot Avatar</label>
+                  <div class="small text-break"><%= project.discordAvatarUrl || 'Integration default' %></div>
+                </div>
               </div>
             </div>
           </div>
@@ -132,6 +140,7 @@
                                 <%= t.enabled ? 'Disable' : 'Enable' %>
                               </button>
                             </form>
+                            <a href="#curl-<%= t._id %>" class="btn btn-sm btn-outline-dark ms-1" title="Jump to the curl example">curl</a>
                             <button type="button" class="btn btn-sm btn-outline-primary ms-1" data-bs-toggle="modal" data-bs-target="#editTypeModal-<%= t._id %>">
                               Edit
                             </button>
@@ -169,6 +178,46 @@
                   </div>
                 </form>
               </div>
+            </div>
+          </div>
+
+          <!-- curl examples -->
+          <div class="card shadow-sm border-0 mt-4" id="curl-examples">
+            <div class="card-header bg-white border-bottom py-3">
+              <h5 class="card-title mb-0">Send Notifications (curl)</h5>
+            </div>
+            <div class="card-body">
+              <p class="small text-muted">
+                Set <code>DEVRELAY_API_KEY</code> to this Project's API key first
+                <% if (project.apiKeyId) { %>
+                  (<code>dr_live_<%= project.apiKeyId %>.…</code>; the full key is shown only when the Project is created or the key is rotated).
+                <% } else { %>
+                  — <span class="text-danger">the key is revoked, so these return 401 until you regenerate one.</span>
+                <% } %>
+                A Notification is only delivered once its type has an enabled Route in the
+                <a href="/admin/routing?projectId=<%= project._id %>">Routing Matrix</a>.
+              </p>
+
+              <% if (notificationTypes.length === 0) { %>
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="small fw-bold text-secondary">No types yet: register one first</span>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" data-copy-target="#curl-code-register">Copy</button>
+                </div>
+                <pre class="bg-dark text-light rounded p-2 small mb-0"><code id="curl-code-register"><%= registerTypeCurl %></code></pre>
+              <% } else { %>
+                <% notificationTypes.forEach(function(t, index) { %>
+                  <div id="curl-<%= t._id %>" class="<%= index > 0 ? 'mt-3' : '' %>">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                      <span class="small fw-bold text-secondary">
+                        <code><%= t.key %></code> — <%= t.name %>
+                        <% if (!t.enabled) { %><span class="badge bg-secondary">disabled: returns queued 0</span><% } %>
+                      </span>
+                      <button type="button" class="btn btn-sm btn-outline-secondary" data-copy-target="#curl-code-<%= t._id %>">Copy</button>
+                    </div>
+                    <pre class="bg-dark text-light rounded p-2 small mb-0"><code id="curl-code-<%= t._id %>" data-curl-type="<%= t.key %>"><%= curlExamples[t._id.toString()] %></code></pre>
+                  </div>
+                <% }); %>
+              <% } %>
             </div>
           </div>
         </div>

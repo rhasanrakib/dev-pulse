@@ -1,0 +1,15 @@
+node_modules
+dist
+coverage
+.git
+.env
+.env.*
+!.env.example
+.scratch
+.agents
+.claude
+docs
+*.log
+.DS_Store
+Dockerfile
+docker-compose.yml
