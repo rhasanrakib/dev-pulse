@@ -17,7 +17,7 @@ services:
     environment:
       # The app listens on PORT inside the container; keep it in sync with DOCKER_PORT.
       PORT: ${DOCKER_PORT:-3000}
-    extra_hosts:
+    # extra_hosts:
       # Lets MONGODB_URI / REDIS_HOST point at services on the host machine
       # via host.docker.internal (needed on Linux; built in on Docker Desktop).
-      - 'host.docker.internal:host-gateway'
+      # - 'host.docker.internal:host-gateway'

@@ -194,13 +194,25 @@ describe('Security regressions: CSP, secret exposure, payload logging (E2E)', ()
   });
 
   describe('secret exposure', () => {
-    it('shows the raw API key only once and stores only its HMAC', async () => {
+    it('keeps the raw API key out of later pages and stores it only as an HMAC plus ciphertext (ADR 0007)', async () => {
       const secondView = await agent.get(`/admin/projects/${projectId}`);
       expect(secondView.text).not.toContain(rawApiKey);
 
       const secretPart = rawApiKey.split('.')[1];
-      const doc = await projectModel.findById(projectId).lean();
+      const doc = await projectModel.findById(projectId).select('+apiKeyEncrypted').lean();
+      expect(doc?.apiKeyEncrypted).toBeTruthy();
       expect(JSON.stringify(doc)).not.toContain(secretPart);
+
+      // The admin can fetch it again, but only with a session and the CSRF token
+      const revealed = await agent
+        .post(`/admin/projects/${projectId}/api-key`)
+        .type('form')
+        .send({ _csrf: csrf });
+      expect(revealed.body).toEqual({ apiKey: rawApiKey });
+      expect(revealed.headers['cache-control']).toBe('no-store');
+      const forged = await agent.post(`/admin/projects/${projectId}/api-key`).type('form').send({});
+      expect(forged.status).toBe(403);
+      expect(forged.text).not.toContain(secretPart);
 
       const list = await request(app.getHttpServer())
         .get('/api/v1/notification-types')

@@ -110,7 +110,7 @@ export class ProjectsController {
       });
 
       session.flash = {
-        success: `Project "${project.name}" created successfully. Copy the API key now; it will not be shown again.`,
+        success: `Project "${project.name}" created. Its API key is below; you can copy it again any time from this page.`,
         apiKey: rawApiKey,
         keyId: project.apiKeyId,
       };
@@ -164,6 +164,7 @@ export class ProjectsController {
     const smsKey = keyOf(project.defaultSmsIntegrationId, messaging.sms) ?? messaging.sms[0]?.key ?? undefined;
 
     const services = await this.projectsService.findServicesSummary(id);
+    const apiKeyKept = await this.projectsService.apiKeyKept(id);
 
     return res.render('admin/projects/show', {
       title: `${project.name} — Dev Pulse`,
@@ -180,7 +181,29 @@ export class ProjectsController {
       emailCurl: buildSendEmailCurl(apiBaseUrl, emailKey),
       smsCurl: buildSendSmsCurl(apiBaseUrl, smsKey),
       services,
+      apiKeyKept,
     });
+  }
+
+  /**
+   * The Project's full API key as JSON, for the Show and Copy buttons.
+   * A POST (so it needs the CSRF token) and never cached; the key is not in
+   * the page itself.
+   */
+  @Post(':id/api-key')
+  async revealKey(@Param('id') id: string, @Res() res: Response) {
+    res.set('Cache-Control', 'no-store');
+    const result = await this.projectsService.revealApiKey(id).catch(() => null);
+    if (!result) return res.status(404).json({ message: 'Project not found.' });
+    if (!result.apiKey) {
+      return res.status(409).json({
+        message:
+          result.reason === 'revoked'
+            ? 'This Project has no API key. Generate one first.'
+            : 'This key was created before Dev Pulse kept keys. Rotate it once to get one you can copy.',
+      });
+    }
+    return res.status(200).json({ apiKey: result.apiKey });
   }
 
   @Post(':id/messaging-defaults')
@@ -312,7 +335,7 @@ export class ProjectsController {
       const { project, rawApiKey } =
         await this.projectsService.rotateApiKey(id);
       session.flash = {
-        success: `API key rotated for "${project.name}". The old key is immediately invalid. Copy the new key now.`,
+        success: `API key rotated for "${project.name}". The old key is immediately invalid.`,
         apiKey: rawApiKey,
         keyId: project.apiKeyId,
       };
@@ -373,7 +396,7 @@ export class ProjectsController {
       const { project, rawApiKey } =
         await this.projectsService.regenerateApiKey(id);
       session.flash = {
-        success: `New API key generated for "${project.name}". Copy the key now.`,
+        success: `New API key generated for "${project.name}".`,
         apiKey: rawApiKey,
         keyId: project.apiKeyId,
       };

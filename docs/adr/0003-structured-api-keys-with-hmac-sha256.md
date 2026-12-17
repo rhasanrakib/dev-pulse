@@ -1,5 +1,7 @@
 # Structured API Keys with HMAC-SHA256 and Immediate Rotation
 
+> Partly superseded by [ADR 0007](0007-keep-api-keys-encrypted-so-admins-can-copy-them-again.md): the raw key is now also kept encrypted so admins can copy it again. Verification is unchanged.
+
 Every inbound **Notification** request must authenticate its **Project** in O(1) time via Redis without storing raw API keys in MongoDB or using raw secrets as Redis keys. We decided to issue structured keys in the format `dr_live_<keyId>.<secret>`, storing the non-secret `<keyId>` as an indexed lookup identifier and verifying `<secret>` against a server-peppered HMAC-SHA256 digest, with immediate cutover on rotation and nullable key fields for revocation.
 
 ## Considered Options

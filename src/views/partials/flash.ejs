@@ -12,10 +12,10 @@
       </div>
     <% } }); %>
     <% if (flash.apiKey) { %>
-      <div class="callout is-warn" role="alert">
+      <div class="callout is-info" role="status">
         <%- include('icon', { name: 'key' }) %>
         <div class="callout-body">
-          <strong>One-Time API Key (copy now — it will never be shown again):</strong>
+          <strong>API key</strong> <span class="sm text-2">(you can copy it again any time from the Project page)</span>
           <div class="secret">
             <code id="one-time-api-key"><%= flash.apiKey %></code>
             <button type="button" class="btn btn-sm" data-copy-target="#one-time-api-key"><%- include('icon', { name: 'copy', size: 14 }) %><span>Copy</span></button>

@@ -34,7 +34,7 @@ A self-hosted notification hub. Services send Notifications to one REST API usin
 ## Capabilities and Constraints
 
 - **Vocabulary:** Project, Notification Type, Notification Type Group, Provider, Channel, Integration, Integration Key, Default Integration, Route, Notification, Delivery, Message, SSH Key, Server, Service, Env File, Deployment, Nginx Site, Certificate (see GLOSSARY.md). UI copy must use these terms.
-- **Raw API keys** (`dr_live_<keyId>.<secret>`) are shown exactly once (on create or rotate). Afterwards only the key ID is displayable.
+- **Raw API keys** (`dr_live_<keyId>.<secret>`) are kept encrypted so a signed-in admin can show or copy them again from the Project page (ADR 0007). They are fetched only on request and never placed in page HTML.
 - **Partial failures:** a Redis cache-invalidation failure surfaces as a warning flash ("Flush config cache in Settings"), never a silent success.
 - **Destructive actions:** hard deletes, key rotation and revocation go through confirmation modals.
 - **No content to show:** there is no Notification history, so empty and summary states must not imply one. Only Messages (email and SMS) have a history.

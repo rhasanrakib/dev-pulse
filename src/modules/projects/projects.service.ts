@@ -26,6 +26,7 @@ import { parseAllowedIps, isValidIpOrCidr } from '../../common/methods/ip-matche
 import { RouteStore } from '../routing/route-store.service';
 import { Message, MessageDocument } from '../messages/schemas/message.schema';
 import type { CachedProjectAuth } from './interfaces/cached-project-auth.interface';
+import { decryptSecret, encryptSecret } from '../../common/methods/crypto.util';
 
 function toCachedProjectAuth(project: ProjectDocument): CachedProjectAuth {
   return {
@@ -213,6 +214,7 @@ export class ProjectsService {
       description: data.description?.trim() || '',
       apiKeyId: generated.keyId,
       apiKeyHash,
+      apiKeyEncrypted: this.encryptKey(generated.apiKey),
       enabled: true,
       allowedIps,
     });
@@ -303,6 +305,7 @@ export class ProjectsService {
 
     project.apiKeyId = generated.keyId;
     project.apiKeyHash = apiKeyHash;
+    project.apiKeyEncrypted = this.encryptKey(generated.apiKey);
     await project.save();
 
     const keysToInvalidate = [this.cache.buildKey('project', id)];
@@ -318,6 +321,32 @@ export class ProjectsService {
     return { project, rawApiKey: generated.apiKey };
   }
 
+  private encryptKey(apiKey: string): string {
+    return encryptSecret(apiKey, this.config.encryptionKey);
+  }
+
+  /**
+   * The Project's full API key, for the admin to copy. Null when the key is
+   * revoked, or was made before keys were kept (rotate it once to fix that).
+   */
+  async revealApiKey(id: string): Promise<{ apiKey: string | null; reason?: 'revoked' | 'not-kept' }> {
+    if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Project not found');
+    const project = await this.projectModel.findById(id).select('+apiKeyEncrypted apiKeyId').lean().exec();
+    if (!project) throw new NotFoundException('Project not found');
+    if (!project.apiKeyId) return { apiKey: null, reason: 'revoked' };
+    if (!project.apiKeyEncrypted) return { apiKey: null, reason: 'not-kept' };
+    const apiKey = decryptSecret(project.apiKeyEncrypted, this.config.encryptionKey);
+    // A stale copy (should not happen) must never be handed out as the current key
+    if (!apiKey.startsWith(`dr_live_${project.apiKeyId}.`)) return { apiKey: null, reason: 'not-kept' };
+    return { apiKey };
+  }
+
+  /** Whether the full key can be shown again (it was made after keys were kept). */
+  async apiKeyKept(id: string): Promise<boolean> {
+    const project = await this.projectModel.findById(id).select('+apiKeyEncrypted').lean().exec();
+    return !!project?.apiKeyEncrypted;
+  }
+
   async revokeApiKey(id: string): Promise<ProjectDocument> {
     const project = await this.projectModel.findById(id);
     if (!project) {
@@ -327,6 +356,7 @@ export class ProjectsService {
     const oldKeyId = project.apiKeyId;
     project.apiKeyId = null;
     project.apiKeyHash = null;
+    project.apiKeyEncrypted = null;
     await project.save();
 
     const keysToInvalidate = [this.cache.buildKey('project', id)];
@@ -359,6 +389,7 @@ export class ProjectsService {
 
     project.apiKeyId = generated.keyId;
     project.apiKeyHash = apiKeyHash;
+    project.apiKeyEncrypted = this.encryptKey(generated.apiKey);
     await project.save();
 
     const keysToInvalidate = [

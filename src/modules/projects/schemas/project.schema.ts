@@ -32,6 +32,14 @@ export class Project {
   @Prop({ type: String, default: null })
   apiKeyHash!: string | null;
 
+  /**
+   * The full API key, AES-256-GCM encrypted with ENCRYPTION_KEY, so an admin
+   * can copy it again from the Project page (ADR 0007). Never selected by
+   * default, never cached, never rendered into a page.
+   */
+  @Prop({ type: String, default: null, select: false })
+  apiKeyEncrypted!: string | null;
+
   @Prop({ default: true, index: true })
   enabled!: boolean;
 

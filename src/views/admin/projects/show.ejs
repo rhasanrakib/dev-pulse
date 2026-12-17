@@ -138,7 +138,7 @@
           <p class="sm text-2">
             Set <code>DEVRELAY_API_KEY</code> to this Project's API key first
             <% if (project.apiKeyId) { %>
-              (<code>dr_live_<%= project.apiKeyId %>.…</code>; the full key is shown only when the Project is created or the key is rotated).
+              (<code>dr_live_<%= project.apiKeyId %>.…</code>; copy the full key from the API Key panel).
             <% } else { %>
               — <strong class="status is-error">the key is revoked, so these return 401 until you regenerate one.</strong>
             <% } %>
@@ -285,10 +285,19 @@
           <div class="panel-body">
             <dl class="kv kv-1">
               <div>
-                <dt>Active Key ID</dt>
-                <dd class="row">
-                  <code class="key"><span id="active-key-id">dr_live_<%= project.apiKeyId %></span>...</code>
-                  <button type="button" class="btn btn-sm" data-copy-target="#active-key-id" title="Copy the full key ID (the secret is never stored)"><%- include('../../partials/icon', { name: 'copy', size: 14 }) %><span>Copy</span></button>
+                <dt>API key</dt>
+                <dd class="stack-sm">
+                  <% if (apiKeyKept) { %>
+                    <code class="key api-key-value" id="api-key-value" data-api-key="/admin/projects/<%= project._id %>/api-key" data-csrf="<%= csrfToken %>" data-masked="dr_live_<%= project.apiKeyId %>.••••••••">dr_live_<%= project.apiKeyId %>.••••••••</code>
+                    <span class="row">
+                      <button type="button" class="btn btn-sm" data-api-key-toggle aria-controls="api-key-value" aria-pressed="false"><span>Show</span></button>
+                      <button type="button" class="btn btn-sm" data-api-key-copy><%- include('../../partials/icon', { name: 'copy', size: 14 }) %><span>Copy key</span></button>
+                    </span>
+                    <span class="xs muted" data-api-key-error role="alert" hidden></span>
+                  <% } else { %>
+                    <code class="key"><span id="active-key-id">dr_live_<%= project.apiKeyId %></span>...</code>
+                    <span class="xs text-2" id="api-key-not-kept">This key was created before Dev Pulse kept keys, so only its ID is known. Rotate it once; the new key can be copied any time.</span>
+                  <% } %>
                 </dd>
               </div>
             </dl>
@@ -373,7 +382,7 @@
   <dialog class="dialog" id="rotateKeyModal" aria-labelledby="rotateKeyTitle">
     <div class="dialog-head"><h2 id="rotateKeyTitle">Rotate API key?</h2></div>
     <div class="dialog-body">
-      <p><code>dr_live_<%= project.apiKeyId || '' %>...</code> stops working immediately in MongoDB and Redis. Any client still using it gets <code>401 Unauthorized</code> until it switches to the new key, which is shown once.</p>
+      <p><code>dr_live_<%= project.apiKeyId || '' %>...</code> stops working immediately in MongoDB and Redis. Any client still using it gets <code>401 Unauthorized</code> until it switches to the new key, which you can copy from this page.</p>
     </div>
     <div class="dialog-foot">
       <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
@@ -429,5 +438,6 @@
   <% }); %>
 
   <%- include('../../partials/shell-end') %>
+  <script src="/js/api-key.js"></script>
 </body>
 </html>

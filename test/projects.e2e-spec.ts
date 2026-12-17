@@ -231,19 +231,117 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
     }
   });
 
-  it('offers a copy button for the active API key ID', async () => {
-    const { project } = await app
-      .get(ProjectsService)
-      .create({ name: 'Copy Key Service', slug: 'copy-key-svc' });
-    try {
-      const page = await adminAgent.get(`/admin/projects/${project._id}`);
-      expect(page.text).toContain(
-        `<span id="active-key-id">dr_live_${project.apiKeyId}</span>...`,
-      );
-      expect(page.text).toContain('data-copy-target="#active-key-id"');
-    } finally {
-      await app.get(ProjectsService).delete(project._id.toString());
-    }
+  describe('copying the full API key later', () => {
+    const revealUrl = (id: unknown) => `/admin/projects/${id}/api-key`;
+
+    it('keeps the key out of the page and hands it out on a CSRF POST, never cached', async () => {
+      const { project, rawApiKey } = await app
+        .get(ProjectsService)
+        .create({ name: 'Copy Key Service', slug: 'copy-key-svc' });
+      try {
+        const page = await adminAgent.get(`/admin/projects/${project._id}`);
+        expect(page.text).not.toContain(rawApiKey);
+        expect(page.text).toContain('id="api-key-value"');
+        expect(page.text).toContain(`data-api-key="${revealUrl(project._id)}"`);
+        expect(page.text).toContain(`dr_live_${project.apiKeyId}.••••••••`);
+        expect(page.text).toContain('data-api-key-copy');
+        expect(page.text).toContain('<script src="/js/api-key.js"></script>');
+        expect(page.text).not.toContain('id="api-key-not-kept"');
+
+        const res = await adminAgent
+          .post(revealUrl(project._id))
+          .type('form')
+          .send({ _csrf: adminCsrf });
+        expect(res.status).toBe(200);
+        expect(res.headers['cache-control']).toBe('no-store');
+        expect(res.body).toEqual({ apiKey: rawApiKey });
+
+        // Still the same key on a later visit
+        const again = await adminAgent
+          .post(revealUrl(project._id))
+          .set('X-CSRF-Token', adminCsrf);
+        expect(again.body).toEqual({ apiKey: rawApiKey });
+
+        const noCsrf = await adminAgent.post(revealUrl(project._id)).type('form').send({});
+        expect(noCsrf.status).toBe(403);
+        expect(noCsrf.text).not.toContain(rawApiKey);
+
+        const anonymous = await request(app.getHttpServer())
+          .post(revealUrl(project._id))
+          .type('form')
+          .send({ _csrf: adminCsrf });
+        expect(anonymous.status).toBe(302);
+        expect(anonymous.headers.location).toBe('/admin/login');
+
+        const stored = await projectModel.findById(project._id).select('+apiKeyEncrypted').lean();
+        expect(stored?.apiKeyEncrypted).toBeTruthy();
+        expect(stored?.apiKeyEncrypted).not.toContain(rawApiKey.split('.')[1]);
+        // Ordinary reads never carry it
+        const plain = await projectModel.findById(project._id).lean();
+        expect(plain).not.toHaveProperty('apiKeyEncrypted');
+      } finally {
+        await app.get(ProjectsService).delete(project._id.toString());
+      }
+    });
+
+    it('hands out the new key after rotate and regenerate, and nothing after revoke', async () => {
+      const service = app.get(ProjectsService);
+      const { project } = await service.create({ name: 'Rotate Copy', slug: 'rotate-copy-svc' });
+      const id = project._id.toString();
+      try {
+        const { rawApiKey: rotated } = await service.rotateApiKey(id);
+        expect((await adminAgent.post(revealUrl(id)).set('X-CSRF-Token', adminCsrf)).body).toEqual({
+          apiKey: rotated,
+        });
+
+        await service.revokeApiKey(id);
+        const revoked = await adminAgent.post(revealUrl(id)).set('X-CSRF-Token', adminCsrf);
+        expect(revoked.status).toBe(409);
+        expect(revoked.body.message).toMatch(/no API key/);
+        const stored = await projectModel.findById(id).select('+apiKeyEncrypted').lean();
+        expect(stored?.apiKeyEncrypted).toBeNull();
+
+        const { rawApiKey: regenerated } = await service.regenerateApiKey(id);
+        expect((await adminAgent.post(revealUrl(id)).set('X-CSRF-Token', adminCsrf)).body).toEqual({
+          apiKey: regenerated,
+        });
+      } finally {
+        await service.delete(id);
+      }
+    });
+
+    it('explains a key made before keys were kept, until it is rotated once', async () => {
+      const service = app.get(ProjectsService);
+      const { project } = await service.create({ name: 'Legacy Key', slug: 'legacy-key-svc' });
+      const id = project._id.toString();
+      try {
+        await projectModel.updateOne({ _id: id }, { $set: { apiKeyEncrypted: null } });
+
+        const page = await adminAgent.get(`/admin/projects/${id}`);
+        expect(page.text).toContain('id="api-key-not-kept"');
+        expect(page.text).toContain(`<span id="active-key-id">dr_live_${project.apiKeyId}</span>...`);
+        expect(page.text).not.toContain('id="api-key-value"');
+
+        const res = await adminAgent.post(revealUrl(id)).set('X-CSRF-Token', adminCsrf);
+        expect(res.status).toBe(409);
+        expect(res.body.message).toMatch(/Rotate it once/);
+
+        const { rawApiKey } = await service.rotateApiKey(id);
+        const after = await adminAgent.post(revealUrl(id)).set('X-CSRF-Token', adminCsrf);
+        expect(after.body).toEqual({ apiKey: rawApiKey });
+      } finally {
+        await service.delete(id);
+      }
+    });
+
+    it('returns 404 for an unknown Project', async () => {
+      const res = await adminAgent
+        .post(revealUrl('0123456789abcdef01234567'))
+        .set('X-CSRF-Token', adminCsrf);
+      expect(res.status).toBe(404);
+      const bad = await adminAgent.post(revealUrl('not-an-id')).set('X-CSRF-Token', adminCsrf);
+      expect(bad.status).toBe(404);
+    });
   });
 
   it('shows the register-type curl when a Project has no Notification Types', async () => {
@@ -314,11 +412,12 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
     expect(redirectUrl).toMatch(/\/admin\/projects\/[a-f0-9]{24}$/);
     const projectId = redirectUrl.split('/').pop();
 
-    // Follow redirect to retrieve the one-time API key banner
+    // Follow redirect to retrieve the new API key banner
     const showPage = await adminAgent.get(redirectUrl);
     expect(showPage.status).toBe(200);
     expect(showPage.text).toContain('Billing Service');
-    expect(showPage.text).toContain('One-Time API Key');
+    expect(showPage.text).toContain('id="one-time-api-key"');
+    expect(showPage.text).toContain('copy it again any time');
 
     const keyMatch = showPage.text.match(
       /dr_live_[a-f0-9]{16}\.[A-Za-z0-9_-]{32}/,

@@ -461,7 +461,7 @@ Queue `devrelay-notifications`, job `deliver-notification`, one job per Delivery
 ## Security
 
 - **Admin auth:** a single bootstrapped admin with an Argon2-hashed password. Sessions are stored in Redis behind HTTP-only `SameSite=Lax` cookies (`Secure` in production). Login is rate-limited per IP, and every mutating form has a CSRF token.
-- **API keys (ADR 0003):** `dr_live_<keyId>.<secret>`. Only `keyId` and an HMAC-SHA256 (peppered) digest of the secret are stored, and verification is constant-time. Rotation and revocation take effect immediately in MongoDB and Redis. Project keys can never access `/admin/*`.
+- **API keys (ADR 0003, ADR 0007):** `dr_live_<keyId>.<secret>`. Requests are checked against `keyId` and an HMAC-SHA256 (peppered) digest of the secret, in constant time. The full key is also stored encrypted with `ENCRYPTION_KEY`, so an admin can show or copy it again from the Project page; it is fetched only when asked for (CSRF-protected, `no-store`) and is never in the page HTML. Keys made before this was added must be rotated once to become copyable. Rotation and revocation take effect immediately in MongoDB and Redis. Project keys can never access `/admin/*`.
 - **Network:** optional per-Project IPv4/IPv6 and CIDR allowlists, evaluated against `req.ip` under an explicit `TRUST_PROXY`.
 - **Webhooks:** encrypted at rest, never rendered, protected by the SSRF allowlist above, and called with no redirects.
 - **Browser:** Helmet with a strict CSP (`default-src 'self'`, `script-src 'self'`, `object-src 'none'`), and no inline scripts, handlers or style attributes. CSS, JavaScript and fonts are all served locally, so the UI works air-gapped.
@@ -495,4 +495,5 @@ Notable suites: `no-storage.e2e-spec.ts` is the mandatory ADR 0001 audit. It che
 - [ADR 0004 — Auto-register Notification Types on first Notification](docs/adr/0004-auto-register-notification-types.md)
 - [ADR 0005 — A 30-day Message log for email and SMS](docs/adr/0005-message-log-for-email-and-sms.md)
 - [ADR 0006 — Deploy over SSH with stored keys, keep deployment logs, one deployment at a time](docs/adr/0006-deployments-over-ssh-with-one-global-queue.md)
+- [ADR 0007 — Keep API keys encrypted so admins can copy them again](docs/adr/0007-keep-api-keys-encrypted-so-admins-can-copy-them-again.md)
 - [Glossary](GLOSSARY.md)
