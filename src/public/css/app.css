@@ -542,6 +542,17 @@ a.tag:hover { text-decoration: none; border-color: var(--border-strong); color: 
 /* Server form: the private key field shows only when "Paste an existing private key" is chosen */
 .key-paste { display: none; }
 .form:has(#sshKeyId option[value="import"]:checked) .key-paste { display: flex; }
+/* Compose file source: show the fields of the chosen one (repo or written in Dev Pulse) */
+.source-switch:has(input[name="composeSource"][value="repo"]:checked) .only-panel,
+.source-switch:has(input[name="composeSource"][value="panel"]:checked) .only-repo { display: none; }
+/* DNS record form: priority only for MX, the proxy switch only for A, AAAA and CNAME */
+.record-form .only-mx, .record-form .only-proxy { display: none; }
+.record-form:has(select[name="type"] option[value="MX"]:checked) .only-mx,
+.record-form:has(select[name="type"] :is(option[value="A"], option[value="AAAA"], option[value="CNAME"]):checked) .only-proxy { display: flex; }
+.dns-content { display: block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#records-table .status { font-size: var(--fs-xs); }
+#records-table td.r { white-space: nowrap; }
+.steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
 
 /* Nginx ----------------------------------------------------------------- */
 .filters-bare { padding: 0 0 16px; border-bottom: 0; }
@@ -573,6 +584,44 @@ a.tag:hover { text-decoration: none; border-color: var(--border-strong); color: 
 .terminal .xterm-viewport { scrollbar-color: #374151 transparent; }
 
 /* Responsive ------------------------------------------------------------ */
+/* Env file values */
+.dialog.dialog-wide { width: min(720px, calc(100vw - 32px)); max-width: none; }
+.env-values { max-height: 50vh; overflow: auto; white-space: pre; margin: 0; }
+
+/* Authenticator */
+.auth-card-wide { max-width: 460px; }
+.setup-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 16px; font-size: var(--fs-sm); color: var(--text-2); }
+.setup-steps > li { padding-left: 4px; }
+.setup-steps .form { margin-top: 10px; }
+.qr { width: 184px; height: 184px; margin: 10px 0 6px; padding: 8px; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); }
+.qr svg { display: block; width: 100%; height: 100%; }
+.setup-manual { margin-top: 4px; }
+.setup-manual summary { cursor: pointer; color: var(--accent-text); }
+.setup-manual .secret { margin-top: 8px; }
+.code-input { font-size: var(--fs-lg); letter-spacing: 0.15em; }
+.recovery-codes { list-style: none; margin: 16px 0; padding: 12px 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; background: var(--surface-sunken); border-radius: var(--radius); font-size: var(--fs-sm); }
+
+/* Users and account */
+.readonly-note { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--text-2); margin-bottom: 16px; }
+/* View-only pages: the server refuses changes; these controls are hidden so nobody tries */
+.is-readonly form[method="POST" i], .is-readonly [data-dialog-open], .is-readonly a[href$="/new"], .is-readonly [data-manage] { display: none !important; }
+a.who { color: inherit; text-decoration: none; border-radius: var(--radius-sm); padding: 4px; margin: -4px; }
+a.who:hover, a.who[aria-current="page"] { background: var(--surface-sunken); text-decoration: none; }
+.label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.auth-foot { text-align: center; font-size: var(--fs-sm); }
+.table .c { text-align: center; }
+.row-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; }
+#users-table td.users-actions { white-space: nowrap; }
+#users-table td.users-access { min-width: 180px; max-width: 320px; }
+.access-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.access-fieldset > legend { margin-bottom: 4px; padding: 0; }
+.access-grid tbody tr:last-child th { border-bottom: 0; }
+.access-grid tbody th { background: transparent; color: var(--text); font-size: var(--fs-sm); white-space: normal; padding: 10px 16px; }
+.access-grid th[scope="row"] { font-weight: 400; text-align: left; }
+.access-grid td.c { width: 88px; }
+.access-grid input[type="radio"] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+.access-grid input[type="radio"]:disabled { cursor: not-allowed; opacity: 0.4; }
+
 @media (max-width: 1100px) {
   .cols-main { grid-template-columns: minmax(0, 1fr); }
   .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -592,7 +641,7 @@ a.tag:hover { text-decoration: none; border-color: var(--border-strong); color: 
   .nav a { white-space: nowrap; }
   .nav a svg { display: none; }
   .sidebar-foot { margin: 0 0 0 auto; padding: 0 0 0 8px; border-top: 0; }
-  .who { display: none; }
+  .who-name { display: none; }
   .main { padding: 20px 16px 40px; }
   .cols-2 { grid-template-columns: minmax(0, 1fr); }
   .field-row, .kv { grid-template-columns: minmax(0, 1fr); }

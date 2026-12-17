@@ -1,0 +1,57 @@
+<%# Fields of a DNS record form. Locals: draft, zone, recordTypes, proxiable, ttlChoices, addresses, editing (type fixed), idp (id prefix) %>
+<% var fixed = locals.editing; var p = locals.idp || 'rec'; %>
+<div class="field-row">
+  <div class="field">
+    <% if (fixed) { %>
+      <span class="label">Type</span>
+      <span><span class="tag"><%= draft.type %></span></span>
+    <% } else { %>
+      <label for="<%= p %>-type" class="label">Type</label>
+      <select class="select" id="<%= p %>-type" name="type">
+        <% recordTypes.forEach(function(t) { %><option value="<%= t %>" <%= draft.type === t ? 'selected' : '' %>><%= t %></option><% }); %>
+      </select>
+    <% } %>
+  </div>
+  <div class="field">
+    <label for="<%= p %>-name" class="label">Name<span class="req" aria-hidden="true">*</span></label>
+    <input type="text" class="input mono" id="<%= p %>-name" name="name" value="<%= draft.name %>" placeholder="api" required maxlength="253" autocomplete="off" spellcheck="false">
+  </div>
+</div>
+<span class="help"><code>@</code> is <%= zone.name %> itself; <code>api</code> becomes api.<%= zone.name %>.</span>
+<div class="field">
+  <label for="<%= p %>-content" class="label">Content<span class="req" aria-hidden="true">*</span></label>
+  <input type="text" class="input mono" id="<%= p %>-content" name="content" value="<%= draft.content %>" required maxlength="2048" autocomplete="off" spellcheck="false" <% if (addresses.length) { %>list="<%= p %>-server-ips"<% } %>>
+  <% if (addresses.length) { %>
+    <datalist id="<%= p %>-server-ips">
+      <% addresses.forEach(function(a) { %><option value="<%= a.ip %>"><%= a.name %></option><% }); %>
+    </datalist>
+  <% } %>
+  <span class="help">An IPv4 address for A, IPv6 for AAAA, a hostname for CNAME, MX and NS, or text for TXT.<% if (addresses.length) { %> Your servers' addresses are suggested as you type.<% } %></span>
+</div>
+<% if (!fixed || draft.type === 'MX') { %>
+  <div class="field <%= fixed ? '' : 'only-mx' %>">
+    <label for="<%= p %>-priority" class="label">Priority</label>
+    <input type="number" class="input" id="<%= p %>-priority" name="priority" value="<%= draft.priority %>" min="0" max="65535" placeholder="10">
+    <span class="help">Lower is tried first.</span>
+  </div>
+<% } %>
+<div class="field-row">
+  <div class="field">
+    <label for="<%= p %>-ttl" class="label">TTL</label>
+    <select class="select" id="<%= p %>-ttl" name="ttl">
+      <% var known = ttlChoices.some(function(c) { return String(c[0]) === String(draft.ttl); }); %>
+      <% if (!known && draft.ttl) { %><option value="<%= draft.ttl %>" selected><%= draft.ttl %> s</option><% } %>
+      <% ttlChoices.forEach(function(c) { %><option value="<%= c[0] %>" <%= String(draft.ttl) === String(c[0]) ? 'selected' : '' %>><%= c[1] %></option><% }); %>
+    </select>
+  </div>
+  <div class="field">
+    <label for="<%= p %>-comment" class="label">Comment<span class="opt">optional</span></label>
+    <input type="text" class="input" id="<%= p %>-comment" name="comment" value="<%= draft.comment %>" maxlength="100">
+  </div>
+</div>
+<% if (!fixed || proxiable.indexOf(draft.type) !== -1) { %>
+  <div class="field <%= fixed ? '' : 'only-proxy' %>">
+    <label class="check check-bare"><input type="checkbox" name="proxied" value="on" <%= draft.proxied ? 'checked' : '' %>><span>Proxied through Cloudflare</span></label>
+    <span class="help">Hides the server's IP and puts Cloudflare's TLS and cache in front, with an automatic TTL. Turn it off for SSH, mail or other non-HTTP use.</span>
+  </div>
+<% } %>

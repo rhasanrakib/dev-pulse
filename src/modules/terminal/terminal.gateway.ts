@@ -11,6 +11,9 @@ import { SshService } from '../ssh/ssh.service';
 import { TerminalTicketsService } from './terminal-tickets.service';
 import type { ShellSession } from '../ssh/interfaces/ssh.interface';
 import type { TerminalClientMessage, TerminalServerMessage } from './interfaces/terminal.interface';
+import { AdminAuthService } from '../admin-auth/services/admin-auth.service';
+import type { SessionUser } from '../admin-auth/interfaces/admin-user.interface';
+import { allows } from '../../common/methods/access';
 
 export const TERMINAL_WS_PATH = '/admin/terminal/ws';
 const MAX_TERMINALS = 20;
@@ -64,6 +67,7 @@ export class TerminalGateway implements OnApplicationBootstrap, OnModuleDestroy 
     private readonly tickets: TerminalTicketsService,
     private readonly servers: ServersService,
     private readonly ssh: SshService,
+    private readonly auth: AdminAuthService,
   ) {}
 
   onApplicationBootstrap() {
@@ -111,11 +115,15 @@ export class TerminalGateway implements OnApplicationBootstrap, OnModuleDestroy 
   private async signedIn(sessionId: string): Promise<boolean> {
     const raw = await this.redis.getClient().get(`${this.config.redisSessionPrefix}${sessionId}`).catch(() => null);
     if (!raw) return false;
+    let adminUser: unknown;
     try {
-      return !!JSON.parse(raw)?.adminUser;
+      adminUser = JSON.parse(raw)?.adminUser;
     } catch {
       return false;
     }
+    // Still the same User, still allowed to manage Servers (checked again while the shell is open)
+    const user = adminUser ? await this.auth.currentUser(adminUser as SessionUser).catch(() => null) : null;
+    return !!user && !user.needsEmail && allows(user.access, 'servers', 'manage');
   }
 
   private async handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {

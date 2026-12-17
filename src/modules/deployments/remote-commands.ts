@@ -23,6 +23,30 @@ function compose(useSudo: boolean, image: string, project: string, dir: string, 
   ]);
 }
 
+/**
+ * Prints `DEVPULSE_COMPOSE <path>` and then the repo's compose file. $1 is the
+ * checkout, $2 the path set on the Service (blank: Docker's own file names).
+ * Only a regular file inside the checkout, at most 64 KB, is read.
+ */
+export const READ_COMPOSE_SCRIPT = [
+  'cd -- "$1" || exit 2',
+  'f=$2',
+  'if [ -z "$f" ]; then',
+  '  for c in compose.yaml compose.yml docker-compose.yaml docker-compose.yml; do',
+  '    if [ -f "$c" ]; then f=$c; break; fi',
+  '  done',
+  '  if [ -z "$f" ]; then echo "No compose.yaml or docker-compose.yml at the root of the repo; set the path in the Compose tab" >&2; exit 3; fi',
+  'fi',
+  'if [ -L "$f" ]; then echo "$f is a symlink; Dev Pulse reads only regular files" >&2; exit 4; fi',
+  'if [ ! -f "$f" ]; then echo "$f is not in the repo" >&2; exit 3; fi',
+  'real=$(realpath -- "$f") && root=$(realpath -- .) || exit 5',
+  'case $real in "$root"/*) ;; *) echo "$f points outside the repo" >&2; exit 4;; esac',
+  'size=$(wc -c < "$f")',
+  'if [ "$size" -gt 65536 ]; then echo "$f is larger than 64 KB" >&2; exit 4; fi',
+  'printf \'DEVPULSE_COMPOSE %s\\n\' "$f"',
+  'cat -- "$f"',
+].join('\n');
+
 export const remote = {
   mktemp: () => cmd(['mktemp', '-d', '-t', 'devpulse-build-XXXXXXXX']),
 
@@ -44,6 +68,12 @@ export const remote = {
       '--',
       context,
     ]),
+
+  readCompose: (checkout: string, path: string) => cmd(['sh', '-c', READ_COMPOSE_SCRIPT, 'sh', checkout, path]),
+
+  /** `docker compose build` of one service, from the build copy of the repo's compose file. */
+  composeBuild: (useSudo: boolean, dir: string, file: string, project: string, service: string) =>
+    cmd([...sudo(useSudo), 'docker', 'compose', '--project-directory', dir, '-f', file, '-p', project, 'build', service]),
 
   imageExists: (useSudo: boolean, tag: string) => cmd([...sudo(useSudo), 'docker', 'image', 'inspect', '--format', '{{.Id}}', tag]),
 

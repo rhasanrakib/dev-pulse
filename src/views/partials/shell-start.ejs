@@ -11,29 +11,34 @@
       <span class="brand-name">Dev Pulse</span>
     </a>
     <nav class="nav">
+      <% var canView = function(area) { return !area || typeof locals.can !== 'function' || locals.can(area, 'view'); }; %>
       <% [
-           [null, [['dashboard', '/admin/dashboard', 'Dashboard']]],
+           [null, [['dashboard', '/admin/dashboard', 'Dashboard', null]]],
            ['Notify', [
-             ['projects', '/admin/projects', 'Projects'],
-             ['integrations', '/admin/integrations', 'Integrations'],
-             ['routing', '/admin/routing', 'Routing Matrix'],
-             ['messages', '/admin/messages', 'Messages'],
+             ['projects', '/admin/projects', 'Projects', 'notify'],
+             ['integrations', '/admin/integrations', 'Integrations', 'notify'],
+             ['routing', '/admin/routing', 'Routing Matrix', 'notify'],
+             ['messages', '/admin/messages', 'Messages', 'notify'],
            ]],
            ['Deploy', [
-             ['services', '/admin/services', 'Services'],
-             ['deployments', '/admin/deployments', 'Deployments'],
-             ['servers', '/admin/servers', 'Servers'],
-             ['terminal', '/admin/terminal', 'Terminal'],
-             ['ssh-keys', '/admin/ssh-keys', 'SSH keys'],
-             ['nginx', '/admin/nginx', 'Nginx'],
+             ['services', '/admin/services', 'Services', 'deploy'],
+             ['deployments', '/admin/deployments', 'Deployments', 'deploy'],
+             ['servers', '/admin/servers', 'Servers', 'servers'],
+             ['terminal', '/admin/terminal', 'Terminal', 'servers', 'manage'],
+             ['ssh-keys', '/admin/ssh-keys', 'SSH keys', 'servers'],
+             ['nginx', '/admin/nginx', 'Nginx', 'network'],
+             ['dns', '/admin/dns', 'DNS', 'network'],
            ]],
            ['System', [
-             ['queue', '/admin/queue', 'Queue'],
-             ['settings', '/admin/settings', 'Settings'],
+             ['queue', '/admin/queue', 'Queue', null],
+             ['users', '/admin/users', 'Users', 'admin'],
+             ['settings', '/admin/settings', 'Settings', 'admin'],
            ]],
-         ].forEach(function(group) { %>
+         ].forEach(function(group) {
+           var items = group[1].filter(function(item) { return item[4] === 'manage' ? (typeof locals.can !== 'function' || locals.can(item[3], 'manage')) : canView(item[3]); });
+           if (!items.length) return; %>
         <% if (group[0]) { %><span class="nav-group"><%= group[0] %></span><% } %>
-        <% group[1].forEach(function(item) { %>
+        <% items.forEach(function(item) { %>
           <a href="<%= item[1] %>" <%- locals.activeNav === item[0] ? 'aria-current="page"' : '' %>>
             <%- include('icon', { name: item[0] }) %><span><%= item[2] %></span>
           </a>
@@ -42,10 +47,11 @@
     </nav>
     <% if (locals.adminUser) { %>
       <div class="sidebar-foot">
-        <div class="who">
-          <span class="avatar"><%= (adminUser.username || '?').slice(0, 1) %></span>
-          <span class="who-name"><%= adminUser.username %></span>
-        </div>
+        <% var whoName = adminUser.name || adminUser.email || adminUser.username || 'Account'; %>
+        <a class="who" href="/admin/account" title="Your account" <%- locals.activeNav === 'account' ? 'aria-current="page"' : '' %>>
+          <span class="avatar"><%= whoName.slice(0, 1).toUpperCase() %></span>
+          <span class="who-name"><%= whoName %></span>
+        </a>
         <form method="POST" action="/admin/logout" class="inline-form">
           <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
           <button type="submit" class="btn btn-ghost btn-sm" title="Sign out">
@@ -55,6 +61,13 @@
       </div>
     <% } %>
   </aside>
-  <main class="main" id="main">
+  <%
+    var navArea = { projects: 'notify', integrations: 'notify', routing: 'notify', messages: 'notify', services: 'deploy', deployments: 'deploy', servers: 'servers', 'ssh-keys': 'servers', terminal: 'servers', nginx: 'network', dns: 'network', users: 'admin', settings: 'admin' };
+    var areaNames = { notify: 'Notify', deploy: 'Deploy', servers: 'Servers', network: 'Nginx and DNS', admin: 'Users and Settings' };
+    var pageArea = navArea[locals.activeNav];
+    var readOnly = !!pageArea && typeof locals.can === 'function' && locals.can(pageArea, 'view') && !locals.can(pageArea, 'manage');
+  %>
+  <main class="main<%= readOnly ? ' is-readonly' : '' %>" id="main">
     <div class="page <%= locals.pageClass || '' %>">
+      <% if (readOnly) { %><p class="readonly-note" id="readonly-note"><%- include('icon', { name: 'lock', size: 14 }) %>View only: you can see <%= areaNames[pageArea] %> but not change it.</p><% } %>
       <%- include('flash') %>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start') %>
+
+  <header class="page-header">
+    <div>
+      <ol class="crumbs"><li><a href="/admin/dns">DNS</a></li><li><%= token.name %></li><li aria-current="page"><%= zone.name %></li></ol>
+      <h1><%= zone.name %></h1>
+      <p class="page-desc"><%= total %> <%= total === 1 ? 'record' : 'records' %><% if (zone.account && zone.account.name) { %> · <%= zone.account.name %><% } %>. Changes go to Cloudflare at once.</p>
+    </div>
+    <% if (zone.account && zone.account.id) { %>
+      <div class="page-actions">
+        <a class="btn" href="https://dash.cloudflare.com/<%= encodeURIComponent(zone.account.id) %>/<%= encodeURIComponent(zone.name) %>/dns/records" target="_blank" rel="noopener noreferrer">Open in Cloudflare</a>
+      </div>
+    <% } %>
+  </header>
+
+  <div class="cols cols-main">
+    <div class="stack">
+      <form method="GET" action="<%= zoneUrl %>" class="filters" role="search" id="record-filters">
+        <label for="filter-type" class="visually-hidden">Type</label>
+        <select class="select" id="filter-type" name="type" data-auto-submit>
+          <option value="">All types</option>
+          <% types.forEach(function(t) { %><option value="<%= t %>" <%= filter.type === t ? 'selected' : '' %>><%= t %></option><% }); %>
+        </select>
+        <label for="filter-q" class="visually-hidden">Search</label>
+        <input type="search" class="input" id="filter-q" name="q" value="<%= filter.q %>" placeholder="Name, content or comment">
+        <button type="submit" class="btn">Filter</button>
+        <% if (filter.q || filter.type) { %><a href="<%= zoneUrl %>" class="btn btn-ghost">Clear</a><% } %>
+      </form>
+
+      <section class="panel">
+        <% if (records.length === 0) { %>
+          <div class="empty" id="records-empty">
+            <span class="empty-title"><%= total ? 'No records match' : 'No records yet' %></span>
+            <p><%= total ? 'Try another type or search.' : 'Add the first one with the form.' %></p>
+          </div>
+        <% } else { %>
+          <div class="table-wrap">
+            <table class="table" id="records-table">
+              <thead><tr><th>Type</th><th>Name</th><th>Content</th><th class="r hide-sm">TTL</th><th class="r"><span class="visually-hidden">Actions</span></th></tr></thead>
+              <tbody>
+                <% records.forEach(function(r) { %>
+                  <tr data-record="<%= r.id %>">
+                    <td><span class="tag"><%= r.type %></span></td>
+                    <td>
+                      <div class="cell-stack">
+                        <span class="mono sm"><%= r.short %></span>
+                        <% if (r.comment) { %><span class="xs muted"><%= r.comment %></span><% } %>
+                        <% if (!r.editable) { %><span class="xs muted">Edit in Cloudflare</span><% } %>
+                      </div>
+                    </td>
+                    <td>
+                      <div class="cell-stack">
+                        <span class="mono sm dns-content" title="<%= r.content %>"><% if (r.priority !== undefined && r.type === 'MX') { %><%= r.priority %> <% } %><%= r.content %></span>
+                        <% if (r.proxied) { %><%- include('../../partials/status', { tone: 'is-live', text: 'Proxied' }) %><% } else if (r.proxiable) { %><%- include('../../partials/status', { tone: 'is-off', text: 'DNS only' }) %><% } %>
+                      </div>
+                    </td>
+                    <td class="r sm muted num hide-sm"><%= r.ttlText %></td>
+                    <td class="r">
+                      <% if (r.editable) { %><a href="<%= zoneUrl %>/records/<%= r.id %>" class="btn btn-ghost btn-sm">Edit<span class="visually-hidden"> <%= r.type %> <%= r.short %></span></a><% } %>
+                      <button type="button" class="btn btn-ghost btn-ghost-danger btn-sm" data-dialog-open="#delete-record-<%= r.id %>"><%- include('../../partials/icon', { name: 'trash', size: 14 }) %><span class="visually-hidden">Delete <%= r.type %> <%= r.short %></span></button>
+                    </td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </section>
+    </div>
+
+    <% records.forEach(function(r) { %>
+      <dialog class="dialog" id="delete-record-<%= r.id %>" aria-labelledby="delete-record-title-<%= r.id %>">
+        <div class="dialog-head"><h2 id="delete-record-title-<%= r.id %>">Delete <%= r.type %> <%= r.short %>?</h2></div>
+        <div class="dialog-body"><p><code><%= r.name %></code> → <code><%= r.content %></code> is removed from Cloudflare at once. Anything that uses this name stops resolving once caches expire. This cannot be undone.</p></div>
+        <div class="dialog-foot">
+          <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
+          <form action="<%= zoneUrl %>/records/<%= r.id %>/delete" method="POST" class="inline-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn btn-danger">Delete record</button>
+          </form>
+        </div>
+      </dialog>
+    <% }); %>
+
+    <aside class="stack">
+      <form action="<%= zoneUrl %>/records" method="POST" class="panel record-form" id="add-record">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="panel-head"><h2>Add a record</h2></div>
+        <div class="panel-body form">
+          <%- include('_record-fields', { draft: draft, zone: zone, editing: false, idp: 'add' }) %>
+          <div><button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add record</button></div>
+        </div>
+      </form>
+    </aside>
+  </div>
+
+  <%- include('../../partials/shell-end') %>
+</body>
+</html>

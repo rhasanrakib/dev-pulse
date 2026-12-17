@@ -8,6 +8,7 @@ import { MessagesService } from './messages.service';
 import { MAX_ATTACHMENTS } from '../../common/methods/attachment-policy';
 import { AppConfigService } from '../config/app-config.service';
 import { MAX_SMS_LENGTH } from './messages.constants';
+import { Area } from '../../common/decorators/area.decorator';
 
 function redirectWithSession(req: Request, res: Response, url: string) {
   const session = (req as any).session;
@@ -43,6 +44,7 @@ interface ComposeDraft {
 }
 
 @Controller('admin/messages')
+@Area('notify')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class MessagesController {
   constructor(

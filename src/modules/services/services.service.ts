@@ -14,6 +14,7 @@ import { ServersService } from '../servers/servers.service';
 import { SshKeysService } from '../ssh/ssh-keys.service';
 import { decryptSecret, encryptSecret } from '../../common/methods/crypto.util';
 import { composeError, defaultCompose } from '../../common/methods/compose-file';
+import { isComposePath, isComposeServiceName } from '../../common/methods/repo-compose';
 import { envKeys } from '../../common/methods/log-masker';
 import {
   isBranchName,
@@ -28,6 +29,7 @@ import { gitLsRemoteCommand } from './git-remote';
 import { Service, ServiceDocument } from './schemas/service.schema';
 import type { ServiceType } from './interfaces/service-type.interface';
 import type {
+  ComposeInput,
   EnvFileInput,
   NewServiceInput,
   RepoInput,
@@ -90,6 +92,7 @@ export class ServicesService {
     const appPort = this.optionalPort(input.appPort, 'App port');
     const containerPort = this.optionalPort(input.containerPort, 'Container port');
     const domains = this.validDomains(input.domains);
+    const composeSettings = this.validComposeSettings(input.composeSource, input.composePath, input.composeService);
 
     try {
       const doc = await this.model.create({
@@ -99,7 +102,9 @@ export class ServicesService {
         repo,
         build,
         runServerIds,
+        // Kept as the starting point even in repo mode, for a switch to panel mode
         compose: defaultCompose(appPort, containerPort ?? appPort),
+        ...composeSettings,
         domains,
         appPort,
       });
@@ -163,12 +168,34 @@ export class ServicesService {
     await this.model.updateOne({ _id: id }, { $pull: { extraRepos: { _id: new Types.ObjectId(repoId) } } }).exec();
   }
 
-  async updateCompose(id: string, text: string) {
+  /**
+   * Saves where the compose file comes from. In panel mode the file written
+   * here is checked and saved; in repo mode it is kept as it was.
+   */
+  async updateCompose(id: string, input: ComposeInput) {
     await this.getById(id);
-    const compose = (text || '').replace(/\r\n/g, '\n');
-    const error = composeError(compose);
-    if (error) throw new BadRequestException(error);
-    await this.model.updateOne({ _id: id }, { $set: { compose } }).exec();
+    const settings = this.validComposeSettings(input.source, input.path, input.service);
+    const fields: Record<string, unknown> = { ...settings };
+    if (settings.composeSource === 'panel') {
+      const compose = (input.text || '').replace(/\r\n/g, '\n');
+      const error = composeError(compose);
+      if (error) throw new BadRequestException(error);
+      fields.compose = compose;
+    }
+    await this.model.updateOne({ _id: id }, { $set: fields }).exec();
+  }
+
+  private validComposeSettings(source: string | undefined, path: string | undefined, service: string | undefined) {
+    const composeSource = source === 'repo' ? 'repo' : 'panel';
+    const composePath = (path || '').trim().replace(/^\.\//, '');
+    const composeService = (service || '').trim();
+    if (composePath && !isComposePath(composePath)) {
+      throw new BadRequestException('Compose file: a .yml or .yaml path in the repo, such as docker-compose.yml or apps/api/compose.yaml');
+    }
+    if (composeService && !isComposeServiceName(composeService)) {
+      throw new BadRequestException('Compose service: the service name as written in the compose file, such as api');
+    }
+    return { composeSource, composePath, composeService } as const;
   }
 
   /** Adds an env file, or updates one (blank content keeps the stored values). */
@@ -210,6 +237,14 @@ export class ServicesService {
   async deleteEnvFile(id: string, fileId: string) {
     if (!isValidObjectId(fileId)) throw new NotFoundException('Env file not found');
     await this.model.updateOne({ _id: id }, { $pull: { envFiles: { _id: new Types.ObjectId(fileId) } } }).exec();
+  }
+
+  /** One env file with its content, for an admin who confirmed their password. */
+  async revealEnvFile(id: string, fileId: string): Promise<{ name: string; content: string; serviceName: string }> {
+    const service = await this.getById(id);
+    const file = isValidObjectId(fileId) ? service.envFiles.find((f) => f._id.toString() === fileId) : null;
+    if (!file) throw new NotFoundException('Env file not found');
+    return { name: file.name, content: decryptSecret(file.contentEncrypted, this.config.encryptionKey), serviceName: service.name };
   }
 
   /** Every env file with its content, for a deployment only. */

@@ -21,6 +21,8 @@ import { ServersModule } from './servers/servers.module';
 import { ServicesModule } from './services/services.module';
 import { DeploymentsModule } from './deployments/deployments.module';
 import { NginxModule } from './nginx/nginx.module';
+import { DnsModule } from './dns/dns.module';
+import { UsersModule } from './users/users.module';
 import { TerminalModule } from './terminal/terminal.module';
 
 @Module({
@@ -52,6 +54,8 @@ import { TerminalModule } from './terminal/terminal.module';
     ServicesModule,
     DeploymentsModule,
     NginxModule,
+    DnsModule,
+    UsersModule,
     TerminalModule,
   ],
 })

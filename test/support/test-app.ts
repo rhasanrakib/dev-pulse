@@ -7,7 +7,16 @@ import request from 'supertest';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from '../../src/modules/app.module';
 import { configureApp } from '../../src/bootstrap-app';
+import { getModelToken } from '@nestjs/mongoose';
+import type { Model } from 'mongoose';
 import { AdminRateLimiterService } from '../../src/modules/admin-auth/services/admin-rate-limiter.service';
+import { AdminAuthService } from '../../src/modules/admin-auth/services/admin-auth.service';
+import { AdminUser, type AdminUserDocument } from '../../src/modules/admin-auth/schemas/admin-user.schema';
+import { ROLE_PRESETS, type Access, type Role } from '../../src/common/methods/access';
+import { createHash } from 'node:crypto';
+import { AppConfigService } from '../../src/modules/config/app-config.service';
+import { encryptSecret } from '../../src/common/methods/crypto.util';
+import { base32Encode, totp } from '../../src/common/methods/totp';
 
 export type Agent = ReturnType<typeof request.agent>;
 
@@ -37,33 +46,87 @@ export async function createTestApp(
   }
 
   await app.init();
+  await ensureE2eOwner(app);
   return app;
 }
 
-/** Logs in as the bootstrap admin; returns the agent and its CSRF token. */
-export async function loginAdmin(
+/** For specs that build their own app: makes sure the e2e Owner can sign in. */
+export function ensureE2eOwner(app: NestExpressApplication) {
+  return ensureUser(app, E2E_OWNER.email, E2E_OWNER.password, 'owner', ROLE_PRESETS.owner);
+}
+
+/**
+ * The Owner e2e tests sign in as. Tests share the dev database, so they use
+ * their own account instead of the one people sign in with; one per Jest
+ * worker, because an authenticator code works only once and parallel suites
+ * would otherwise race for it.
+ */
+export const E2E_OWNER = {
+  email: `e2e-owner${process.env.JEST_WORKER_ID && process.env.JEST_WORKER_ID !== '1' ? `-${process.env.JEST_WORKER_ID}` : ''}@example.test`,
+  password: 'e2e owner correct horse battery',
+};
+
+/** The authenticator secret of a test User (fixed, so tests can make codes). */
+export const totpSecretFor = (email: string) => base32Encode(createHash('sha1').update(`e2e-totp:${email}`).digest());
+
+/** Creates or resets an active User with this password, access and authenticator. */
+export async function ensureUser(
   app: NestExpressApplication,
-): Promise<{ agent: Agent; csrf: string }> {
+  email: string,
+  password: string,
+  role: Role,
+  access: Access,
+): Promise<AdminUserDocument> {
+  const users = app.get<Model<AdminUserDocument>>(getModelToken(AdminUser.name));
+  const passwordHash = await app.get(AdminAuthService).hashPassword(password);
+  const limiter = app.get(AdminRateLimiterService);
+  await limiter.clear('login-account', email);
+  const config = app.get(AppConfigService);
+  const totp = { secretEncrypted: encryptSecret(totpSecretFor(email), config.encryptionKey), enabledAt: new Date(), lastStep: -1 };
+  return (await users.findOneAndUpdate(
+    { email },
+    { $set: { email, passwordHash, role, access, status: 'active', invite: null, totp } },
+    { upsert: true, returnDocument: 'after' },
+  ))!;
+}
+
+/** Signs in as a new User with the given access; returns the agent, CSRF token and User. */
+export async function loginAs(
+  app: NestExpressApplication,
+  email: string,
+  role: Role,
+  access: Access,
+  password = 'e2e user correct horse battery',
+): Promise<{ agent: Agent; csrf: string; user: AdminUserDocument }> {
+  const user = await ensureUser(app, email, password, role, access);
+  const { agent, csrf } = await signIn(app, email, password);
+  return { agent, csrf, user };
+}
+
+/** Email, password, then the authenticator code; returns the signed-in agent. */
+export async function signIn(app: NestExpressApplication, email: string, password: string) {
   const agent = request.agent(app.getHttpServer());
   const loginPage = await agent.get('/admin/login');
   let csrf = extractCsrf(loginPage.text);
-
-  const res = await agent
-    .post('/admin/login')
-    .type('form')
-    .send({
-      username: process.env.ADMIN_BOOTSTRAP_USERNAME || 'admin',
-      password:
-        process.env.ADMIN_BOOTSTRAP_PASSWORD || 'DevRelayAdminPassword2026!',
-      _csrf: csrf,
-    });
-  if (res.status !== 302 || res.headers.location !== '/admin/dashboard') {
-    throw new Error(`Admin login failed (${res.status})`);
+  const res = await agent.post('/admin/login').type('form').send({ email, password, _csrf: csrf });
+  if (res.status !== 302 || res.headers.location !== '/admin/login/verify') {
+    throw new Error(`Login as ${email} failed (${res.status} ${res.headers.location ?? ''})`);
   }
-
+  const verify = await agent.post('/admin/login/verify').type('form').send({ code: totp(totpSecretFor(email)), _csrf: csrf });
+  if (verify.status !== 302 || verify.headers.location !== '/admin/dashboard') {
+    throw new Error(`Authenticator step for ${email} failed (${verify.status})`);
+  }
   const dash = await agent.get('/admin/dashboard');
   csrf = extractCsrf(dash.text) || csrf;
   return { agent, csrf };
+}
+
+/** Signs in as the e2e Owner; returns the agent and its CSRF token. */
+export async function loginAdmin(
+  app: NestExpressApplication,
+): Promise<{ agent: Agent; csrf: string }> {
+  await ensureE2eOwner(app);
+  return signIn(app, E2E_OWNER.email, E2E_OWNER.password);
 }
 
 export function extractCsrf(html: string): string {

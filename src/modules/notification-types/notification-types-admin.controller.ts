@@ -12,6 +12,7 @@ import { AdminAuthGuard } from '../admin-auth/guards/admin-auth.guard';
 import { CsrfGuard } from '../admin-auth/guards/csrf.guard';
 import { NotificationTypesService } from './notification-types.service';
 import { ConfigCacheInvalidationError } from '../cache/config-cache.service';
+import { Area } from '../../common/decorators/area.decorator';
 
 function redirectWithSession(req: Request, res: Response, url: string) {
   const session = (req as any).session;
@@ -25,6 +26,7 @@ function redirectWithSession(req: Request, res: Response, url: string) {
 }
 
 @Controller('admin/projects/:projectId/notification-types')
+@Area('notify')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class NotificationTypesAdminController {
   constructor(

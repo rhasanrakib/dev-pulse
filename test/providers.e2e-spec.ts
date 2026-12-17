@@ -15,6 +15,7 @@ import {
   IntegrationDocument,
 } from '../src/modules/integrations/schemas/integration.schema';
 import { ProviderRegistry } from '../src/modules/providers/provider-registry.service';
+import { loginAdmin } from './support/test-app';
 
 const NAME_PREFIX = 'E2E Provider ';
 const PROJECT_SLUG = 'e2e-providers-owner';
@@ -186,23 +187,7 @@ describe('Discord & Slack Providers with synchronous Integration testing (E2E)',
       })
     ).project._id.toString();
 
-    adminAgent = request.agent(app.getHttpServer());
-    const loginPage = await adminAgent.get('/admin/login');
-    adminCsrf =
-      loginPage.text.match(/name="_csrf" value="([a-f0-9]+)"/)?.[1] || '';
-    const loginRes = await adminAgent
-      .post('/admin/login')
-      .type('form')
-      .send({
-        username: 'admin',
-        password:
-          process.env.ADMIN_BOOTSTRAP_PASSWORD || 'DevRelayAdminPassword2026!',
-        _csrf: adminCsrf,
-      });
-    expect(loginRes.status).toBe(302);
-    const dash = await adminAgent.get('/admin/dashboard');
-    adminCsrf =
-      dash.text.match(/name="_csrf" value="([a-f0-9]+)"/)?.[1] || adminCsrf;
+    ({ agent: adminAgent, csrf: adminCsrf } = await loginAdmin(app as any));
   });
 
   afterAll(async () => {

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <main class="auth">
+    <div class="auth-card">
+      <span class="brand">
+        <span class="brand-mark"><%- include('../partials/icon', { name: 'send', size: 14 }) %></span>
+        <span>Dev Pulse</span>
+      </span>
+
+      <div class="panel">
+        <div class="panel-body">
+          <div class="auth-title">
+            <h1>Forgot your password?</h1>
+            <p><%= mailReady ? "Enter your email and we'll send you a link to choose a new one." : 'Ask an Owner of this Dev Pulse to send you a reset link.' %></p>
+          </div>
+
+          <%- include('../partials/flash') %>
+          <% if (mailReady && !locals.sent) { %>
+            <form method="POST" action="/admin/forgot-password" class="form" id="forgot-password">
+              <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+              <div class="field">
+                <label for="email" class="label">Email</label>
+                <input type="email" class="input" id="email" name="email" value="<%= email %>" required maxlength="254" autocomplete="email" autofocus>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">Send reset link</button>
+            </form>
+          <% } else if (!mailReady) { %>
+            <p class="sm text-2" id="no-mail">Dev Pulse isn't set up to send email, so an Owner makes the link for you from Users.</p>
+          <% } %>
+        </div>
+      </div>
+      <p class="auth-foot"><a class="link" href="/admin/login">Back to sign in</a></p>
+    </div>
+  </main>
+  <%- include('../partials/footer') %>
+</body>
+</html>

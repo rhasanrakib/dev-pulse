@@ -7,6 +7,7 @@ import { ServicesController } from './services.controller';
 import { ProjectsModule } from '../projects/projects.module';
 import { ServersModule } from '../servers/servers.module';
 import { AdminAuthModule } from '../admin-auth/admin-auth.module';
+import { DnsModule } from '../dns/dns.module';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { AdminAuthModule } from '../admin-auth/admin-auth.module';
     ProjectsModule,
     ServersModule,
     AdminAuthModule,
+    DnsModule,
   ],
   controllers: [ServicesController],
   providers: [ServicesService],

@@ -10,6 +10,7 @@ import { AdminRateLimiterService } from '../src/modules/admin-auth/services/admi
 import { ProjectsService } from '../src/modules/projects/projects.service';
 import { NotificationTypesService } from '../src/modules/notification-types/notification-types.service';
 import { ApiRateLimiterService } from '../src/modules/shared/services/api-rate-limiter.service';
+import { loginAdmin } from './support/test-app';
 
 describe('Notification Types & Rate Limiting (E2E)', () => {
   let app: NestExpressApplication;
@@ -72,28 +73,7 @@ describe('Notification Types & Rate Limiting (E2E)', () => {
     project2ApiKey = p2.rawApiKey;
 
     // 3. Log in admin session
-    adminAgent = request.agent(app.getHttpServer());
-    const loginPage = await adminAgent.get('/admin/login');
-    const csrfMatch = loginPage.text.match(
-      /name="_csrf" value="([a-f0-9]+)"/,
-    );
-    adminCsrf = csrfMatch?.[1] || '';
-
-    await adminAgent
-      .post('/admin/login')
-      .type('form')
-      .send({
-        username: 'admin',
-        password:
-          process.env.ADMIN_BOOTSTRAP_PASSWORD || 'DevRelayAdminPassword2026!',
-        _csrf: adminCsrf,
-      });
-
-    const dash = await adminAgent.get('/admin/dashboard');
-    const dashCsrf = dash.text.match(/name="_csrf" value="([a-f0-9]+)"/)?.[1];
-    if (dashCsrf) {
-      adminCsrf = dashCsrf;
-    }
+    ({ agent: adminAgent, csrf: adminCsrf } = await loginAdmin(app as any));
   });
 
   afterAll(async () => {

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start') %>
+
+  <%
+    var editing = mode === 'edit';
+    var isMe = editing && String(user._id) === me.id;
+    var locked = editing && ((user.role === 'owner' && me.role !== 'owner') || (isMe && me.role !== 'owner') || !can('admin', 'manage'));
+    var emailEditable = !editing || (me.role === 'owner' && !locked);
+    var roleChoices = roles.filter(function(r) { return r !== 'owner' || me.role === 'owner'; });
+  %>
+  <header class="page-header">
+    <div>
+      <ol class="crumbs"><li><a href="/admin/users">Users</a></li><li aria-current="page"><%= editing ? (user.name || user.email || user.username) : 'Invite' %></li></ol>
+      <h1><%= editing ? (user.name || user.email || user.username) : 'Invite a User' %></h1>
+      <p class="page-desc">
+        <% if (editing) { %>Access changes on their next click.<% } else if (mail.ready) { %>Dev Pulse emails them a link to choose a password. It works once, for <%= inviteDays %> days.<% } else { %>You get a link to send them yourself. It works once, for <%= inviteDays %> days.<% } %>
+      </p>
+    </div>
+  </header>
+
+  <form action="<%= editing ? '/admin/users/' + user._id : '/admin/users' %>" method="POST" class="panel" id="user-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="panel-body form">
+      <div class="field-row">
+        <div class="field">
+          <label for="user-email" class="label">Email<% if (emailEditable) { %><span class="req" aria-hidden="true">*</span><% } %></label>
+          <% if (emailEditable) { %>
+            <input type="email" class="input" id="user-email" name="email" value="<%= draft.email || '' %>" required maxlength="254" autocomplete="off" <%= editing ? '' : 'autofocus' %>>
+          <% } else { %>
+            <input type="email" class="input" id="user-email" value="<%= draft.email || '' %>" disabled>
+          <% } %>
+        </div>
+        <div class="field">
+          <label for="user-name" class="label">Name</label>
+          <input type="text" class="input" id="user-name" name="name" value="<%= draft.name || '' %>" maxlength="80" autocomplete="off" <%= locked ? 'disabled' : '' %>>
+          <span class="help">Optional. <%= editing ? '' : 'They can change it.' %></span>
+        </div>
+      </div>
+
+      <fieldset class="field access-fieldset" <%= locked ? 'disabled' : '' %>>
+        <legend class="label">Access</legend>
+        <div class="field">
+          <label for="user-role" class="label sm">Role</label>
+          <select class="input" id="user-role" name="role" data-access-role>
+            <% roleChoices.forEach(function(r) { %>
+              <option value="<%= r %>" <%= draft.role === r ? 'selected' : '' %>
+                <% if (presets[r]) { %>data-preset="<%= JSON.stringify(presets[r]) %>"<% } %>><%= roleLabels[r] %></option>
+            <% }); %>
+          </select>
+          <span class="help">A role fills in the levels below; change any of them to make it Custom. Owners can also manage other Owners.</span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="table access-grid" id="access-grid">
+            <thead><tr><th>Area</th><% levels.forEach(function(l) { %><th class="c"><%= levelLabels[l] %></th><% }); %></tr></thead>
+            <tbody>
+              <% areas.forEach(function(a) { %>
+                <tr>
+                  <th scope="row">
+                    <div class="cell-stack"><span class="name"><%= areaLabels[a] %></span><span class="xs muted"><%= areaHints[a] %></span></div>
+                  </th>
+                  <% levels.forEach(function(l) { var over = me.role !== 'owner' && levels.indexOf(l) > levels.indexOf(me.access[a]); %>
+                    <td class="c">
+                      <input type="radio" name="access[<%= a %>]" value="<%= l %>" id="access-<%= a %>-<%= l %>" aria-label="<%= areaLabels[a] %>: <%= levelLabels[l] %>"
+                        <%= draft.access[a] === l ? 'checked' : '' %> <%= over ? 'disabled' : '' %> data-access-cell>
+                    </td>
+                  <% }); %>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+        <p class="help">None hides the area. View allows reading. Manage allows changes too. Opening the Terminal needs Manage on Servers.</p>
+      </fieldset>
+    </div>
+    <div class="panel-foot form-actions">
+      <a href="/admin/users" class="btn btn-ghost">Cancel</a>
+      <% if (!locked) { %>
+        <button type="submit" class="btn btn-primary"><%= editing ? 'Save' : (mail.ready ? 'Send invitation' : 'Create invitation link') %></button>
+      <% } %>
+    </div>
+  </form>
+  <% if (locked && isMe) { %><p class="sm muted">You can't change your own access. Ask an Owner.</p><% } %>
+
+  <script src="/js/access-grid.js"></script>
+  <%- include('../../partials/shell-end') %>
+</body>
+</html>

@@ -14,6 +14,7 @@ import { openEventStream } from '../../common/methods/event-stream';
 import { checked, errorText, pageLocals, redirectWithSession, session, setFlash, str } from '../../common/methods/admin-page';
 import type { NginxChangeResult } from './interfaces/nginx-site.interface';
 import type { NginxTemplateKey, NginxTemplateValues } from './interfaces/nginx-template.interface';
+import { Area } from '../../common/decorators/area.decorator';
 
 const BLOCK_MS = 2000;
 
@@ -39,7 +40,7 @@ function takeResult(req: Request): ResultNote | null {
 }
 
 function adminName(req: Request): string {
-  return session(req)?.adminUser?.username ?? 'admin';
+  return (session(req)?.adminUser?.name || session(req)?.adminUser?.email || 'admin');
 }
 
 function templateValues(body: any): NginxTemplateValues {
@@ -53,6 +54,7 @@ function templateValues(body: any): NginxTemplateValues {
 }
 
 @Controller('admin/nginx')
+@Area('network')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class NginxController {
   constructor(

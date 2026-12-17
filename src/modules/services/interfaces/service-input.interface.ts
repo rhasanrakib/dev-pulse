@@ -17,6 +17,19 @@ export interface NewServiceInput {
   appPort: string;
   containerPort: string;
   domains: string;
+  /** `repo` or `panel`; anything else means `panel`. */
+  composeSource?: string;
+  composePath?: string;
+  composeService?: string;
+}
+
+/** The Compose tab's form. */
+export interface ComposeInput {
+  source: string;
+  path: string;
+  service: string;
+  /** The file written in Dev Pulse; checked only in panel mode. */
+  text: string;
 }
 
 export interface ServiceSettingsInput {

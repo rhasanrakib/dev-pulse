@@ -29,6 +29,7 @@
             <input type="text" class="input mono" id="context" name="context" value="<%= service.build.context %>">
           </div>
         </div>
+        <% if (service.composeSource === 'repo') { %><span class="help" id="dockerfile-note">The compose file comes from the repo, so its <code>build:</code> section is used. These two apply only if the app service has none.</span><% } %>
       </fieldset>
       <fieldset class="fieldset">
         <legend>Run</legend>

@@ -10,7 +10,7 @@
     <div>
       <ol class="crumbs"><li><a href="/admin/services">Services</a></li><li aria-current="page">New</li></ol>
       <h1>New Service</h1>
-      <p class="page-desc">One deployable app. For an Nx or other monorepo, create one Service per app from the same repo, each with its own Dockerfile.</p>
+      <p class="page-desc">One deployable app, built from its repo and run with Docker Compose. For an Nx or other monorepo, create one Service per app from the same repo.</p>
     </div>
   </header>
 
@@ -30,7 +30,7 @@
       </div>
     </section>
   <% } else { %>
-  <form action="/admin/services" method="POST" class="panel" id="service-form">
+  <form action="/admin/services" method="POST" class="panel source-switch" id="service-form">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <div class="panel-body form">
       <div class="field-row">
@@ -78,6 +78,32 @@
       </fieldset>
 
       <fieldset class="fieldset">
+        <legend>Compose file</legend>
+        <div class="choices" role="radiogroup" aria-label="Where the compose file comes from">
+          <label class="choice">
+            <input type="radio" name="composeSource" value="repo" <%= draft.composeSource !== 'panel' ? 'checked' : '' %>>
+            <span class="choice-body"><span class="name">From the repo</span><span class="xs text-2">Use the repo's own compose file. Its <code>build:</code> section builds the image.</span></span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="composeSource" value="panel" <%= draft.composeSource === 'panel' ? 'checked' : '' %>>
+            <span class="choice-body"><span class="name">Write it here</span><span class="xs text-2">Start from a simple file in the Compose tab. A Dockerfile builds the image.</span></span>
+          </label>
+        </div>
+        <div class="field-row only-repo">
+          <div class="field">
+            <label for="composePath" class="label">Path in the repo<span class="opt">optional</span></label>
+            <input type="text" class="input mono" id="composePath" name="composePath" value="<%= draft.composePath || '' %>" placeholder="docker-compose.yml">
+            <span class="help">Blank: <code>compose.yaml</code> or <code>docker-compose.yml</code> at the root.</span>
+          </div>
+          <div class="field">
+            <label for="composeService" class="label">App service<span class="opt">optional</span></label>
+            <input type="text" class="input mono" id="composeService" name="composeService" value="<%= draft.composeService || '' %>" placeholder="the one with build:">
+            <span class="help">Needed when several services build images, as in an Nx monorepo.</span>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="fieldset">
         <legend>Build</legend>
         <div class="field">
           <label for="buildServerId" class="label">Build server<span class="req" aria-hidden="true">*</span></label>
@@ -87,7 +113,7 @@
             <% }); %>
           </select>
         </div>
-        <div class="field-row">
+        <div class="field-row only-panel">
           <div class="field">
             <label for="dockerfile" class="label">Dockerfile</label>
             <input type="text" class="input mono" id="dockerfile" name="dockerfile" value="<%= draft.dockerfile || 'Dockerfile' %>" placeholder="apps/api/Dockerfile">
@@ -97,7 +123,7 @@
             <input type="text" class="input mono" id="context" name="context" value="<%= draft.context || '.' %>">
           </div>
         </div>
-        <span class="help">Paths are relative to the repo root. For an Nx app, the context is usually <code>.</code> and the Dockerfile builds one app.</span>
+        <span class="help only-panel">Paths are relative to the repo root. For an Nx app, the context is usually <code>.</code> and the Dockerfile builds one app.</span>
       </fieldset>
 
       <fieldset class="fieldset">
@@ -113,12 +139,13 @@
             <label for="appPort" class="label">Host port<span class="opt">optional</span></label>
             <input type="number" class="input" id="appPort" name="appPort" value="<%= draft.appPort || '' %>" min="1" max="65535" placeholder="3001">
           </div>
-          <div class="field">
+          <div class="field only-panel">
             <label for="containerPort" class="label">Container port<span class="opt">optional</span></label>
             <input type="number" class="input" id="containerPort" name="containerPort" value="<%= draft.containerPort || '' %>" min="1" max="65535" placeholder="3000">
           </div>
         </div>
-        <span class="help">With ports, the starting compose file publishes <code>127.0.0.1:host → container</code> for nginx. You can edit the compose file later.</span>
+        <span class="help only-panel">With ports, the starting compose file publishes <code>127.0.0.1:host → container</code> for nginx. You can edit the compose file later.</span>
+        <span class="help only-repo">The port your compose file publishes on the run server. It fills in nginx templates.</span>
         <div class="field">
           <label for="domains" class="label">Domains<span class="opt">optional</span></label>
           <input type="text" class="input mono" id="domains" name="domains" value="<%= draft.domains || '' %>" placeholder="api.school.com, www.api.school.com">

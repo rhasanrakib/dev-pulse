@@ -40,4 +40,27 @@ export class AdminRateLimiterService {
     const client = this.redisService.getClient();
     await client.del(key);
   }
+
+  private keyFor(bucket: string, id: string): string {
+    const clean = id.toLowerCase().replace(/[^a-z0-9@:._+-]/g, '').slice(0, 260);
+    return `${this.config.redisRateLimitPrefix}${bucket}:${clean}`;
+  }
+
+  /** Counts one try in `bucket` for `id`; true when over `limit` in the window. */
+  async hit(bucket: string, id: string, limit: number, windowSeconds: number): Promise<boolean> {
+    const client = this.redisService.getClient();
+    const key = this.keyFor(bucket, id);
+    const count = await client.incr(key);
+    if (count === 1) await client.expire(key, windowSeconds);
+    return count > limit;
+  }
+
+  async isOver(bucket: string, id: string, limit: number): Promise<boolean> {
+    const current = await this.redisService.getClient().get(this.keyFor(bucket, id));
+    return !!current && parseInt(current, 10) >= limit;
+  }
+
+  async clear(bucket: string, id: string): Promise<void> {
+    await this.redisService.getClient().del(this.keyFor(bucket, id));
+  }
 }

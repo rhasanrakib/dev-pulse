@@ -4,8 +4,10 @@ import { AdminAuthGuard } from '../admin-auth/guards/admin-auth.guard';
 import { CsrfGuard } from '../admin-auth/guards/csrf.guard';
 import { SshKeysService } from './ssh-keys.service';
 import { errorText, pageLocals, redirectWithSession, setFlash, str } from '../../common/methods/admin-page';
+import { Area } from '../../common/decorators/area.decorator';
 
 @Controller('admin/ssh-keys')
+@Area('servers')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class SshKeysController {
   constructor(private readonly keys: SshKeysService) {}

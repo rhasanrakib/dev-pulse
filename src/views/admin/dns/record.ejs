@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start', { pageClass: 'page-narrow' }) %>
+
+  <header class="page-header">
+    <div>
+      <ol class="crumbs"><li><a href="/admin/dns">DNS</a></li><li><a href="<%= zoneUrl %>"><%= zone.name %></a></li><li aria-current="page">Edit</li></ol>
+      <h1><span class="tag"><%= record.type %></span> <%= record.name %></h1>
+      <p class="page-desc">Saving replaces the record in Cloudflare at once.</p>
+    </div>
+  </header>
+
+  <form action="<%= zoneUrl %>/records/<%= record.id %>" method="POST" class="panel record-form" id="edit-record">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="panel-body form">
+      <%- include('_record-fields', { draft: draft, zone: zone, editing: true, idp: 'edit' }) %>
+      <div class="form-actions">
+        <a href="<%= zoneUrl %>" class="btn btn-ghost">Cancel</a>
+        <button type="submit" class="btn btn-primary">Save record</button>
+      </div>
+    </div>
+  </form>
+
+  <%- include('../../partials/shell-end') %>
+</body>
+</html>

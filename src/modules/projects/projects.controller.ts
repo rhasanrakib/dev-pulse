@@ -24,6 +24,7 @@ import {
   buildSendNotificationCurl,
 } from '../../common/methods/curl-example';
 import { groupNotificationTypes } from '../../common/methods/notification-type-key';
+import { Area } from '../../common/decorators/area.decorator';
 
 function redirectWithSession(req: Request, res: Response, url: string) {
   const session = (req as any).session;
@@ -37,6 +38,7 @@ function redirectWithSession(req: Request, res: Response, url: string) {
 }
 
 @Controller('admin/projects')
+@Area('notify')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class ProjectsController {
   constructor(

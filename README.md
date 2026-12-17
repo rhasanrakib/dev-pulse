@@ -23,6 +23,7 @@ Vocabulary used throughout (Project, Notification Type, Provider, Channel, Integ
 - [REST API](#rest-api)
 - [Email and SMS](#email-and-sms)
 - [Deployments](#deployments)
+- [Users and permissions](#users-and-permissions)
 - [NestJS client example](#nestjs-client-example)
 - [Routing and the in-flight consistency boundary](#routing-and-the-in-flight-consistency-boundary)
 - [Queue, retries and immediate pruning](#queue-retries-and-immediate-pruning)
@@ -59,10 +60,10 @@ DevRelay is a single NestJS application (a modular monolith) that serves the RES
 
 | Store   | Holds                                                                                       |
 | ------- | ------------------------------------------------------------------------------------------- |
-| MongoDB | Configuration — `projects`, `notification_types`, `integrations`, `notification_routes`, `admin_users` — plus `messages`, the email and SMS log, whose entries expire after `MESSAGE_LOG_RETENTION_DAYS` (ADR 0005). Never any Notification content. |
-| Redis   | Ephemeral runtime state in four isolated namespaces: BullMQ (`devrelay:bull`), config cache (`devrelay:config:v1:*`), admin sessions (`devrelay:session:`), rate limits (`devrelay:ratelimit:`) |
+| MongoDB | Configuration — `projects`, `notification_types`, `integrations`, `notification_routes`, `admin_users`, `app_settings` — plus `messages`, the email and SMS log, whose entries expire after `MESSAGE_LOG_RETENTION_DAYS` (ADR 0005). Never any Notification content. |
+| Redis   | Ephemeral runtime state in four isolated namespaces: BullMQ (`devrelay:bull`), config cache (`devrelay:config:v1:*`), admin sessions (`devrelay:session:`), rate limits (`devrelay:ratelimit:`), password reset links (`devrelay:auth:reset*`, hashed, 60 minutes) |
 
-Modules under [`src/`](src): `config` (fail-fast env validation), `cache` (cache-aside + singleflight), `admin-auth`, `projects`, `notification-types`, `integrations` (AES-256-GCM, SSRF guard), `providers` (Discord/Slack formatting and HTTP, SMTP, SMS gateway), `routing`, `notifications` (ingestion API), `queue` (producer + worker), `messages` (email/SMS API, log, queue and worker, admin pages), `dashboard`, `settings`, `health`.
+Modules under [`src/`](src): `config` (fail-fast env validation), `cache` (cache-aside + singleflight), `admin-auth` (sign-in, sessions, access checks), `users` (Users, invitations, password reset, Account), `projects`, `notification-types`, `integrations` (AES-256-GCM, SSRF guard), `providers` (Discord/Slack formatting and HTTP, SMTP, SMS gateway), `routing`, `notifications` (ingestion API), `queue` (producer + worker), `messages` (email/SMS API, log, queue and worker, admin pages), `dashboard`, `settings`, `health`.
 
 ## Quick start (Docker)
 
@@ -92,7 +93,7 @@ cp .env.example .env        # NODE_ENV=development; edit secrets as needed
 pnpm start:dev              # http://localhost:3000/admin
 ```
 
-On first boot, if `admin_users` is empty, DevRelay creates the admin from `ADMIN_BOOTSTRAP_USERNAME` / `ADMIN_BOOTSTRAP_PASSWORD`. Afterwards, change the password under **Settings**. There is no public registration.
+On first boot, if `admin_users` is empty, Dev Pulse creates the first Owner from `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD`; sign in with that email. Change the password under **Account** and invite everyone else from **Users**. There is no public registration.
 
 `pnpm build` compiles `src/` to CommonJS in `dist/`, and `pnpm start:prod` runs it. EJS views and Bootstrap assets are read from `src/views` and `src/public` at runtime.
 
@@ -113,7 +114,9 @@ DevRelay validates all environment variables at startup and refuses to boot if a
 | `CACHE_TTL_STANDARD_SECONDS` | `300` | Notification Types and Routes. |
 | `SESSION_SECRET` | — required | ≥ 16 chars. |
 | `SESSION_MAX_AGE_MS` | `86400000` | |
-| `ADMIN_BOOTSTRAP_USERNAME` / `ADMIN_BOOTSTRAP_PASSWORD` | — required | Used only when no admin exists. Password ≥ 8 chars. |
+| `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` | — / required | The first Owner, created only when there are no Users. The email is required then. Password ≥ 8 chars. |
+| `ADMIN_BOOTSTRAP_USERNAME` | — | Older installs only: on startup, the account with this username gets `ADMIN_BOOTSTRAP_EMAIL`. |
+| `APP_URL` | — | The address people open Dev Pulse at, e.g. `https://pulse.example.com`. Links in invitation and password reset emails are built from it, never from the request's `Host` header. https only, unless it is `localhost`. Without it, account email is off. |
 | `ENCRYPTION_KEY` | — required | AES-256-GCM key: exactly 32 bytes (64 hex chars or 32 raw chars). Losing it makes stored webhook URLs unrecoverable. |
 | `API_KEY_PEPPER` | — required | ≥ 16 chars. HMAC pepper for API keys; changing it invalidates every key. |
 | `QUEUE_CONCURRENCY` | `5` | Deliveries processed in parallel per replica. |
@@ -133,6 +136,7 @@ DevRelay validates all environment variables at startup and refuses to boot if a
 | `DEPLOYMENTS_KEEP_PER_SERVICE` | `50` | Older Deployments of a Service are deleted. |
 | `SSH_CONNECT_TIMEOUT_MS` | `15000` | SSH connection timeout to Servers. |
 | `CERTBOT_EMAIL` | — | Default email for Let's Encrypt expiry notices; the certificate form can override it. |
+| `CLOUDFLARE_API_URL` | `https://api.cloudflare.com/client/v4` | Cloudflare API address. Only tests change it; anything but https is refused unless it is `127.0.0.1` or `localhost`. |
 
 See [`.env.example`](.env.example) for a complete file.
 
@@ -145,14 +149,17 @@ See [`.env.example`](.env.example) for a complete file.
 | **Integrations** | Create Discord/Slack, Email (SMTP) and SMS gateway Integrations and assign each to one or more Projects, edit (leave the URL blank to keep the stored credential; unticking a Project deletes its Routes to the Integration), enable/disable, **Test integration**, hard-delete (cascades Routes). |
 | **Routing Matrix** | Pick a Project: its Notification Types are rows, the chat Integrations assigned to it are columns; every cell is an independent Route toggle. Disabled Integrations are marked. Email and SMS Integrations have no Routes. |
 | **Messages** | The email and SMS log: filter by Project, channel and status, search by recipient, open a Message to see its headers, bodies (HTML shown as escaped source), attachment names and error, and **Retry** a failed one. **Send email** / **Send SMS** open Compose, which sends through a Project's Integration exactly as the API does. |
-| **Services** | Deployable apps grouped by Project, with tabs for overview, Deployments, container logs, Env Files, repos, compose file, git webhook and settings. **Deploy**, **Redeploy**, **Rollback** and **Stop**. |
+| **Services** | Deployable apps grouped by Project, with tabs for overview (including where each domain's DNS points), Deployments, container logs, Env Files, repos, compose file, git webhook and settings. **Deploy**, **Redeploy**, **Rollback** and **Stop**. |
 | **Deployments** | The global queue (one running at a time; Cancel or Remove), history with filters, and a page per Deployment with live log, steps and per-server status. |
 | **Servers** | Add a machine over SSH, pin its host key, check its tools (Docker, Compose, git, nginx, certbot), list its containers. SSH Keys are managed from here. |
 | **Terminal** | Open a shell on any connected Server in the browser (xterm.js over a WebSocket, SSH with Dev Pulse's key). Closes after 30 minutes without input, after 12 hours, or when you sign out. |
 | **SSH keys** | Generate or import keys, see what uses each one, delete unused keys. Pasting your own key also works straight from the Add server form. |
 | **Nginx** | Scan servers for nginx site files and certbot certificates, create a site from a template, edit, enable, disable or delete with `nginx -t`, and get, renew or delete certificates. |
+| **DNS** | Cloudflare API tokens and the zones each can see. Open a zone to list, filter, add, edit and delete its DNS records. |
 | **Queue Status** | Live BullMQ Waiting / Active / Delayed / Failed / Completed counts for the notifications, messages and deployments queues, and Redis status. |
-| **Settings** | Read-only runtime config, MongoDB/Redis health, change password, **Flush Config Cache**. |
+| **Users** | Invite people by email with a Role and per-Area access, edit or remove them, resend an invitation, send a password reset link. |
+| **Settings** | Read-only runtime config, MongoDB/Redis health, which Email Integration sends account email, **Flush Config Cache**. |
+| **Account** | Your name, email and password, your authenticator (new recovery codes, move to a new phone), and **Sign out other sessions**. Linked from your name in the sidebar. |
 
 All mutating actions are CSRF-protected `POST`s; destructive ones go through a confirmation modal. If a MongoDB write succeeds but the Redis cache invalidation fails (after 3 retries), the UI shows a partial-failure warning and asks you to retry or flush the config cache. It never reports a clean success in that case.
 
@@ -333,17 +340,21 @@ Dev Pulse also builds and deploys a Project's apps, Coolify-style, to your own s
 
 ```
 git push ─▶ webhook ─┐
-Deploy button ───────┴▶ queue (one at a time) ─▶ build Server: git clone + docker build
+Deploy button ───────┴▶ queue (one at a time) ─▶ build Server: git clone + docker compose build (or docker build)
                                                  │  docker save | gzip ─▶ Dev Pulse ─▶ docker load
                                                  └▶ each run Server: compose.yaml + .env, docker compose up, health check
 ```
 
 ### Setting up
 
-1. **Servers → Add server.** Enter the address and user, then choose the SSH key. Either let Dev Pulse generate one and run the shown command on the server to authorise it, or choose **Paste an existing private key** and paste the key you already sign in with (no passphrase); it is stored encrypted and that step is skipped. Then **Read host key**. Compare the fingerprint with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server and pin it. The server is checked for Docker, Compose, git, nginx and certbot. A non-root user needs passwordless sudo, with **sudo** turned on for the Server.
-2. **Services → New Service.** Pick the Project, the repo's SSH URL and branch, a deploy key (add its public key to GitHub or GitLab as a read-only deploy key), the build Server, the Dockerfile and context, and one or more run Servers. For an Nx or other monorepo, make one Service per app, each with its own Dockerfile. Extra repos (each with its own branch and key) are cloned into a folder of the main one.
-3. **Compose tab.** The starting file runs the image as `app` on `127.0.0.1:<host port>`. The built image is passed as `${DEVPULSE_IMAGE}`. You can add Redis, workers and so on; `build:` is not allowed.
-4. **Env Files tab.** Each file is stored encrypted and can be used at runtime (the compose `env_file`), written into the build context at a path such as `apps/web/.env.production` (for Next.js `NEXT_PUBLIC_*`), or both. Values are never shown again, and they are masked in logs.
+1. **Servers → Add server.** Enter the address and user, then choose the SSH key. Either let Dev Pulse generate one and run the shown command on the server to authorise it, or choose **Paste an existing private key** and paste the key you already sign in with (no passphrase); it is stored encrypted and that step is skipped. Then **Read host key**. Compare the fingerprint with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server and pin it. The server is checked for Docker, Compose, git, nginx and certbot, and a run server for a writable deploy directory (default `/opt/devpulse`; the check creates it). A non-root user needs either passwordless sudo, with **sudo** turned on for the Server, or membership of the `docker` group plus its own deploy directory: run `sudo mkdir -p /opt/devpulse && sudo chown -R <user> /opt/devpulse` once, or pick a folder in its home.
+2. **Services → New Service.** Pick the Project, the repo's SSH URL and branch, a deploy key (add its public key to GitHub or GitLab as a read-only deploy key), where the compose file comes from, the build Server and one or more run Servers. For an Nx or other monorepo, make one Service per app. Extra repos (each with its own branch and key) are cloned into a folder of the main one.
+3. **Compose tab.** Choose one:
+   - **From the repo** (the default for new Services). Dev Pulse reads `compose.yaml` or `docker-compose.yml` at the repo root, or the path you set, on every build. The app is the service with `build:`; when several services build images (an Nx repo), name the one this Service deploys. On the build server it runs `docker compose build <app>` next to your file, after writing the runtime Env Files there, so `target`, `args` and `${VARIABLES}` from `.env` work as they do locally. The run servers get a copy in which the app, and any service with the same `image:` (a worker), runs the built image with `pull_policy: never`. Services that build images of their own are left out. Run servers don't have the repo, so bind-mount only paths that exist there. The tab shows the file that is running now, and a rollback runs the file that came with that image. Symlinks, files outside the repo and files over 64 KB are refused.
+   - **Written here.** The starting file runs the image as `app` on `127.0.0.1:<host port>`, built from the Dockerfile and context in Settings. The built image is passed as `${DEVPULSE_IMAGE}`. You can add Redis, workers and so on; `build:` is not allowed.
+
+   Services created before this choice existed keep using the file written here.
+4. **Env Files tab.** Each file is stored encrypted and can be used at runtime (the compose `env_file`), written into the build context at a path such as `apps/web/.env.production` (for Next.js `NEXT_PUBLIC_*`), or both. Values are masked in logs. **Show values** displays a file after you type your password, every time (it needs Manage on Deploy, wrong passwords are limited to 5 per 15 minutes, and who looked at which file is logged, never the values); closing the dialog clears them from the page.
 5. **Deploy.** Follow the live log. A Deployment passes through clone → build → transfer → deploy → cleanup. It succeeds when every container is running (and healthy, if it has a healthcheck) within the health timeout. The newest `keepImages` images stay on each server for **Rollback**.
 
 ### Git push webhook
@@ -367,9 +378,43 @@ A push to the Service's branch queues a Deployment of that exact commit. If a De
 - **Enable or disable:** sites-available files are linked from or unlinked from sites-enabled; conf.d files are renamed to and from `*.conf.disabled`.
 - **Certificates:** **Get certificate** runs `certbot --nginx` for the site's domains (with an optional HTTP→HTTPS redirect). Renew, test renewal (`--dry-run`) and delete are on the Nginx page. certbot runs in the background with live output. Only one nginx or certbot change runs per server at a time.
 
+### DNS (Cloudflare)
+
+**DNS → Add a Cloudflare token.** In Cloudflare, create an API token from the **Edit zone DNS** template, with **Zone → DNS → Edit** and **Zone → Zone → Read** on the zones Dev Pulse may change. Don't use the Global API Key. Dev Pulse lists the token's zones before saving it, so a token that doesn't work is never stored. It is then encrypted and never shown again. You can add several tokens (for several accounts).
+
+- **Zones** are listed under each token with their status (Active, Pending nameservers, Paused). Zones and records are read from Cloudflare; Dev Pulse stores none of them in the database.
+- **Records:** a zone's page lists every record with its name relative to the zone (`@` is the zone itself), content, proxy status and TTL, filterable by type and text. A, AAAA, CNAME, TXT, MX and NS records can be added and edited here; other types (SRV, CAA…) are listed and can be deleted, but are edited in Cloudflare.
+- **Checks before sending:** names, IP addresses, hostnames, TTL (Auto or 60–86400 s), MX priority and comments are checked first, so Cloudflare only gets valid records. Its own errors (for example a duplicate record) are shown as it words them. Proxied records always get an automatic TTL, and only A, AAAA and CNAME can be proxied.
+- **Pointing a domain at a server:** the content field suggests your Servers' IP addresses. For certbot's HTTP check, the domain must already resolve to the server.
+- Each add, change and delete is logged with the record's type and name and the admin's name, never its content.
+- **Service domains:** a Service's Overview checks each of its domains against the addresses of its run Servers (host names are looked up first) and says whether it points there, to only some of them, somewhere else, nowhere, or through a CNAME. Where Dev Pulse can fix it in one step, a button does: a missing record is added as an A or AAAA record per Server (DNS only, automatic TTL, comment `Dev Pulse: <service>`), and a single record pointing elsewhere is changed after you confirm, keeping its TTL, proxy status and comment. Dev Pulse checks the records again just before changing anything, and refuses if they changed since the page loaded. Proxied records show Cloudflare's addresses to the outside world, so the check reads the record itself, not public DNS. To save calls, the list of zones behind each token is kept in memory for 5 minutes; records are always read fresh.
+
 ### What is stored
 
-SSH private keys, deploy keys, env files and webhook secrets are encrypted with `ENCRYPTION_KEY` and never shown again. Deployment logs are kept, masked, for the last `DEPLOYMENTS_KEEP_PER_SERVICE` Deployments of each Service. See [ADR 0006](docs/adr/0006-deployments-over-ssh-with-one-global-queue.md).
+SSH private keys, deploy keys, env files, webhook secrets and Cloudflare API tokens are encrypted with `ENCRYPTION_KEY`. None is shown again, except env files, which **Show values** displays after your password. Deployment logs are kept, masked, for the last `DEPLOYMENTS_KEEP_PER_SERVICE` Deployments of each Service. See [ADR 0006](docs/adr/0006-deployments-over-ssh-with-one-global-queue.md).
+
+## Users and permissions
+
+Everyone signs in with their email, their password, and a code from an authenticator app. An Owner (or anyone with **Manage** on Users & Settings) invites people from **Users → Invite**:
+
+- **Role and access:** each User has an Access Level for each Area: **None** hides it, **View** allows reading, **Manage** allows changes too. A Role fills in the levels, which you can then change (the Role becomes Custom).
+
+  | Area | Pages | Owner | Admin | Deployer | Viewer |
+  | --- | --- | --- | --- | --- | --- |
+  | Notify | Projects, Notification Types, Integrations, Routing, Messages | Manage | Manage | View | View |
+  | Deploy | Services, Deployments | Manage | Manage | Manage | View |
+  | Servers & Terminal | Servers, SSH keys, Terminal | Manage | Manage | View | View |
+  | Nginx & DNS | Nginx, certificates, DNS | Manage | Manage | View | View |
+  | Users & Settings | Users, Settings | Manage | View | None | None |
+
+  The Terminal needs **Manage** on Servers. Fixing a Service's DNS from its overview needs **Manage** on Nginx & DNS. The Dashboard, Queue and your own Account are open to everyone signed in.
+- **Rules:** nobody can give more access than they have, only Owners can make or change Owners, nobody can remove themselves or change their own access, and there is always at least one Owner.
+- **Invitations:** with account email set up, Dev Pulse emails a link; otherwise it shows the link once for you to send. The link works once, for 7 days; **New invite link** replaces it. The person picks their name and password (at least 12 characters, not a common password, not containing their email name).
+- **Authenticator (required):** after the password, Dev Pulse asks for the 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, Authy…). Anyone without one, including a newly invited User and accounts from before this, scans a QR code and confirms a code before the sign-in completes. Each code works once. Setup shows 10 recovery codes, each good for one sign-in without the phone. **Account → Authenticator** makes new recovery codes or moves to a new phone (both need the password and a current code). An Owner can **Reset authenticator** on Users for someone who lost both; they are signed out and set it up again at their next sign-in. Sessions from before the authenticator was required are signed out once.
+- **Forgotten passwords:** **Forgot password?** on the sign-in page emails a link that works once, for 60 minutes, and always gives the same answer so it doesn't reveal who has an account (at most 3 emails an hour per address). Setting the new password signs out every session and sends a notice. Without account email, an Owner uses **Reset link** on Users and passes it on.
+- **Account email:** in **Settings → Account email**, pick one of your Email (SMTP) Integrations and set `APP_URL`. These emails go straight out and are not in the Messages log; links and addresses are never logged.
+- **Upgrading:** accounts from before Users become Owners. If `ADMIN_BOOTSTRAP_EMAIL` is set, the account named `ADMIN_BOOTSTRAP_USERNAME` gets it; any other account signs in once with its old username and is asked to add an email first.
+- **Stored:** link tokens only as sha256 hashes (invitations on the User, reset links in Redis), passwords only as argon2id hashes, authenticator secrets encrypted with `ENCRYPTION_KEY`, recovery codes only as sha256 hashes.
 
 ## NestJS client example
 
@@ -460,12 +505,13 @@ Queue `devrelay-notifications`, job `deliver-notification`, one job per Delivery
 
 ## Security
 
-- **Admin auth:** a single bootstrapped admin with an Argon2-hashed password. Sessions are stored in Redis behind HTTP-only `SameSite=Lax` cookies (`Secure` in production). Login is rate-limited per IP, and every mutating form has a CSRF token.
+- **Admin auth:** Users sign in with email and password (ADR 0008). Passwords are stored only as argon2id hashes, which can't be turned back into the password; older hashes are upgraded at the next sign-in. A wrong email and a wrong password get the same answer and take as long. Sessions are stored in Redis behind HTTP-only `SameSite=Lax` cookies (`Secure` in production), with a new session id at sign-in. Every User also needs an authenticator app code (TOTP, RFC 6238); a code is accepted once and only within 30 seconds either side, and five wrong codes end the attempt. Sign-in is rate-limited per IP and per email, and every mutating form has a CSRF token. Every admin request re-reads the User, so removal, access changes and password resets take effect on the next click.
 - **API keys (ADR 0003, ADR 0007):** `dr_live_<keyId>.<secret>`. Requests are checked against `keyId` and an HMAC-SHA256 (peppered) digest of the secret, in constant time. The full key is also stored encrypted with `ENCRYPTION_KEY`, so an admin can show or copy it again from the Project page; it is fetched only when asked for (CSRF-protected, `no-store`) and is never in the page HTML. Keys made before this was added must be rotated once to become copyable. Rotation and revocation take effect immediately in MongoDB and Redis. Project keys can never access `/admin/*`.
 - **Network:** optional per-Project IPv4/IPv6 and CIDR allowlists, evaluated against `req.ip` under an explicit `TRUST_PROXY`.
 - **Webhooks:** encrypted at rest, never rendered, protected by the SSRF allowlist above, and called with no redirects.
 - **Browser:** Helmet with a strict CSP (`default-src 'self'`, `script-src 'self'`, `object-src 'none'`), and no inline scripts, handlers or style attributes. CSS, JavaScript and fonts are all served locally, so the UI works air-gapped.
 - **Email and SMS:** SMTP passwords and gateway secrets are encrypted like webhooks and never shown again. Hosts are checked against private ranges on save and at send time. HTML bodies are only ever shown as escaped source in the admin UI.
+- **Cloudflare tokens:** encrypted like webhooks, never shown again, only sent to Cloudflare in the `Authorization` header. Zone and record ids are checked before they go into a request path.
 - **Deployments (ADR 0006):** anyone with the admin login can run commands on your Servers, so guard it like root access. SSH host keys are pinned after you confirm them, and a mismatch is always refused. Remote commands are built from quoted argument lists. Secrets (keys, env files, file contents) go over stdin, never on a command line, and env values are masked in deploy logs.
 - **Terminal:** the WebSocket (`/admin/terminal/ws`) is accepted only from this site's own pages (Origin check), with a one-time ticket that expires in a minute and that the page gets with its CSRF token, and only while the admin session is signed in. Keystrokes and output are never stored or logged; the log records who opened a terminal on which Server and for how long. Only the terminal page allows inline styles (xterm.js needs them); scripts stay `'self'` everywhere.
 - **Logging:** DevRelay never logs webhook URLs, raw API keys, passwords, Notification content, or email and SMS addresses or bodies. Delivery logs carry only the job id, Integration id, attempt and a sanitized reason.
@@ -485,7 +531,7 @@ To run everything in Docker against throwaway backends instead:
 docker compose --profile test run --rm --build e2e
 ```
 
-Notable suites: `no-storage.e2e-spec.ts` is the mandatory ADR 0001 audit. It checks that only the expected collections exist, that no Notification text appears in MongoDB (including the `messages` log), and that no job data remains in Redis after success, retry exhaustion and unrecoverable failures. `security.e2e-spec.ts` covers CSP, secret exposure and log contents. `messages.e2e-spec.ts` sends real email to an in-process SMTP server (`smtp-server`) and SMS to a local gateway. `servers`, `deployments`, `nginx` and `terminal` e2e suites run against in-process SSH servers (`ssh2`) that record every command and its stdin. `nginx-scripts.spec.ts` runs the real nginx scripts against a temporary directory with a stand-in `nginx`.
+Notable suites: `no-storage.e2e-spec.ts` is the mandatory ADR 0001 audit. It checks that only the expected collections exist, that no Notification text appears in MongoDB (including the `messages` log), and that no job data remains in Redis after success, retry exhaustion and unrecoverable failures. `security.e2e-spec.ts` covers CSP, secret exposure and log contents. `messages.e2e-spec.ts` sends real email to an in-process SMTP server (`smtp-server`) and SMS to a local gateway. `servers`, `deployments`, `nginx` and `terminal` e2e suites run against in-process SSH servers (`ssh2`) that record every command and its stdin. `nginx-scripts.spec.ts` runs the real nginx scripts against a temporary directory with a stand-in `nginx`. `dns.e2e-spec.ts` runs against an in-process stand-in for the Cloudflare API that records every request. `users.e2e-spec.ts` covers invitations, access per Area, authenticator setup and reset, and password reset with a local SMTP server. The suites sign in as their own Owners (`e2e-owner@example.test`, plus `e2e-owner-<n>@example.test` per extra Jest worker, each with a fixed test authenticator secret), so they never touch your account.
 
 ## Architecture decisions
 
@@ -496,4 +542,6 @@ Notable suites: `no-storage.e2e-spec.ts` is the mandatory ADR 0001 audit. It che
 - [ADR 0005 — A 30-day Message log for email and SMS](docs/adr/0005-message-log-for-email-and-sms.md)
 - [ADR 0006 — Deploy over SSH with stored keys, keep deployment logs, one deployment at a time](docs/adr/0006-deployments-over-ssh-with-one-global-queue.md)
 - [ADR 0007 — Keep API keys encrypted so admins can copy them again](docs/adr/0007-keep-api-keys-encrypted-so-admins-can-copy-them-again.md)
+- [ADR 0008 — Users with per-Area access; sign in by email](docs/adr/0008-users-with-per-area-access-and-email-sign-in.md)
+- [ADR 0009 — Require an authenticator; show env files after the password](docs/adr/0009-require-an-authenticator-and-show-env-files-after-the-password.md)
 - [Glossary](GLOSSARY.md)

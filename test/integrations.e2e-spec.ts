@@ -15,6 +15,7 @@ import {
 import { IntegrationsService } from '../src/modules/integrations/integrations.service';
 import { ConfigCacheService } from '../src/modules/cache/config-cache.service';
 import { ProjectsService } from '../src/modules/projects/projects.service';
+import { loginAdmin } from './support/test-app';
 
 const PROJECT_SLUG = 'e2e-integrations-owner';
 
@@ -77,25 +78,7 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
     });
     projectId = project._id.toString();
 
-    adminAgent = request.agent(app.getHttpServer());
-    const loginPage = await adminAgent.get('/admin/login');
-    adminCsrf =
-      loginPage.text.match(/name="_csrf" value="([a-f0-9]+)"/)?.[1] || '';
-
-    const loginRes = await adminAgent
-      .post('/admin/login')
-      .type('form')
-      .send({
-        username: 'admin',
-        password:
-          process.env.ADMIN_BOOTSTRAP_PASSWORD || 'DevRelayAdminPassword2026!',
-        _csrf: adminCsrf,
-      });
-    expect(loginRes.status).toBe(302);
-
-    const dash = await adminAgent.get('/admin/dashboard');
-    adminCsrf =
-      dash.text.match(/name="_csrf" value="([a-f0-9]+)"/)?.[1] || adminCsrf;
+    ({ agent: adminAgent, csrf: adminCsrf } = await loginAdmin(app as any));
   });
 
   afterAll(async () => {

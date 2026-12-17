@@ -11,7 +11,12 @@ import { InjectConnection } from '@nestjs/mongoose';
 import type { Connection } from 'mongoose';
 import type { Request, Response } from 'express';
 import { AdminAuthGuard } from '../admin-auth/guards/admin-auth.guard';
-import { AdminAuthService } from '../admin-auth/services/admin-auth.service';
+import type { CurrentUser } from '../admin-auth/interfaces/admin-user.interface';
+import { Area } from '../../common/decorators/area.decorator';
+import { errorText, redirectWithSession, setFlash } from '../../common/methods/admin-page';
+import { AccountMailService } from '../users/services/account-mail.service';
+import { testEmail } from '../users/account-mail.templates';
+import { IntegrationsService } from '../integrations/integrations.service';
 import { CsrfGuard } from '../admin-auth/guards/csrf.guard';
 import { ConfigCacheService } from '../cache/config-cache.service';
 import { AppConfigService } from '../config/app-config.service';
@@ -19,13 +24,15 @@ import { RedisService } from '../redis/redis.service';
 
 @Controller('admin/settings')
 @UseGuards(AdminAuthGuard, CsrfGuard)
+@Area('admin')
 export class SettingsController {
   constructor(
     @InjectConnection() private readonly mongoConnection: Connection,
     private readonly redisService: RedisService,
     private readonly config: AppConfigService,
     private readonly configCache: ConfigCacheService,
-    private readonly authService: AdminAuthService,
+    private readonly accountMail: AccountMailService,
+    private readonly integrations: IntegrationsService,
   ) {}
 
   @Get()
@@ -45,6 +52,8 @@ export class SettingsController {
       adminUser: session?.adminUser,
       flash,
       csrfToken: session?.csrfToken,
+      accountMail: await this.accountMail.state(),
+      emailIntegrations: (await this.integrations.findAll()).filter((i) => i.provider === 'smtp'),
       health: {
         mongodb: isMongoUp ? 'up' : 'down',
         redis: isRedisUp ? 'up' : 'down',
@@ -64,47 +73,28 @@ export class SettingsController {
     });
   }
 
-  @Post('password')
-  async changePassword(
-    @Req() req: Request,
-    @Res() res: Response,
-    @Body() body: Record<string, string>,
-  ) {
-    const session = (req as any).session;
-    const { currentPassword, newPassword, confirmPassword } = body;
-
-    if (!currentPassword || !newPassword || !confirmPassword) {
-      session.flash = { error: 'All password fields are required.' };
-      return res.redirect('/admin/settings');
+  @Post('account-email')
+  async accountEmail(@Req() req: Request, @Res() res: Response, @Body() body: Record<string, string>) {
+    const id = typeof body.integrationId === 'string' && body.integrationId ? body.integrationId : null;
+    try {
+      await this.accountMail.setIntegration(id);
+      setFlash(req, { success: id ? 'Invitations and password resets will be sent by email.' : 'Account email turned off: invitation and reset links are shown for you to send.' });
+    } catch (err) {
+      setFlash(req, { error: errorText(err, 'The choice could not be saved') });
     }
+    return redirectWithSession(req, res, '/admin/settings#account-email');
+  }
 
-    if (newPassword !== confirmPassword) {
-      session.flash = {
-        error: 'New password and confirmation do not match.',
-      };
-      return res.redirect('/admin/settings');
+  @Post('account-email/test')
+  async accountEmailTest(@Req() req: Request, @Res() res: Response) {
+    const me = (req as any).currentUser as CurrentUser;
+    if (!me.email) {
+      setFlash(req, { error: 'Add an email to your account first' });
+    } else {
+      const problem = await this.accountMail.send(me.email, testEmail(), `test for user ${me.id}`);
+      setFlash(req, problem ? { error: problem } : { success: `Test email sent to ${me.email}.` });
     }
-
-    if (newPassword.length < 8) {
-      session.flash = {
-        error: 'New password must be at least 8 characters long.',
-      };
-      return res.redirect('/admin/settings');
-    }
-
-    const updated = await this.authService.changePassword(
-      session.adminUser.username,
-      currentPassword,
-      newPassword,
-    );
-
-    if (!updated) {
-      session.flash = { error: 'Current password is incorrect.' };
-      return res.redirect('/admin/settings');
-    }
-
-    session.flash = { success: 'Admin password updated successfully.' };
-    return res.redirect('/admin/settings');
+    return redirectWithSession(req, res, '/admin/settings#account-email');
   }
 
   @Post('flush-cache')

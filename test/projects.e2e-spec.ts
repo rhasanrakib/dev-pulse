@@ -15,6 +15,7 @@ import { promisify } from 'node:util';
 import type { AddressInfo } from 'node:net';
 import { ProjectsService } from '../src/modules/projects/projects.service';
 import { NotificationTypesService } from '../src/modules/notification-types/notification-types.service';
+import { loginAdmin } from './support/test-app';
 
 /** Reverses EJS's `<%= %>` escaping. */
 function unescapeHtml(html: string): string {
@@ -61,30 +62,7 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
     await app.init();
 
     // Authenticate admin session
-    adminAgent = request.agent(app.getHttpServer());
-    const loginPage = await adminAgent.get('/admin/login');
-    const csrfMatch = loginPage.text.match(
-      /name="_csrf" value="([a-f0-9]+)"/,
-    );
-    adminCsrf = csrfMatch?.[1] || '';
-
-    const loginRes = await adminAgent
-      .post('/admin/login')
-      .type('form')
-      .send({
-        username: 'admin',
-        password:
-          process.env.ADMIN_BOOTSTRAP_PASSWORD || 'DevRelayAdminPassword2026!',
-        _csrf: adminCsrf,
-      });
-
-    expect(loginRes.status).toBe(302);
-
-    const dash = await adminAgent.get('/admin/dashboard');
-    const dashCsrf = dash.text.match(/name="_csrf" value="([a-f0-9]+)"/)?.[1];
-    if (dashCsrf) {
-      adminCsrf = dashCsrf;
-    }
+    ({ agent: adminAgent, csrf: adminCsrf } = await loginAdmin(app as any));
   });
 
   afterAll(async () => {

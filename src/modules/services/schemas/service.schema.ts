@@ -3,6 +3,9 @@ import { Document, SchemaTypes, Types } from 'mongoose';
 
 export type ServiceDocument = Service & Document;
 
+export const COMPOSE_SOURCES = ['repo', 'panel'] as const;
+export type ComposeSource = (typeof COMPOSE_SOURCES)[number];
+
 /** A git repo cloned over SSH with a deploy key. */
 @Schema({ _id: false })
 export class ServiceRepo {
@@ -117,6 +120,23 @@ export class Service {
   @Prop({ type: [SchemaTypes.ObjectId], ref: 'Server', default: [], index: true })
   runServerIds!: Types.ObjectId[];
 
+  /**
+   * Where the compose file comes from: `repo` reads it from the checkout on
+   * each build; `panel` uses `compose` below. Missing on older Services,
+   * which means `panel`.
+   */
+  @Prop({ type: String, enum: COMPOSE_SOURCES, default: 'panel' })
+  composeSource!: ComposeSource;
+
+  /** Repo mode: the compose file's path in the repo; blank finds compose.yaml or docker-compose.yml at the root. */
+  @Prop({ type: String, default: '' })
+  composePath!: string;
+
+  /** Repo mode: the compose service that runs the built image; blank means the one with build:. */
+  @Prop({ type: String, default: '' })
+  composeService!: string;
+
+  /** The compose file written in Dev Pulse (panel mode). */
   @Prop({ required: true })
   compose!: string;
 

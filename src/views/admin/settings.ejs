@@ -9,7 +9,7 @@
   <header class="page-header">
     <div>
       <h1>Settings</h1>
-      <p class="page-desc">Runtime configuration, cache recovery and your admin password.</p>
+      <p class="page-desc">Runtime configuration, cache recovery, and how account email is sent. Your own password is under <a class="link" href="/admin/account">Account</a>.</p>
     </div>
   </header>
 
@@ -44,36 +44,52 @@
             <%- include('../partials/icon', { name: 'info' }) %>
             <div class="callout-body"><strong>Safe by design:</strong> only keys matching <code>devrelay:config:v1:*</code> are scanned and deleted. <code>FLUSHDB</code> and <code>FLUSHALL</code> are never issued, so sessions, rate limits and the BullMQ queue are untouched.</div>
           </div>
+          <% if (can('admin', 'manage')) { %>
           <form action="/admin/settings/flush-cache" method="POST">
             <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
             <button type="submit" class="btn">Flush Config Cache</button>
           </form>
+          <% } %>
         </div>
       </section>
 
-      <section class="panel">
-        <div class="panel-head"><h2>Change Admin Password</h2></div>
-        <form action="/admin/settings/password" method="POST" class="panel-body form">
-          <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
-          <div class="field">
-            <label for="currentPassword" class="label">Current password</label>
-            <input type="password" class="input" id="currentPassword" name="currentPassword" autocomplete="current-password" required>
-          </div>
-          <div class="field-row">
-            <div class="field">
-              <label for="newPassword" class="label">New password</label>
-              <input type="password" class="input" id="newPassword" name="newPassword" minlength="8" autocomplete="new-password" required>
-              <span class="help">At least 8 characters.</span>
+      <section class="panel" id="account-email">
+        <div class="panel-head"><h2>Account email</h2><%- include('../partials/status', accountMail.ready ? { tone: 'is-live', text: 'Sending' } : { tone: 'is-off', text: 'Links by hand' }) %></div>
+        <div class="panel-body stack">
+          <p class="sm text-2">Invitations and password resets go out through one of your Email Integrations. Without one, Dev Pulse shows each link once for you to send yourself, and "Forgot password?" asks people to contact an Owner.</p>
+          <% if (!accountMail.appUrl) { %>
+            <div class="callout is-warn" role="status" id="app-url-missing">
+              <%- include('../partials/icon', { name: 'warning' }) %>
+              <div class="callout-body">Set <code>APP_URL</code> (the address people open Dev Pulse at, like <code>https://pulse.example.com</code>) and restart. Links in emails are built from it.</div>
             </div>
-            <div class="field">
-              <label for="confirmPassword" class="label">Confirm new password</label>
-              <input type="password" class="input" id="confirmPassword" name="confirmPassword" minlength="8" autocomplete="new-password" required>
-            </div>
-          </div>
-          <div class="form-actions">
-            <button type="submit" class="btn btn-primary">Update Password</button>
-          </div>
-        </form>
+          <% } %>
+          <% if (can('admin', 'manage')) { %>
+            <form action="/admin/settings/account-email" method="POST" class="form">
+              <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+              <div class="field">
+                <label for="account-email-integration" class="label">Send with</label>
+                <select class="input" id="account-email-integration" name="integrationId">
+                  <option value="">None: show links to copy</option>
+                  <% emailIntegrations.forEach(function(i) { %>
+                    <option value="<%= i._id %>" <%= String(i._id) === accountMail.integrationId ? 'selected' : '' %> <%= i.enabled ? '' : 'disabled' %>><%= i.name %><%= i.config && i.config.fromEmail ? ' (' + i.config.fromEmail + ')' : '' %><%= i.enabled ? '' : ' · off' %></option>
+                  <% }); %>
+                </select>
+                <% if (emailIntegrations.length === 0) { %><span class="help"><a class="link" href="/admin/integrations/new">Add an Email Integration</a> first.</span><% } %>
+              </div>
+              <div class="row">
+                <button type="submit" class="btn btn-primary">Save</button>
+              </div>
+            </form>
+            <% if (accountMail.integrationId) { %>
+              <form action="/admin/settings/account-email/test" method="POST" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+                <button type="submit" class="btn btn-sm">Send me a test</button>
+              </form>
+            <% } %>
+          <% } else { %>
+            <p class="sm"><%= accountMail.integrationName ? 'Sent with ' + accountMail.integrationName + '.' : 'No Email Integration is set.' %></p>
+          <% } %>
+        </div>
       </section>
     </div>
   </div>

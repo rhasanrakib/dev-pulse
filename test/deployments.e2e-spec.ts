@@ -4,7 +4,10 @@ import { Types, type Model } from 'mongoose';
 import request from 'supertest';
 import { createHmac } from 'node:crypto';
 import { ServicesService } from '../src/modules/services/services.service';
-import { createTestApp, loginAdmin, waitFor, type Agent } from './support/test-app';
+import { createTestApp, E2E_OWNER, loginAdmin, loginAs, waitFor, type Agent } from './support/test-app';
+import { AdminRateLimiterService } from '../src/modules/admin-auth/services/admin-rate-limiter.service';
+import { AdminUser, type AdminUserDocument } from '../src/modules/admin-auth/schemas/admin-user.schema';
+import { ROLE_PRESETS } from '../src/common/methods/access';
 import { startFakeSshServer, type FakeReply, type FakeSshServer, type RecordedExec } from './support/fake-ssh-server';
 import { ProjectsService } from '../src/modules/projects/projects.service';
 import { SshKeysService } from '../src/modules/ssh/ssh-keys.service';
@@ -37,9 +40,22 @@ function dockerHost() {
     buildFails: false,
     buildDelayMs: 0,
     psReply: '{"Service":"app","State":"running","Health":""}\n',
+    /** The repo's compose file, for Services that read it from the repo. */
+    compose: '',
+    buildFile: '',
     handler: (e: RecordedExec): FakeReply | undefined => {
       const c = e.command;
       if (c.startsWith('mktemp')) return { stdout: '/tmp/devpulse-build-Ab12Cd34\n' };
+      if (c.includes('DEVPULSE_COMPOSE')) return { stdout: `DEVPULSE_COMPOSE docker-compose.yml\n${state.compose}` };
+      if (c.includes('cat > "$1"') && c.includes('.devpulse-compose.build.yaml')) {
+        state.buildFile = e.stdin.toString();
+        return undefined;
+      }
+      if (/docker compose .* build [A-Za-z0-9._-]+$/.test(c)) {
+        const tag = /image: (\S+)/.exec(state.buildFile)![1];
+        images.add(tag);
+        return { stdout: `#7 naming to ${tag} done\n` };
+      }
       if (c.includes('git clone')) {
         return { stdout: `Cloning…\nDEVPULSE_COMMIT ${state.sha}\nDEVPULSE_AUTHOR Ana\nDEVPULSE_SUBJECT fix login\n` };
       }
@@ -72,6 +88,7 @@ const lastSaved = new Set<string>();
 describe('Deployments (e2e)', () => {
   let app: NestExpressApplication;
   let agent: Agent;
+  let users: Model<AdminUserDocument>;
   let csrf: string;
   let servers: Model<ServerDocument>;
   let services: Model<ServiceDocument>;
@@ -112,6 +129,7 @@ describe('Deployments (e2e)', () => {
   beforeAll(async () => {
     app = await createTestApp();
     ({ agent, csrf } = await loginAdmin(app));
+    users = app.get(getModelToken(AdminUser.name));
     servers = app.get(getModelToken(Server.name));
     services = app.get(getModelToken(Service.name));
     deployments = app.get(getModelToken(Deployment.name));
@@ -173,6 +191,8 @@ describe('Deployments (e2e)', () => {
       { dockerfile: '../../etc/passwd' },
       { runServerIds: [buildServerId] },
       { domains: 'a.com;return 301' },
+      { composeSource: 'repo', composePath: '../other/compose.yml' },
+      { composeSource: 'repo', composeService: 'api;rm' },
     ]) {
       await agent.post('/admin/services').type('form').send({
         _csrf: csrf, projectId, name: `${PREFIX}Bad`, repoUrl: 'git@github.com:a/b.git', branch: 'main', sshKeyId: keyId,
@@ -183,6 +203,45 @@ describe('Deployments (e2e)', () => {
     const compose = await agent.post(`/admin/services/${serviceId}/compose`).type('form').send({ _csrf: csrf, compose: 'services:\n  app:\n    build: .\n' });
     expect(compose.status).toBe(302);
     expect((await services.findById(serviceId).lean())!.compose).toContain('${DEVPULSE_IMAGE}');
+  });
+
+  it("shows an env file's values only after the password, every time", async () => {
+    const svc = await services.findById(serviceId).lean();
+    const fileId = String(svc!.envFiles[0]._id);
+    const url = `/admin/services/${serviceId}/env-files/${fileId}/reveal`;
+    const page = await agent.get(`/admin/services/${serviceId}?tab=env`);
+    expect(page.text).toContain(`data-dialog-open="#reveal-env-${fileId}"`);
+    expect(page.text).toContain('/js/env-reveal.js');
+    await app.get(AdminRateLimiterService).clear('env-reveal', String((await users.findOne({ email: E2E_OWNER.email }).lean())!._id));
+
+    const noPassword = await agent.post(url).type('form').set('Accept', 'application/json').send({ _csrf: csrf });
+    expect(noPassword.status).toBe(400);
+    const wrong = await agent.post(url).type('form').set('Accept', 'application/json').send({ _csrf: csrf, password: 'not my password' });
+    expect(wrong.status).toBe(400);
+    expect(wrong.body).toEqual({ message: 'Wrong password' });
+    expect(JSON.stringify(wrong.body)).not.toContain(SECRET);
+
+    const ok = await agent.post(url).type('form').set('Accept', 'application/json').send({ _csrf: csrf, password: E2E_OWNER.password });
+    expect(ok.status).toBe(200);
+    expect(ok.headers['cache-control']).toBe('no-store');
+    expect(ok.body.content).toBe(`DB_PASSWORD=${SECRET}\nNEXT_PUBLIC_API=https://api.school.test\n`);
+    // The next look needs the password again
+    expect((await agent.post(url).type('form').set('Accept', 'application/json').send({ _csrf: csrf })).status).toBe(400);
+    // And the CSRF token
+    expect((await agent.post(url).type('form').set('Accept', 'application/json').send({ password: E2E_OWNER.password })).status).toBe(403);
+
+    // Deploy: View can't
+    const viewer = await loginAs(app, 'e2e-deploy-viewer@example.test', 'viewer', ROLE_PRESETS.viewer, 'e2e viewer correct horse');
+    const denied = await viewer.agent.post(url).type('form').set('Accept', 'application/json').send({ _csrf: viewer.csrf, password: 'e2e viewer correct horse' });
+    expect(denied.status).toBe(403);
+    expect(JSON.stringify(denied.body)).not.toContain(SECRET);
+    await users.deleteOne({ email: 'e2e-deploy-viewer@example.test' });
+
+    // Wrong passwords are limited
+    for (let i = 0; i < 5; i++) await agent.post(url).type('form').set('Accept', 'application/json').send({ _csrf: csrf, password: `wrong ${i}` });
+    const limited = await agent.post(url).type('form').set('Accept', 'application/json').send({ _csrf: csrf, password: E2E_OWNER.password });
+    expect(limited.status).toBe(429);
+    await app.get(AdminRateLimiterService).clear('env-reveal', String((await users.findOne({ email: E2E_OWNER.email }).lean())!._id));
   });
 
   it('deploys: clone, build, copy to both run servers, compose up, health check', async () => {
@@ -325,6 +384,21 @@ describe('Deployments (e2e)', () => {
     expect(d.targets.map((t) => t.status)).toEqual(['failed', 'skipped']);
   }, LONG);
 
+  it("fails with the fix when a run server can't write its deploy directory", async () => {
+    const original = hosts.runB.handler;
+    hosts.runB.handler = (e) => (e.command.includes('mkdir -p -- "$1" && test -w "$1"') ? { stderr: "mkdir: cannot create directory '/opt/devpulse': Permission denied\n", code: 1 } : original(e));
+    runB.reset();
+    try {
+      const d = await finished(await deploy());
+      expect(d.status).toBe('failed');
+      expect(d.error).toContain(`${PREFIX}run-b: deploy can't write /opt/devpulse. On the server, run: sudo mkdir -p /opt/devpulse && sudo chown -R deploy /opt/devpulse`);
+      expect(d.targets.map((t) => t.status)).toEqual(['succeeded', 'failed']);
+      expect(runB.find('compose.yaml')).toHaveLength(0);
+    } finally {
+      hosts.runB.handler = original;
+    }
+  }, LONG);
+
   it('rolls back to an earlier image without building', async () => {
     hosts.build.sha = SHA2;
     const latest = await finished(await deploy());
@@ -423,6 +497,111 @@ describe('Deployments (e2e)', () => {
     expect((await finished(gitlab.body.deploymentId)).commit?.sha).toBe(SHA1);
     expect((await request(app.getHttpServer()).post(url).set('x-gitlab-event', 'Push Hook').set('x-gitlab-token', 'nope').send('{}')).status).toBe(401);
   }, LONG);
+
+  it('builds and runs from the compose file in the repo; a rollback runs the file that came with the image', async () => {
+    const COMPOSE = [
+      'services:',
+      '  api:',
+      '    build:',
+      '      context: .',
+      '      target: runtime',
+      '    image: school/api:latest',
+      '    env_file: [.env]',
+      '    ports: ["127.0.0.1:${HOST_PORT:-3002}:3000"]',
+      '  worker:',
+      '    image: school/api:latest',
+      '    command: node worker.js',
+      '  web:',
+      '    build: ./web',
+      '  redis:',
+      '    image: redis:7',
+      '',
+    ].join('\n');
+    hosts.build.compose = COMPOSE;
+    hosts.build.sha = SHA1;
+    const created = await agent.post('/admin/services').type('form').send({
+      _csrf: csrf, projectId, name: `${PREFIX}Repo`, slug: 'repo-app', repoUrl: 'git@github.com:jatri/school.git', branch: 'main', sshKeyId: keyId,
+      buildServerId, dockerfile: 'Dockerfile', context: '.', runServerIds: [runIds[1]], composeSource: 'repo', composeService: 'api',
+    });
+    expect(created.status).toBe(302);
+    const svc = (await services.findOne({ name: `${PREFIX}Repo` }).lean())!;
+    expect(svc).toMatchObject({ composeSource: 'repo', composePath: '', composeService: 'api' });
+    const repoId = svc._id.toString();
+    await agent.post(`/admin/services/${repoId}/env-files`).type('form').send({ _csrf: csrf, name: '.env', content: `DB_PASSWORD=${SECRET}\nHOST_PORT=3002\n`, runtime: 'on' });
+
+    build.reset();
+    runB.reset();
+    const d = await finished(await deploy(repoId));
+    expect(d.error).toBeNull();
+    expect(d.status).toBe('succeeded');
+
+    // Build server: reads the file, writes .env next to it, builds the app with compose
+    expect(build.find('DEVPULSE_COMPOSE')[0].command).toContain('/tmp/devpulse-build-Ab12Cd34/src');
+    expect(build.find('/tmp/devpulse-build-Ab12Cd34/src/.env')[0].stdin.toString()).toContain(SECRET);
+    expect(hosts.build.buildFile).toContain(`image: ${d.imageTag}`);
+    expect(hosts.build.buildFile).toContain('target: runtime');
+    expect(hosts.build.buildFile).not.toContain('web:');
+    const composeBuild = build.execs.find((e) => / build api$/.test(e.command))!;
+    expect(composeBuild.pty).toBe(true);
+    expect(composeBuild.command).toContain(`-p devpulse-${SLUG}-repo-app`);
+    expect(composeBuild.command).not.toContain(SECRET);
+    expect(build.find('docker build')).toHaveLength(0);
+
+    // Run server: the app and the worker run the built image; web is left out
+    const runFile = runB.find(`/opt/devpulse/${SLUG}/repo-app/compose.yaml`)[0].stdin.toString();
+    expect(runFile.match(/image: \$\{DEVPULSE_IMAGE\}/g)).toHaveLength(2);
+    expect(runFile).not.toContain('build:');
+    expect(runFile).not.toContain('web:');
+    expect(runFile).toContain('redis:7');
+    expect(runFile).toContain('${HOST_PORT:-3002}');
+    expect(d.composeFile).toBe(runFile);
+    expect(d.log).toContain('Using docker-compose.yml from the repo: "api" runs the built image, and so does worker');
+    expect(d.log).toContain('Leaving out web');
+
+    const tab = await agent.get(`/admin/services/${repoId}?tab=compose`);
+    expect(tab.text).toContain('id="deployed-compose"');
+    expect(tab.text).toContain('pull_policy: never');
+    expect(tab.text).toMatch(/value="repo"\s+checked/);
+
+    // The repo changes; a rollback still runs the file that came with the old image
+    hosts.build.compose = COMPOSE.replace('redis:7', 'redis:8');
+    hosts.build.sha = SHA2;
+    const second = await finished(await deploy(repoId));
+    expect(second.status).toBe('succeeded');
+    expect(second.composeFile).toContain('redis:8');
+    runB.reset();
+    const back = await finished(await deploy(repoId, 'rollback', { deploymentId: d._id.toString() }));
+    expect(back.status).toBe('succeeded');
+    expect(back.composeFile).toBe(d.composeFile);
+    expect(runB.find(`/opt/devpulse/${SLUG}/repo-app/compose.yaml`)[0].stdin.toString()).toContain('redis:7');
+
+    // A compose file Dev Pulse can't use fails the build step with the reason
+    hosts.build.compose = 'services:\n  redis:\n    image: redis\n';
+    const bad = await finished(await deploy(repoId));
+    expect(bad.status).toBe('failed');
+    expect(bad.error).toMatch(/docker-compose\.yml has no service "api" \(it has redis\)/);
+    expect(bad.steps.find((s) => s.key === 'build')!.status).toBe('failed');
+    hosts.build.sha = SHA1;
+  }, LONG);
+
+  it('switches a Service between the repo file and one written in Dev Pulse', async () => {
+    const save = (body: Record<string, string>) => agent.post(`/admin/services/${serviceId}/compose`).type('form').send({ _csrf: csrf, ...body });
+    await save({ composeSource: 'repo', composePath: 'apps/api/compose.yaml', composeService: 'api', compose: 'not: checked' });
+    let svc = (await services.findById(serviceId).lean())!;
+    expect(svc).toMatchObject({ composeSource: 'repo', composePath: 'apps/api/compose.yaml', composeService: 'api' });
+    expect(svc.compose).toContain('${DEVPULSE_IMAGE}'); // kept for a switch back
+    expect((await agent.get(`/admin/services/${serviceId}?tab=settings`)).text).toContain('id="dockerfile-note"');
+
+    await save({ composeSource: 'repo', composePath: '/etc/compose.yml' });
+    expect((await services.findById(serviceId).lean())!.composePath).toBe('apps/api/compose.yaml');
+
+    await save({ composeSource: 'panel', compose: 'services:\n  app:\n    build: .\n' });
+    expect((await services.findById(serviceId).lean())!.composeSource).toBe('repo'); // invalid file: nothing saved
+    await save({ composeSource: 'panel', compose: 'services:\n  app:\n    image: ${DEVPULSE_IMAGE}\n' });
+    svc = (await services.findById(serviceId).lean())!;
+    expect(svc.composeSource).toBe('panel');
+    expect(svc.compose).toBe('services:\n  app:\n    image: ${DEVPULSE_IMAGE}\n');
+  });
 
   it('pages render without inline scripts and need a login', async () => {
     const d = await deployments.findOne({ serviceId }).lean();

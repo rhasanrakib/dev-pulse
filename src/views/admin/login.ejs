@@ -15,7 +15,7 @@
         <div class="panel-body">
           <div class="auth-title">
             <h1>Sign in to Dev Pulse</h1>
-            <p>Admin access to Projects, Integrations and Routes.</p>
+            <p>Notifications, deployments, servers and DNS.</p>
           </div>
 
           <%- include('../partials/flash') %>
@@ -24,13 +24,13 @@
             <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
 
             <div class="field">
-              <label for="username" class="label">Username</label>
-              <input type="text" class="input" id="username" name="username" required autofocus autocomplete="username">
+              <label for="email" class="label">Email</label>
+              <input type="text" inputmode="email" autocapitalize="off" spellcheck="false" class="input" id="email" name="email" value="<%= locals.email || '' %>" required <%= locals.email ? '' : 'autofocus' %> autocomplete="username" maxlength="254">
             </div>
 
             <div class="field">
-              <label for="password" class="label">Password</label>
-              <input type="password" class="input" id="password" name="password" required autocomplete="current-password">
+              <div class="label-row"><label for="password" class="label">Password</label><a class="link xs" href="/admin/forgot-password">Forgot password?</a></div>
+              <input type="password" class="input" id="password" name="password" required <%= locals.email ? 'autofocus' : '' %> autocomplete="current-password" maxlength="1024">
             </div>
 
             <button type="submit" class="btn btn-primary btn-block">Sign in</button>

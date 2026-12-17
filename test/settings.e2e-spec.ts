@@ -15,6 +15,11 @@ import {
   ConfigCacheService,
 } from '../src/modules/cache/config-cache.service';
 import { AdminRateLimiterService } from '../src/modules/admin-auth/services/admin-rate-limiter.service';
+import { getModelToken } from '@nestjs/mongoose';
+import type { Model } from 'mongoose';
+import { AdminUser, type AdminUserDocument } from '../src/modules/admin-auth/schemas/admin-user.schema';
+import { ROLE_PRESETS } from '../src/common/methods/access';
+import { ensureE2eOwner, extractCsrf, loginAdmin, loginAs } from './support/test-app';
 
 describe('Settings & Config Cache (E2E)', () => {
   let app: NestExpressApplication;
@@ -64,6 +69,7 @@ describe('Settings & Config Cache (E2E)', () => {
     );
 
     await app.init();
+    await ensureE2eOwner(app);
   });
 
   beforeEach(async () => {
@@ -84,49 +90,20 @@ describe('Settings & Config Cache (E2E)', () => {
   });
 
   it('renders GET /admin/settings for authenticated admin with runtime config and no MongoDB settings collection', async () => {
-    const agent = request.agent(app.getHttpServer());
-
-    // 1. Get login page for CSRF
-    const loginPageRes = await agent.get('/admin/login');
-    const csrfMatch = loginPageRes.text.match(
-      /name="_csrf" value="([a-f0-9]+)"/,
-    );
-    const csrfToken = csrfMatch?.[1];
-
-    // 2. Log in
-    await agent
-      .post('/admin/login')
-      .type('form')
-      .send({
-        username: 'admin',
-        password: process.env.ADMIN_BOOTSTRAP_PASSWORD || 'ChangeMeSuperSecret123!',
-        _csrf: csrfToken,
-      });
+    const { agent } = await loginAdmin(app);
 
     // 3. Access settings page
     const settingsRes = await agent.get('/admin/settings');
     expect(settingsRes.status).toBe(200);
     expect(settingsRes.text).toContain('Runtime Configuration');
     expect(settingsRes.text).toContain('Flush Config Cache');
-    expect(settingsRes.text).toContain('Change Admin Password');
+    expect(settingsRes.text).toContain('Account email');
+    expect(settingsRes.text).not.toContain('/admin/settings/password');
     expect(settingsRes.text).toContain('devrelay:config:v1:*');
   });
 
   it('flushes only devrelay:config:v1:* keys, preserving sessions, rate limits, and bull keys', async () => {
-    const agent = request.agent(app.getHttpServer());
-
-    // 1. Login to establish session
-    const loginPage = await agent.get('/admin/login');
-    const csrf = loginPage.text.match(/name="_csrf" value="([a-f0-9]+)"/)?.[1];
-
-    await agent
-      .post('/admin/login')
-      .type('form')
-      .send({
-        username: 'admin',
-        password: process.env.ADMIN_BOOTSTRAP_PASSWORD || 'ChangeMeSuperSecret123!',
-        _csrf: csrf,
-      });
+    const { agent } = await loginAdmin(app);
 
     // 2. Seed various keys in Redis
     const client = redisService.getClient();
@@ -175,90 +152,35 @@ describe('Settings & Config Cache (E2E)', () => {
     await client.del(rateLimitKey, bullKey);
   });
 
-  it('allows admin to change password and enforces new password on next login', async () => {
-    const agent = request.agent(app.getHttpServer());
+  it('changes a password on the Account page, signs out other sessions, and enforces it on next login', async () => {
+    const email = 'e2e-settings-password@example.test';
+    const initialPassword = 'e2e initial password words';
+    const { agent, csrf } = await loginAs(app, email, 'viewer', ROLE_PRESETS.viewer, initialPassword);
+    const other = await loginAs(app, email, 'viewer', ROLE_PRESETS.viewer, initialPassword);
 
-    // 1. Log in with initial password
-    const loginPage = await agent.get('/admin/login');
-    const csrf = loginPage.text.match(/name="_csrf" value="([a-f0-9]+)"/)?.[1];
-    const initialPassword =
-      process.env.ADMIN_BOOTSTRAP_PASSWORD || 'ChangeMeSuperSecret123!';
+    const tooShort = await agent.post('/admin/account/password').type('form')
+      .send({ currentPassword: initialPassword, newPassword: 'short', confirmPassword: 'short', _csrf: csrf });
+    expect(tooShort.status).toBe(302);
+    expect((await agent.get('/admin/account')).text).toContain('Use at least 12 characters');
 
-    await agent
-      .post('/admin/login')
-      .type('form')
-      .send({
-        username: 'admin',
-        password: initialPassword,
-        _csrf: csrf,
-      });
-
-    // 2. Change password
-    const settingsPage = await agent.get('/admin/settings');
-    const settingsCsrf = settingsPage.text.match(
-      /name="_csrf" value="([a-f0-9]+)"/,
-    )?.[1];
-
-    const newPassword = 'BrandNewPassword2026!Secure';
-    const changeRes = await agent
-      .post('/admin/settings/password')
-      .type('form')
-      .send({
-        currentPassword: initialPassword,
-        newPassword,
-        confirmPassword: newPassword,
-        _csrf: settingsCsrf,
-      });
-
+    const newPassword = 'brand new password for e2e';
+    const changeRes = await agent.post('/admin/account/password').type('form')
+      .send({ currentPassword: initialPassword, newPassword, confirmPassword: newPassword, _csrf: csrf });
     expect(changeRes.status).toBe(302);
+    // This session stays; the other one is signed out
+    expect((await agent.get('/admin/account')).status).toBe(200);
+    expect((await other.agent.get('/admin/dashboard')).headers.location).toBe('/admin/login');
 
-    // 3. Logout
-    await agent
-      .post('/admin/logout')
-      .type('form')
-      .send({ _csrf: settingsCsrf });
-
-    // 4. Try login with old password - should fail
-    const loginPage2 = await agent.get('/admin/login');
-    const csrf2 = loginPage2.text.match(/name="_csrf" value="([a-f0-9]+)"/)?.[1];
-
-    const oldLoginRes = await agent
-      .post('/admin/login')
-      .type('form')
-      .send({
-        username: 'admin',
-        password: initialPassword,
-        _csrf: csrf2,
-      });
-    expect(oldLoginRes.status).toBe(302);
-    expect(oldLoginRes.headers.location).toBe('/admin/login');
-
-    // 5. Login with new password - should succeed
-    const newLoginRes = await agent
-      .post('/admin/login')
-      .type('form')
-      .send({
-        username: 'admin',
-        password: newPassword,
-        _csrf: csrf2,
-      });
+    const fresh = request.agent(app.getHttpServer());
+    const csrf2 = extractCsrf((await fresh.get('/admin/login')).text);
+    const oldLoginRes = await fresh.post('/admin/login').type('form').send({ email, password: initialPassword, _csrf: csrf2 });
+    expect(oldLoginRes.status).toBe(200);
+    expect(oldLoginRes.text).toContain('Wrong email or password');
+    const newLoginRes = await fresh.post('/admin/login').type('form').send({ email, password: newPassword, _csrf: csrf2 });
     expect(newLoginRes.status).toBe(302);
-    expect(newLoginRes.headers.location).toBe('/admin/dashboard');
+    expect(newLoginRes.headers.location).toBe('/admin/login/verify');
 
-    // 6. Restore original password for idempotency
-    const settingsPage3 = await agent.get('/admin/settings');
-    const csrf3 = settingsPage3.text.match(
-      /name="_csrf" value="([a-f0-9]+)"/,
-    )?.[1];
-    await agent
-      .post('/admin/settings/password')
-      .type('form')
-      .send({
-        currentPassword: newPassword,
-        newPassword: initialPassword,
-        confirmPassword: initialPassword,
-        _csrf: csrf3,
-      });
+    await app.get<Model<AdminUserDocument>>(getModelToken(AdminUser.name)).deleteOne({ email });
   });
 
   it('surfaces ConfigCacheInvalidationError when Redis invalidation fails under fault injection', async () => {

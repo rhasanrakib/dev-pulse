@@ -289,7 +289,7 @@ The universal container: white, 1px border, 8px radius. A head row (49px minimum
 34px, 6px radius, strong border, 13px text, #9ca3af placeholder. Hover darkens the border; focus is a blue border plus a soft blue halo; invalid (after interaction) is a red border; disabled sits on Surface Sunken. Labels are 13px medium above the field, help text is 12px tertiary below, required marks are red and optional marks are tertiary. Selects carry an inline SVG chevron. Checkbox lists are bordered, scrolling lists of 8px by 12px rows.
 
 ### Navigation
-Sidebar links: 14px medium Ink Secondary with a 16px icon, 7px by 10px, 6px radius. Hover fills Surface Sunken; the current page (`aria-current="page"`) is Signal Blue Wash with Signal Blue Deep text. Breadcrumbs above a page title use tertiary text and `/` separators. Links sit in labelled groups: Dashboard alone, then **Notify** (Projects, Integrations, Routing, Messages), **Deploy** (Services, Deployments, Servers, Terminal, SSH keys, Nginx) and **System** (Queue, Settings). Group labels (`.nav-group`) are 11px uppercase tertiary and are hidden in the mobile top bar.
+Sidebar links: 14px medium Ink Secondary with a 16px icon, 7px by 10px, 6px radius. Hover fills Surface Sunken; the current page (`aria-current="page"`) is Signal Blue Wash with Signal Blue Deep text. Breadcrumbs above a page title use tertiary text and `/` separators. Links sit in labelled groups: Dashboard alone, then **Notify** (Projects, Integrations, Routing, Messages), **Deploy** (Services, Deployments, Servers, Terminal, SSH keys, Nginx, DNS) and **System** (Queue, Users, Settings). Links a User can't open are left out, and a group with none left disappears. Group labels (`.nav-group`) are 11px uppercase tertiary and are hidden in the mobile top bar. The sidebar footer shows the User's name (or email) as a link to Account; on mobile only the avatar shows.
 
 ### Routing switch (signature)
 A 26px pill toggle with an 18px knob and a word, used for every (Project, Notification Type, Integration) Route in the matrix. Off is white with a grey knob; on is green wash with a green knob; on-but-paused (the cell is muted because its Integration or Type is disabled) is amber with a "paused: ..." note. The matrix keeps its header row and first column sticky.
@@ -320,6 +320,18 @@ The browser terminal sits in the product's only dark surface (`.terminal-shell`,
 
 ### Queue list
 The deployment queue is a numbered list (`.queue-list`): position, the Service and commit, a status and a Cancel or Remove action. The running row sits on the amber wash (`li.is-running`).
+
+### Access grid
+Invite and edit User forms set access with a table (`.access-grid`): one row per Area (name, then its pages in tertiary text) and one centred radio column each for None, View and Manage, in Signal Blue. A Role `<select>` above it fills in the grid, and changing a cell switches the Role to Custom (`access-grid.js`). Levels above your own are disabled, not hidden.
+
+### Authenticator setup
+The sign-in card widens to 460px for setup: a numbered list (install an app, scan, type a code). The QR code is a server-drawn SVG in a 184px white tile with a 1px border; the typed-in key sits behind a `<details>` "Can't scan it?". Code fields are mono, large and letter-spaced, `autocomplete="one-time-code"`. Recovery codes show once as a two-column mono grid on Surface Sunken with Copy and "I saved them, continue".
+
+### Secrets shown on request
+A secret that can be shown again (env file values) sits behind a ghost button with a lock icon. It opens a wide dialog that asks for the password; the values then replace the field in a scrollable `.code` block with Copy, and closing the dialog clears them.
+
+### View-only pages
+When a User can view an Area but not manage it, the page starts with a quiet line, a lock icon and "View only: you can see … but not change it", and `.main.is-readonly` hides its POST forms, dialog openers and "new" links. The server refuses changes anyway, with a 403 page that says what is missing.
 
 ### Code editor
 Compose files and nginx sites are edited in a `.textarea.code-editor`: mono 12px, 1.6 line height, no wrapping, at least 360px tall. Saving always validates on the server (YAML for compose, `nginx -t` for nginx), and a failure keeps the draft in the editor.

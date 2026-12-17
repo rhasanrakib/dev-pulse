@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start') %>
+
+  <header class="page-header">
+    <div>
+      <h1>DNS</h1>
+      <p class="page-desc">DNS records of your Cloudflare zones. Records are read from and saved to Cloudflare directly; Dev Pulse keeps only the API tokens, encrypted.</p>
+    </div>
+  </header>
+
+  <div class="cols cols-main">
+    <div class="stack">
+      <% if (groups.length === 0) { %>
+        <section class="panel">
+          <div class="empty" id="dns-empty">
+            <span class="empty-title">No Cloudflare token yet</span>
+            <p>Add an API token that can edit DNS in your zones. Its zones and their records then show here.</p>
+          </div>
+        </section>
+      <% } %>
+
+      <% groups.forEach(function(g) { var t = g.token; %>
+        <section class="panel" id="token-<%= t._id %>" data-token="<%= t.name %>">
+          <div class="panel-head">
+            <h2><%= t.name %> <span class="ident">…<%= t.tokenHint %></span></h2>
+            <div class="row">
+              <% if (g.error) { %>
+                <%- include('../../partials/status', { tone: 'is-error', text: 'Not working' }) %>
+              <% } else { %>
+                <span class="xs muted"><%= g.zones.length %> <%= g.zones.length === 1 ? 'zone' : 'zones' %></span>
+              <% } %>
+              <form action="/admin/dns/tokens/<%= t._id %>/check" method="POST" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-sm"><%- include('../../partials/icon', { name: 'refresh', size: 14 }) %>Check</button>
+              </form>
+              <button type="button" class="btn btn-ghost btn-ghost-danger btn-sm" data-dialog-open="#remove-token-<%= t._id %>"><%- include('../../partials/icon', { name: 'trash', size: 14 }) %>Remove</button>
+            </div>
+          </div>
+          <% if (g.error) { %>
+            <div class="panel-body">
+              <div class="callout is-error" data-token-error>
+                <%- include('../../partials/icon', { name: 'error' }) %>
+                <div class="callout-body"><%= g.error %></div>
+              </div>
+            </div>
+          <% } else if (g.zones.length === 0) { %>
+            <div class="panel-body"><p class="sm muted">This token can't see any zone. In Cloudflare, edit the token's zone resources to include your zones.</p></div>
+          <% } else { %>
+            <ul class="list" data-zones>
+              <% g.zones.forEach(function(z) { %>
+                <li>
+                  <span class="cell-stack">
+                    <a class="name" href="/admin/dns/<%= t._id %>/zones/<%= z.id %>"><%= z.name %></a>
+                    <span class="xs muted"><%= [z.account && z.account.name, z.plan && z.plan.name].filter(Boolean).join(' · ') %></span>
+                  </span>
+                  <% if (z.paused) { %>
+                    <%- include('../../partials/status', { tone: 'is-off', text: 'Paused' }) %>
+                  <% } else if (z.status === 'active') { %>
+                    <%- include('../../partials/status', { tone: 'is-live', text: 'Active' }) %>
+                  <% } else { %>
+                    <%- include('../../partials/status', { tone: 'is-warn', text: z.status === 'pending' ? 'Pending nameservers' : z.status }) %>
+                  <% } %>
+                </li>
+              <% }); %>
+            </ul>
+          <% } %>
+        </section>
+
+        <dialog class="dialog" id="remove-token-<%= t._id %>" aria-labelledby="remove-token-title-<%= t._id %>">
+          <div class="dialog-head"><h2 id="remove-token-title-<%= t._id %>">Remove <%= t.name %>?</h2></div>
+          <div class="dialog-body"><p>Dev Pulse forgets this token. Your zones and DNS records in Cloudflare are not changed. Delete the token in Cloudflare too if nothing else uses it.</p></div>
+          <div class="dialog-foot">
+            <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
+            <form action="/admin/dns/tokens/<%= t._id %>/delete" method="POST" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button type="submit" class="btn btn-danger">Remove token</button>
+            </form>
+          </div>
+        </dialog>
+      <% }); %>
+    </div>
+
+    <aside class="stack">
+      <form action="/admin/dns/tokens" method="POST" class="panel" id="add-token" autocomplete="off">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="panel-head"><h2>Add a Cloudflare token</h2></div>
+        <div class="panel-body form">
+          <div class="field">
+            <label for="token-name" class="label">Name<span class="req" aria-hidden="true">*</span></label>
+            <input type="text" class="input" id="token-name" name="name" value="<%= draftName %>" placeholder="e.g. Jatri zones" required maxlength="64">
+          </div>
+          <div class="field">
+            <label for="token-secret" class="label">API token<span class="req" aria-hidden="true">*</span></label>
+            <input type="password" class="input mono" id="token-secret" name="token" required maxlength="200" autocomplete="off" spellcheck="false">
+            <span class="help">Checked with Cloudflare, then stored encrypted. It is never shown again.</span>
+          </div>
+          <div><button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add token</button></div>
+        </div>
+      </form>
+      <section class="panel">
+        <div class="panel-head"><h2>Making a token</h2></div>
+        <div class="panel-body sm text-2">
+          <ol class="steps">
+            <li>In Cloudflare, open <strong>My Profile → API Tokens → Create Token</strong> and start from the <strong>Edit zone DNS</strong> template.</li>
+            <li>Permissions: <strong>Zone → DNS → Edit</strong> and <strong>Zone → Zone → Read</strong>.</li>
+            <li>Zone resources: the zones Dev Pulse may change, or all zones of an account.</li>
+            <li>Create it and paste it here. Don't use the Global API Key: it can do anything in your account.</li>
+          </ol>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <%- include('../../partials/shell-end') %>
+</body>
+</html>

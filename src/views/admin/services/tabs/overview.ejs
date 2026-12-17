@@ -39,8 +39,12 @@
         <% var bs = serversById[service.build.serverId.toString()]; %>
         <dl class="kv kv-1">
           <div><dt>Build server</dt><dd><% if (bs) { %><a href="/admin/servers/<%= bs._id %>"><%= bs.name %></a><% } else { %>Deleted<% } %></dd></div>
-          <div><dt>Dockerfile</dt><dd class="mono sm"><%= service.build.dockerfile %></dd></div>
-          <div><dt>Context</dt><dd class="mono sm"><%= service.build.context %></dd></div>
+          <% if (service.composeSource === 'repo') { %>
+            <div><dt>Compose file</dt><dd class="mono sm"><a href="/admin/services/<%= service._id %>?tab=compose"><%= service.composePath || 'from the repo' %></a><% if (service.composeService) { %> · <%= service.composeService %><% } %></dd></div>
+          <% } else { %>
+            <div><dt>Dockerfile</dt><dd class="mono sm"><%= service.build.dockerfile %></dd></div>
+            <div><dt>Context</dt><dd class="mono sm"><%= service.build.context %></dd></div>
+          <% } %>
           <% if (service.extraRepos.length) { %><div><dt>Extra repos</dt><dd><%= service.extraRepos.length %></dd></div><% } %>
         </dl>
       </div>
@@ -50,9 +54,72 @@
       <% if (service.domains.length === 0) { %>
         <div class="panel-body"><p class="sm muted">None set. Add them in Settings to prefill nginx templates.</p></div>
       <% } else { %>
-        <ul class="list">
-          <% service.domains.forEach(function(d) { %><li><a href="https://<%= d %>" target="_blank" rel="noopener noreferrer"><%= d %></a><% if (service.appPort) { %><span class="ident">→ 127.0.0.1:<%= service.appPort %></span><% } %></li><% }); %>
+        <% var dd = locals.domainDns; var serverCount = dd ? Array.from(new Set(dd.targets.map(function(t) { return t.server; }))).length : 0; %>
+        <ul class="list" id="service-domains">
+          <% service.domains.forEach(function(d, i) {
+               var row = dd ? dd.rows.find(function(r) { return r.domain === d; }) : null;
+               var c = row && row.check;
+               var servers = function(ts) { return Array.from(new Set(ts.map(function(t) { return t.server; }))).join(', '); };
+               var zoneLink = row && row.zone ? '/admin/dns/' + row.zone.tokenId + '/zones/' + row.zone.id + '?q=' + encodeURIComponent(d) : null;
+               var tone, word, detail;
+               if (!row) { tone = null; }
+               else if (!row.zone) { tone = 'is-off'; word = 'Not in Cloudflare'; detail = row.error || 'No zone of your Cloudflare tokens holds it'; }
+               else if (!c) { tone = 'is-error'; word = "Can't check"; detail = row.error; }
+               else if (c.state === 'ok') { tone = 'is-live'; word = 'Points here'; detail = 'To ' + c.pointsTo.join(', ') + (c.records.some(function(r) { return r.proxied; }) ? ' · proxied' : ''); }
+               else if (c.state === 'partial') { tone = 'is-warn'; word = 'Points to ' + c.pointsTo.length + ' of ' + serverCount + ' servers'; detail = 'Not to ' + servers(c.missing); }
+               else if (c.state === 'elsewhere') { tone = 'is-warn'; word = 'Points elsewhere'; detail = c.foreign.map(function(r) { return r.type + ' ' + r.content; }).join(', ') + (c.foreign.length === 1 ? ' is not a run server' : ' are not run servers'); }
+               else if (c.state === 'missing') { tone = 'is-error'; word = 'No record'; detail = 'No A, AAAA or CNAME record'; }
+               else if (c.state === 'cname') { tone = 'is-off'; word = 'Via CNAME'; detail = 'CNAME ' + c.records[0].content; }
+               else { tone = 'is-off'; word = "Can't compare"; detail = c.records.map(function(r) { return r.type + ' ' + r.content; }).join(', ') + "; the run servers' addresses are unknown"; }
+               if (c && c.viaWildcard) detail += ' (from ' + c.records[0].name + ')';
+               if (row && row.zone && row.zone.status !== 'active') detail += ' · zone ' + (row.zone.status === 'pending' ? 'pending nameservers' : row.zone.status);
+          %>
+            <li data-domain="<%= d %>">
+              <span class="cell-stack">
+                <span><a href="https://<%= d %>" target="_blank" rel="noopener noreferrer"><%= d %></a><% if (service.appPort) { %> <span class="ident">→ 127.0.0.1:<%= service.appPort %></span><% } %></span>
+                <% if (detail) { %><span class="xs muted" data-dns-detail><%= detail %></span><% } %>
+                <% if (c && c.fix || zoneLink) { %>
+                  <span class="row">
+                    <% if (c && c.fix && c.fix.kind === 'add') { %>
+                      <form action="/admin/services/<%= service._id %>/dns" method="POST" class="inline-form">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <input type="hidden" name="domain" value="<%= d %>">
+                        <input type="hidden" name="fix" value="add">
+                        <button type="submit" class="btn btn-sm" data-dns-fix="add"><%= c.state === 'missing' ? 'Point to ' : 'Add ' %><%= servers(c.fix.targets) %></button>
+                      </form>
+                    <% } else if (c && c.fix && c.fix.kind === 'update') { %>
+                      <button type="button" class="btn btn-sm" data-dialog-open="#dns-fix-<%= i %>" data-dns-fix="update">Point to <%= c.fix.target.server %>…</button>
+                    <% } %>
+                    <% if (zoneLink) { %><a class="link xs" href="<%= zoneLink %>">Records</a><% } %>
+                  </span>
+                <% } %>
+              </span>
+              <% if (tone) { %><%- include('../../../partials/status', { tone: tone, text: word }) %><% } %>
+            </li>
+          <% }); %>
         </ul>
+        <% dd && dd.rows.forEach(function(row, i) { var c = row.check; if (!c || !c.fix || c.fix.kind !== 'update') return; var f = c.fix; %>
+          <dialog class="dialog" id="dns-fix-<%= service.domains.indexOf(row.domain) %>" aria-labelledby="dns-fix-title-<%= i %>">
+            <div class="dialog-head"><h2 id="dns-fix-title-<%= i %>">Point <%= row.domain %> to <%= f.target.server %>?</h2></div>
+            <div class="dialog-body"><p>Changes the <%= f.record.type %> record from <code><%= f.record.content %></code> to <code><%= f.target.address %></code> (<%= f.target.server %>). Visitors move to <%= f.target.server %> as resolvers pick up the change; whatever runs at <%= f.record.content %> stops getting this domain's traffic.</p></div>
+            <div class="dialog-foot">
+              <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
+              <form action="/admin/services/<%= service._id %>/dns" method="POST" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input type="hidden" name="domain" value="<%= row.domain %>">
+                <input type="hidden" name="fix" value="update">
+                <button type="submit" class="btn btn-primary">Point to <%= f.target.server %></button>
+              </form>
+            </div>
+          </dialog>
+        <% }); %>
+        <% if (dd === null || (dd && dd.tokens === 0) || (dd && dd.unresolved.length)) { %>
+          <div class="panel-body">
+            <% if (dd === null) { %><p class="sm muted" id="dns-note">DNS could not be checked just now.</p>
+            <% } else if (dd.tokens === 0) { %><p class="sm muted" id="dns-note"><a href="/admin/dns">Add a Cloudflare token</a> to see where these domains point and fix them here.</p>
+            <% } else { %><p class="sm muted" id="dns-note">Couldn't look up the address of <%= dd.unresolved.join(', ') %>.</p><% } %>
+          </div>
+        <% } %>
       <% } %>
       <% if (nginxSites.length) { %>
         <ul class="list" id="service-nginx-sites">

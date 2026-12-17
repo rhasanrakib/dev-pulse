@@ -89,8 +89,34 @@ export class AppConfigService {
     return this.env.SESSION_MAX_AGE_MS;
   }
 
-  get adminBootstrapUsername(): string {
-    return this.env.ADMIN_BOOTSTRAP_USERNAME;
+  get adminBootstrapEmail(): string | null {
+    const v = (this.env.ADMIN_BOOTSTRAP_EMAIL || '').trim().toLowerCase();
+    return v || null;
+  }
+
+  get adminBootstrapUsername(): string | null {
+    return (this.env.ADMIN_BOOTSTRAP_USERNAME || '').trim() || null;
+  }
+
+  /**
+   * The panel's public address without a trailing slash, or null when not
+   * set. Links in emails are built from it, never from the request's Host
+   * header. Anything but https is refused unless it is this machine.
+   */
+  get appUrl(): string | null {
+    const raw = (this.env.APP_URL || '').trim().replace(/\/+$/, '');
+    if (!raw) return null;
+    let url: URL;
+    try {
+      url = new URL(raw);
+    } catch {
+      throw new Error('APP_URL must be a full URL, like https://pulse.example.com');
+    }
+    const local = url.hostname === '127.0.0.1' || url.hostname === 'localhost';
+    if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) {
+      throw new Error('APP_URL must be an https URL');
+    }
+    return url.origin + url.pathname.replace(/\/+$/, '');
   }
 
   get adminBootstrapPassword(): string {
@@ -172,6 +198,20 @@ export class AppConfigService {
 
   get certbotEmail(): string | null {
     return this.env.CERTBOT_EMAIL?.trim() || null;
+  }
+
+  /**
+   * Cloudflare API base URL, without a trailing slash. Tokens are sent to
+   * it, so anything but https is refused unless it is this machine (tests).
+   */
+  get cloudflareApiUrl(): string {
+    const raw = (this.env.CLOUDFLARE_API_URL || 'https://api.cloudflare.com/client/v4').replace(/\/+$/, '');
+    const url = new URL(raw);
+    const local = url.hostname === '127.0.0.1' || url.hostname === 'localhost';
+    if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) {
+      throw new Error('CLOUDFLARE_API_URL must be an https URL');
+    }
+    return raw;
   }
 
   get rawEnv(): EnvironmentVariables {

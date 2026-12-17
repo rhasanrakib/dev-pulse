@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <main class="auth">
+    <div class="auth-card auth-card-wide">
+      <span class="brand">
+        <span class="brand-mark"><%- include('../partials/icon', { name: 'send', size: 14 }) %></span>
+        <span>Dev Pulse</span>
+      </span>
+
+      <div class="panel">
+        <div class="panel-body">
+          <div class="auth-title">
+            <h1>Save your recovery codes</h1>
+            <p>If you lose your phone, each of these codes signs you in once instead of an authenticator code. They are shown only now.</p>
+          </div>
+          <div class="callout is-warn" role="status">
+            <%- include('../partials/icon', { name: 'warning' }) %>
+            <div class="callout-body">Keep them somewhere safe, like a password manager. Anyone with these codes and your password can sign in as you.</div>
+          </div>
+          <ul class="recovery-codes mono" id="recovery-codes"><% codes.forEach(function(c) { %><li><%= c %></li><% }); %></ul>
+          <pre hidden id="recovery-codes-text"><%= codes.join('\n') %></pre>
+          <div class="row">
+            <button type="button" class="btn" data-copy-target="#recovery-codes-text"><%- include('../partials/icon', { name: 'copy', size: 14 }) %><span>Copy codes</span></button>
+            <a class="btn btn-primary" href="<%= next %>" id="recovery-done">I saved them, continue</a>
+          </div>
+        </div>
+      </div>
+      
+    </div>
+  </main>
+  <%- include('../partials/footer') %>
+</body>
+</html>

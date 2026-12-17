@@ -143,7 +143,7 @@ describe('Security regressions: CSP, secret exposure, payload logging (E2E)', ()
     await request(app.getHttpServer())
       .post('/admin/login')
       .type('form')
-      .send({ username: 'admin', password: `wrong-${marker}` });
+      .send({ email: 'e2e-owner@example.test', password: `wrong-${marker}` });
   }, LONG);
 
   afterAll(async () => {
@@ -253,6 +253,7 @@ describe('Security regressions: CSP, secret exposure, payload logging (E2E)', ()
       expect(captured).not.toContain(rawApiKey.split('.')[1]);
       expect(captured).not.toContain(marker);
       expect(captured).not.toContain(process.env.ADMIN_BOOTSTRAP_PASSWORD!);
+      expect(captured).not.toContain('e2e owner correct horse battery');
     });
   });
 });

@@ -63,7 +63,7 @@ A machine Dev Pulse reaches over SSH with an **SSH Key** and a pinned host key. 
 _Avoid_: Host, node, machine, droplet
 
 **Service**:
-One deployable app inside a **Project**. It has a main repo and branch, optional extra repos, a Dockerfile, a compose file, **Env Files**, one build **Server** and one or more run **Servers**. For a monorepo, each app is its own Service.
+One deployable app inside a **Project**. It has a main repo and branch, optional extra repos, a compose file (read from the repo on each build, or written in Dev Pulse), **Env Files**, one build **Server** and one or more run **Servers**. For a monorepo, each app is its own Service.
 _Avoid_: App, application, container, deployment
 
 **Env File**:
@@ -81,3 +81,41 @@ _Avoid_: Vhost, config, server block
 **Certificate**:
 A certbot certificate on a **Server**: its name, its domains and its expiry date.
 _Avoid_: SSL, cert, TLS key
+
+**Cloudflare Token**:
+A Cloudflare API token Dev Pulse uses to list zones and change their **DNS Records**. Stored encrypted; never shown again.
+_Avoid_: API key, Cloudflare account, credentials
+
+**DNS Record**:
+One record in a Cloudflare zone (A, AAAA, CNAME, TXT, MX, NS…), read from and saved to Cloudflare directly. Its name is written relative to the zone, with `@` for the zone itself.
+_Avoid_: Domain, DNS entry
+
+### Users
+
+**User**:
+A person who signs in to the admin panel with their email and password. Has a **Role** and an **Access Level** per **Area**.
+_Avoid_: Admin (for any signed-in person), account, member
+
+**Area**:
+One of five parts of the panel that access is given for: Notify, Deploy, Servers & Terminal, Nginx & DNS, Users & Settings.
+_Avoid_: Section, module, scope
+
+**Access Level**:
+What a **User** may do in an **Area**: None (hidden), View (read) or Manage (read and change).
+_Avoid_: Permission, right
+
+**Role**:
+A preset of **Access Levels**: Owner, Admin, Deployer or Viewer; Custom once a level is changed. Owners can also manage other Owners.
+_Avoid_: Group, profile
+
+**Invitation**:
+A one-time link, sent by email or passed on by hand, with which a new **User** chooses a password. Expires after 7 days.
+_Avoid_: Signup, registration
+
+**Authenticator**:
+An app on a **User**'s phone that shows a new 6-digit code every 30 seconds. Every User must enter one when signing in.
+_Avoid_: 2FA token, OTP device, MFA
+
+**Recovery Code**:
+One of ten one-time codes shown when an **Authenticator** is set up, used to sign in without the phone.
+_Avoid_: Backup code, reset code

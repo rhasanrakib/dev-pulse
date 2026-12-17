@@ -21,6 +21,7 @@ import type { ProviderSendResult } from '../providers/interfaces/notification-pr
 import type { BotIdentityInput } from './interfaces/bot-identity-input.interface';
 import type { MessagingIntegrationInput } from './interfaces/messaging-integration-input.interface';
 import { PROVIDER_LABELS } from '../../common/methods/integration-channel';
+import { Area } from '../../common/decorators/area.decorator';
 
 function redirectWithSession(req: Request, res: Response, url: string) {
   const session = (req as any).session;
@@ -58,6 +59,7 @@ function pickMessaging(body: any): MessagingIntegrationInput {
 }
 
 @Controller('admin/integrations')
+@Area('notify')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class IntegrationsController {
   constructor(

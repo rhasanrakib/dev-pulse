@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Logger, NotFoundException, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import type { Request, Response } from 'express';
@@ -8,9 +8,16 @@ import { ProjectsService } from '../projects/projects.service';
 import { ServersService } from '../servers/servers.service';
 import { SshKeysService } from '../ssh/ssh-keys.service';
 import { ServicesService } from './services.service';
+import { DnsService } from '../dns/dns.service';
 import { Deployment, DeploymentDocument } from '../deployments/schemas/deployment.schema';
 import { checked, errorText, pageLocals, redirectWithSession, session, setFlash, str, strList } from '../../common/methods/admin-page';
 import { repoHost } from '../../common/methods/deploy-validators';
+import { Area } from '../../common/decorators/area.decorator';
+import { AdminAuthService } from '../admin-auth/services/admin-auth.service';
+import { AdminRateLimiterService } from '../admin-auth/services/admin-rate-limiter.service';
+import type { CurrentUser } from '../admin-auth/interfaces/admin-user.interface';
+
+const ENV_REVEAL_TRIES = 5;
 
 export const SERVICE_TABS = [
   ['overview', 'Overview'],
@@ -25,6 +32,7 @@ export const SERVICE_TABS = [
 type Tab = (typeof SERVICE_TABS)[number][0];
 
 @Controller('admin/services')
+@Area('deploy')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class ServicesController {
   constructor(
@@ -32,8 +40,13 @@ export class ServicesController {
     private readonly projects: ProjectsService,
     private readonly servers: ServersService,
     private readonly keys: SshKeysService,
+    private readonly dns: DnsService,
     @InjectModel(Deployment.name) private readonly deployments: Model<DeploymentDocument>,
+    private readonly auth: AdminAuthService,
+    private readonly limiter: AdminRateLimiterService,
   ) {}
+
+  private readonly logger = new Logger(ServicesController.name);
 
   /** The latest Deployment of each Service. */
   private async latestDeployments(serviceIds: unknown[]) {
@@ -81,7 +94,7 @@ export class ServicesController {
       buildServers: servers.filter((sv) => sv.roles.includes('build')),
       runServers: servers.filter((sv) => sv.roles.includes('run')),
       keys,
-      draft: { projectId: projectId || '', branch: 'main', dockerfile: 'Dockerfile', context: '.', runServerIds: [], ...draft },
+      draft: { projectId: projectId || '', branch: 'main', dockerfile: 'Dockerfile', context: '.', runServerIds: [], composeSource: 'repo', ...draft },
     });
   }
 
@@ -99,6 +112,9 @@ export class ServicesController {
       appPort: str(body.appPort),
       containerPort: str(body.containerPort),
       domains: str(body.domains),
+      composeSource: str(body.composeSource),
+      composePath: str(body.composePath),
+      composeService: str(body.composeService),
     };
     try {
       if (input.repo.sshKeyId === 'generate') {
@@ -176,9 +192,44 @@ export class ServicesController {
       queueBusy: active > 0,
       repoAccess,
       composeText: composeDraft ?? service.compose,
+      // What the running deployment uses, when it came from the repo
+      deployedCompose: tab === 'compose' && service.currentDeploymentId
+        ? ((await this.deployments.findById(service.currentDeploymentId).select('composeFile').lean().exec())?.composeFile ?? null)
+        : null,
       webhookUrl: service.webhook?.id ? `${apiBaseUrl}/api/v1/deploy-hooks/${service.webhook.id}` : null,
       nginxSites: tab === 'overview' ? await this.services.nginxSites(service._id) : [],
+      domainDns: tab === 'overview' && service.domains.length ? await this.domainDns(service, servers) : null,
     });
+  }
+
+  private runServersOf(service: { runServerIds: unknown[] }, servers: { _id: unknown; name: string; host: string }[]) {
+    const ids = service.runServerIds.map(String);
+    return servers.filter((s) => ids.includes(String(s._id))).map((s) => ({ name: s.name, host: s.host }));
+  }
+
+  /** The DNS check of the Service's domains; a failure never breaks the page. */
+  private async domainDns(service: Awaited<ReturnType<ServicesService['getById']>>, servers: { _id: unknown; name: string; host: string }[]) {
+    return this.dns.serviceDomains(service.domains, this.runServersOf(service, servers)).catch(() => null);
+  }
+
+  @Area('network')
+  @Post(':id/dns')
+  async fixDns(@Param('id') id: string, @Req() req: Request, @Res() res: Response, @Body() body: any) {
+    try {
+      const service = await this.services.getById(id);
+      const domain = str(body.domain).toLowerCase();
+      if (!service.domains.includes(domain)) throw new BadRequestException('That domain is not one of this Service\'s domains');
+      const done = await this.dns.fixServiceDomain(
+        service.name,
+        domain,
+        str(body.fix),
+        this.runServersOf(service, await this.servers.findAll()),
+        (session(req)?.adminUser?.name || session(req)?.adminUser?.email || 'admin'),
+      );
+      return this.back(req, res, id, 'overview', { success: `${done} It can take a few minutes to reach every resolver.` });
+    } catch (err) {
+      return this.back(req, res, id, 'overview', { error: errorText(err, 'The DNS record could not be changed.') });
+    }
   }
 
   private back(req: Request, res: Response, id: string, tab: Tab, flash: Parameters<typeof setFlash>[1]) {
@@ -254,8 +305,17 @@ export class ServicesController {
   @Post(':id/compose')
   async saveCompose(@Param('id') id: string, @Req() req: Request, @Res() res: Response, @Body() body: any) {
     try {
-      await this.services.updateCompose(id, str(body.compose));
-      return this.back(req, res, id, 'compose', { success: 'Compose file saved. It applies from the next deployment.' });
+      await this.services.updateCompose(id, {
+        source: str(body.composeSource),
+        path: str(body.composePath),
+        service: str(body.composeService),
+        text: str(body.compose),
+      });
+      return this.back(req, res, id, 'compose', {
+        success: str(body.composeSource) === 'repo'
+          ? 'Saved. The next deployment reads the compose file from the repo.'
+          : 'Compose file saved. It applies from the next deployment.',
+      });
     } catch (err) {
       session(req).composeDraft = { serviceId: id, text: str(body.compose) };
       return this.back(req, res, id, 'compose', { error: errorText(err, 'The compose file could not be saved.') });
@@ -275,6 +335,33 @@ export class ServicesController {
       return this.back(req, res, id, 'env', { success: 'Env file saved. It applies from the next deployment.' });
     } catch (err) {
       return this.back(req, res, id, 'env', { error: errorText(err, 'The env file could not be saved.') });
+    }
+  }
+
+  /**
+   * An env file's values, after the admin types their password again (every
+   * time). JSON for env-reveal.js; never cached. Who looked at which file is
+   * logged, never the values.
+   */
+  @Post(':id/env-files/:fileId/reveal')
+  async revealEnvFile(@Param('id') id: string, @Param('fileId') fileId: string, @Req() req: Request, @Res() res: Response, @Body() body: any) {
+    res.set('Cache-Control', 'no-store');
+    const me = (req as any).currentUser as CurrentUser;
+    if (await this.limiter.isOver('env-reveal', me.id, ENV_REVEAL_TRIES)) {
+      return res.status(429).json({ message: 'Too many wrong passwords. Try again in 15 minutes.' });
+    }
+    const password = typeof body?.password === 'string' ? body.password : '';
+    if (!password || !(await this.auth.checkPassword(me.id, password))) {
+      await this.limiter.hit('env-reveal', me.id, ENV_REVEAL_TRIES, 15 * 60);
+      return res.status(400).json({ message: 'Wrong password' });
+    }
+    try {
+      const file = await this.services.revealEnvFile(id, fileId);
+      this.logger.log(`Env file ${file.name} of Service ${id} shown to user ${me.id}`);
+      return res.status(200).json({ name: file.name, content: file.content });
+    } catch (err) {
+      if (err instanceof NotFoundException) return res.status(404).json({ message: 'Env file not found' });
+      return res.status(500).json({ message: 'The env file could not be decrypted. Paste it again to replace it.' });
     }
   }
 

@@ -104,7 +104,9 @@ export class DeploymentsService implements OnApplicationBootstrap {
     const service = await this.services.getById(serviceId);
     if (!service.currentImageTag) throw new BadRequestException('Nothing has been deployed yet');
     const current = service.currentDeploymentId ? await this.model.findById(service.currentDeploymentId).lean().exec() : null;
-    return this.create(service, { trigger: 'redeploy', by, skipBuild: true, imageTag: service.currentImageTag, commit: current?.commit });
+    return this.create(service, {
+      trigger: 'redeploy', by, skipBuild: true, imageTag: service.currentImageTag, commit: current?.commit, composeFile: current?.composeFile ?? null,
+    });
   }
 
   /** Starts the image of an earlier successful deployment. */
@@ -114,7 +116,9 @@ export class DeploymentsService implements OnApplicationBootstrap {
     if (!earlier || earlier.serviceId.toString() !== service._id.toString() || earlier.status !== 'succeeded' || !earlier.imageTag || earlier.trigger === 'stop') {
       throw new BadRequestException('Choose an earlier successful deployment of this Service');
     }
-    return this.create(service, { trigger: 'rollback', by, skipBuild: true, imageTag: earlier.imageTag, commit: earlier.commit });
+    return this.create(service, {
+      trigger: 'rollback', by, skipBuild: true, imageTag: earlier.imageTag, commit: earlier.commit, composeFile: earlier.composeFile ?? null,
+    });
   }
 
   /** Queues `docker compose down` on every run Server. */
@@ -125,7 +129,15 @@ export class DeploymentsService implements OnApplicationBootstrap {
 
   private async create(
     service: Awaited<ReturnType<ServicesService['getById']>>,
-    opts: { trigger: DeploymentTrigger; by: string; skipBuild: boolean; imageTag: string | null; commit?: RequestedCommit | null },
+    opts: {
+      trigger: DeploymentTrigger;
+      by: string;
+      skipBuild: boolean;
+      imageTag: string | null;
+      commit?: RequestedCommit | null;
+      /** The repo compose file that came with the image (redeploy, rollback). */
+      composeFile?: string | null;
+    },
   ): Promise<QueuedDeployment> {
     const targets = await Promise.all(service.runServerIds.map((id) => this.servers.findById(id)));
     if (targets.some((t) => !t)) throw new ConflictException('A run server of this Service was deleted; fix it in Settings');
@@ -139,6 +151,7 @@ export class DeploymentsService implements OnApplicationBootstrap {
       commit: opts.commit ?? {},
       imageTag: opts.imageTag,
       skipBuild: opts.skipBuild,
+      composeFile: opts.composeFile ?? null,
       steps: steps.map((s) => ({ ...s, status: 'pending' })),
       targets: targets.map((t) => ({ serverId: t!._id, serverName: t!.name, status: 'pending' })),
       queuedAt: new Date(),

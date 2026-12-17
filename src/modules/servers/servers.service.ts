@@ -14,6 +14,7 @@ import { isAbsoluteDir, isHostname, isPort, isUnixUser } from '../../common/meth
 import { Server, ServerDocument, SERVER_ROLES, type NginxScanInfo, type ServerCheckItem, type ServerRole } from './schemas/server.schema';
 import type { ExecOptions, ExecResult, SshTarget } from '../ssh/interfaces/ssh.interface';
 import type { ServerInput } from './interfaces/server-input.interface';
+import { deployDirCommand, deployDirFix } from '../../common/methods/deploy-dir';
 
 type ServerLike = Pick<Server, 'host' | 'port' | 'username' | 'sshKeyId' | 'hostKey' | 'useSudo'> & { _id: Types.ObjectId };
 
@@ -200,6 +201,9 @@ export class ServersService {
         { key: 'docker', label: 'Docker', command: cmd([...priv, 'docker', 'version', '--format', '{{.Server.Version}}']), needed: true },
         { key: 'compose', label: 'Docker Compose', command: cmd([...priv, 'docker', 'compose', 'version', '--short']), needed: needsRun },
         { key: 'git', label: 'git', command: cmd(['git', '--version']), needed: needsBuild },
+        ...(needsRun
+          ? [{ key: 'deployRoot', label: 'Deploy directory', command: deployDirCommand(server.deployRoot, server.useSudo), needed: true, parse: () => `Writable: ${server.deployRoot}` }]
+          : []),
         { key: 'nginx', label: 'nginx', command: cmd([...priv, 'nginx', '-v']), needed: false },
         { key: 'certbot', label: 'certbot', command: cmd([...priv, 'certbot', '--version']), needed: false },
       ];
@@ -212,7 +216,11 @@ export class ServersService {
           label: c.label,
           ok,
           optional: !c.needed,
-          detail: ok ? (c.parse ? c.parse(r) : first(r)) : hint(c.key, r, server.useSudo),
+          detail: ok
+            ? (c.parse ? c.parse(r) : first(r))
+            : c.key === 'deployRoot' && !r.timedOut
+              ? deployDirFix(server.username, server.deployRoot, server.useSudo, true)
+              : hint(c.key, r, server.useSudo),
         };
       });
     } catch (err) {

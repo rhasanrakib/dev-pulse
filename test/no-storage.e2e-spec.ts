@@ -24,11 +24,14 @@ import {
  * `messages` is the email and SMS log (ADR 0005); it must never hold a
  * Notification either, which (b) checks. The deployment collections
  * (ssh_keys, servers, services, deployments, nginx_sites, certificates)
- * are configuration plus the deployment log of ADR 0006.
+ * are configuration plus the deployment log of ADR 0006; cloudflare_tokens
+ * holds only encrypted API tokens (zones and records stay in Cloudflare).
  */
 const ALLOWED_COLLECTIONS = [
   'admin_users',
+  'app_settings',
   'certificates',
+  'cloudflare_tokens',
   'deployments',
   'integrations',
   'messages',

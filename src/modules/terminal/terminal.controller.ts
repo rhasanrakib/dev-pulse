@@ -7,8 +7,10 @@ import { TerminalTicketsService } from './terminal-tickets.service';
 import { TERMINAL_WS_PATH } from './terminal.gateway';
 import { pageLocals, redirectWithSession, session, setFlash } from '../../common/methods/admin-page';
 import { terminalCsp } from '../../common/methods/terminal-csp';
+import { Area } from '../../common/decorators/area.decorator';
 
 @Controller('admin/terminal')
+@Area('servers', 'manage')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class TerminalController {
   constructor(
@@ -53,7 +55,7 @@ export class TerminalController {
     if (!server.hostKey) throw new BadRequestException('Confirm the host key first');
     const s = session(req);
     return {
-      ticket: await this.tickets.issue({ serverId: server._id.toString(), admin: s?.adminUser?.username ?? 'admin', sessionId: req.sessionID }),
+      ticket: await this.tickets.issue({ serverId: server._id.toString(), admin: (s?.adminUser?.name || s?.adminUser?.email || 'admin'), sessionId: req.sessionID }),
     };
   }
 }

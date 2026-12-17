@@ -7,6 +7,7 @@ import { SshKeysService } from '../ssh/ssh-keys.service';
 import { checked, errorText, pageLocals, redirectWithSession, setFlash, str, strList } from '../../common/methods/admin-page';
 import { cmd, sudo } from '../../common/methods/shell-quote';
 import type { ServerInput } from './interfaces/server-input.interface';
+import { Area } from '../../common/decorators/area.decorator';
 
 function formInput(body: any): ServerInput {
   return {
@@ -27,6 +28,7 @@ function draftOf(input: ServerInput, sshKeyChoice: string) {
 }
 
 @Controller('admin/servers')
+@Area('servers')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class ServersController {
   constructor(

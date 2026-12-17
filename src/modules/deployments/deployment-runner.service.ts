@@ -14,8 +14,10 @@ import { Deployment, DeploymentDocument, type DeploymentStatus, type StepStatus 
 import { gitCloneCommand, parseCloneOutput } from '../services/git-remote';
 import { containersReady, parseComposePs, remote } from './remote-commands';
 import { writeFileCmd } from '../../common/methods/shell-quote';
+import { deployDirCommand, deployDirFix } from '../../common/methods/deploy-dir';
 import { envValues, LogMasker } from '../../common/methods/log-masker';
 import { isImageTag } from '../../common/methods/deploy-validators';
+import { BUILD_COMPOSE_NAME, composeDir, parseReadCompose, planRepoCompose, type RepoComposePlan } from '../../common/methods/repo-compose';
 import { LineBuffer } from './line-buffer';
 import type { ServiceType } from '../services/interfaces/service-type.interface';
 import type { DecryptedEnvFile } from '../services/interfaces/decrypted-env-file.interface';
@@ -43,6 +45,8 @@ interface RunContext {
   signal: AbortSignal;
   imageTag: string | null;
   workspace: string | null;
+  /** The compose.yaml made from the repo's file (repo mode), or null. */
+  composeFile: string | null;
 }
 
 /**
@@ -109,6 +113,7 @@ export class DeploymentRunner {
         signal,
         imageTag: deployment.imageTag,
         workspace: null,
+        composeFile: deployment.composeFile ?? null,
       };
       if (ctx.targets.length !== deployment.targets.length) throw new StepError('A run server was deleted');
       if (!deployment.skipBuild && !ctx.buildServer) throw new StepError('The build server was deleted');
@@ -299,24 +304,95 @@ export class DeploymentRunner {
     const tag = `devpulse/${ctx.projectSlug}-${ctx.service.slug}:${sha.slice(0, 7)}-${ctx.id.slice(-6)}`;
     if (!isImageTag(tag)) throw new StepError(`"${tag}" is not a valid image name`);
     const src = `${ctx.workspace}/src`;
+    const labels = {
+      'devpulse.service': ctx.service._id.toString(),
+      'devpulse.deployment': ctx.id,
+      'devpulse.commit': sha,
+    };
+
+    if (ctx.service.composeSource === 'repo') {
+      const { file, plan } = await this.readRepoCompose(ctx, server, src, tag, labels);
+      if (plan.buildFile) {
+        await this.composeBuild(ctx, server, src, file, plan, tag);
+      } else {
+        this.say(ctx, `"${plan.app}" has no build: section, so the Dockerfile setting (${ctx.service.build.dockerfile}) builds it`);
+        await this.dockerBuild(ctx, server, src, tag, labels);
+      }
+      ctx.composeFile = plan.runFile;
+      await this.model.updateOne({ _id: ctx.id }, { $set: { composeFile: plan.runFile } }).exec();
+    } else {
+      await this.dockerBuild(ctx, server, src, tag, labels);
+    }
+    ctx.imageTag = tag;
+    await this.model.updateOne({ _id: ctx.id }, { $set: { imageTag: tag } }).exec();
+  }
+
+  /** `docker build` with the Service's Dockerfile and context settings. */
+  private async dockerBuild(ctx: RunContext, server: ServerDoc, src: string, tag: string, labels: Record<string, string>) {
     const context = ctx.service.build.context === '.' ? src : `${src}/${ctx.service.build.context}`;
     await this.sh(
       ctx,
       server,
       `docker build ${ctx.service.build.dockerfile} → ${tag}`,
-      remote.build(server.useSudo, `${src}/${ctx.service.build.dockerfile}`, context, tag, {
-        'devpulse.service': ctx.service._id.toString(),
-        'devpulse.deployment': ctx.id,
-        'devpulse.commit': sha,
-      }),
+      remote.build(server.useSudo, `${src}/${ctx.service.build.dockerfile}`, context, tag, labels),
       { pty: true },
     );
-    ctx.imageTag = tag;
-    await this.model.updateOne({ _id: ctx.id }, { $set: { imageTag: tag } }).exec();
+  }
+
+  /** Reads the repo's compose file from the checkout and plans the build and run files. */
+  private async readRepoCompose(ctx: RunContext, server: ServerDoc, src: string, tag: string, labels: Record<string, string>) {
+    const path = ctx.service.composePath || '';
+    const read = await this.sh(ctx, server, `read ${path || 'the compose file'}`, remote.readCompose(src, path), { quiet: true });
+    const found = parseReadCompose(read.stdout);
+    if (!found) throw new StepError('Could not read the compose file from the repo');
+    let plan: RepoComposePlan;
+    try {
+      plan = planRepoCompose(found.text, { file: found.file, service: ctx.service.composeService || null, imageTag: tag, labels });
+    } catch (err) {
+      throw new StepError((err as Error).message);
+    }
+    this.say(
+      ctx,
+      `Using ${found.file} from the repo: "${plan.app}" runs the built image${plan.sharing.length ? `, and so ${plan.sharing.length === 1 ? 'does' : 'do'} ${plan.sharing.join(', ')}` : ''}`,
+    );
+    if (plan.dropped.length) {
+      this.say(ctx, `Leaving out ${plan.dropped.join(', ')}: ${plan.dropped.length === 1 ? 'it builds an image' : 'they build images'} of ${plan.dropped.length === 1 ? 'its' : 'their'} own (deploy ${plan.dropped.length === 1 ? 'it' : 'each'} as a separate Service)`);
+    }
+    return { file: found.file, plan };
+  }
+
+  /**
+   * `docker compose build <app>` next to the repo's compose file, so build
+   * targets, args and `.env` interpolation work as they do locally. The
+   * runtime env files are written there first: Compose reads `.env` for
+   * ${VARIABLES} and needs every env_file to exist.
+   */
+  private async composeBuild(ctx: RunContext, server: ServerDoc, src: string, file: string, plan: RepoComposePlan, tag: string) {
+    const rel = composeDir(file);
+    const dir = rel === '.' ? src : `${src}/${rel}`;
+    for (const env of ctx.envFiles.filter((f) => f.runtime)) {
+      await this.sh(ctx, server, `write ${env.name} next to ${file}`, writeFileCmd(`${dir}/${env.name}`, '600', false), { stdin: env.content });
+    }
+    const buildFile = `${dir}/${BUILD_COMPOSE_NAME}`;
+    await this.sh(ctx, server, 'write the build copy of the compose file', writeFileCmd(buildFile, '600', false), { stdin: plan.buildFile!, quiet: true });
+    await this.sh(
+      ctx,
+      server,
+      `docker compose build ${plan.app} → ${tag}`,
+      remote.composeBuild(server.useSudo, dir, buildFile, this.composeProject(ctx), plan.app),
+      { pty: true },
+    );
+    if (!(await this.hasImageOn(ctx, server, tag))) {
+      throw new StepError(`docker compose build did not make ${tag}`);
+    }
   }
 
   private async hasImage(ctx: RunContext, server: ServerDoc): Promise<boolean> {
-    const r = await this.sh(ctx, server, 'check image', remote.imageExists(server.useSudo, ctx.imageTag!), { quiet: true, allowFail: true });
+    return this.hasImageOn(ctx, server, ctx.imageTag!);
+  }
+
+  private async hasImageOn(ctx: RunContext, server: ServerDoc, tag: string): Promise<boolean> {
+    const r = await this.sh(ctx, server, 'check image', remote.imageExists(server.useSudo, tag), { quiet: true, allowFail: true });
     return r.code === 0;
   }
 
@@ -382,10 +458,26 @@ export class DeploymentRunner {
     return `${server.deployRoot}/${ctx.projectSlug}/${ctx.service.slug}`;
   }
 
+  /**
+   * The compose.yaml to run: in repo mode, the one made from the repo's file
+   * for this image; otherwise (or for an image built before the switch to
+   * repo mode) the file written in Dev Pulse.
+   */
+  private composeFor(ctx: RunContext): string {
+    if (ctx.service.composeSource !== 'repo') return ctx.service.compose;
+    if (ctx.composeFile) {
+      if (ctx.deployment.skipBuild) this.say(ctx, 'Using the compose file that came with this image');
+      return ctx.composeFile;
+    }
+    this.say(ctx, 'This image was built before the Service read its compose file from the repo; using the file written in Dev Pulse');
+    return ctx.service.compose;
+  }
+
   /** Writes compose and env files, starts the containers, waits until they are up. */
   private async deployTargets(ctx: RunContext) {
     const tag = ctx.imageTag!;
     const project = this.composeProject(ctx);
+    const composeText = this.composeFor(ctx);
     let failure: string | null = null;
     for (const target of ctx.targets) {
       if (failure) {
@@ -395,7 +487,9 @@ export class DeploymentRunner {
       await this.setTarget(ctx.id, target._id, 'running');
       const dir = this.serviceDir(ctx, target);
       try {
-        await this.sh(ctx, target, `write ${dir}/compose.yaml`, writeFileCmd(`${dir}/compose.yaml`, '600', target.useSudo), { stdin: ctx.service.compose });
+        const ready = await this.sh(ctx, target, `prepare ${dir}`, deployDirCommand(dir, target.useSudo), { quiet: true, allowFail: true, timeoutMs: 30_000 });
+        if (ready.code !== 0) throw new StepError(`${target.name}: ${deployDirFix(target.username, target.deployRoot, target.useSudo)}`);
+        await this.sh(ctx, target, `write ${dir}/compose.yaml`, writeFileCmd(`${dir}/compose.yaml`, '600', target.useSudo), { stdin: composeText });
         for (const file of ctx.envFiles.filter((f) => f.runtime)) {
           await this.sh(ctx, target, `write ${dir}/${file.name}`, writeFileCmd(`${dir}/${file.name}`, '600', target.useSudo), { stdin: file.content });
         }

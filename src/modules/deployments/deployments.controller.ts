@@ -13,15 +13,17 @@ import { errorText, pageLocals, redirectWithSession, session, setFlash, str } fr
 import { remote } from './remote-commands';
 import { LineBuffer } from './line-buffer';
 import { openEventStream } from '../../common/methods/event-stream';
+import { Area } from '../../common/decorators/area.decorator';
 
 const BLOCK_MS = 2000;
 const RUNTIME_LOG_MAX_MS = 30 * 60 * 1000;
 
 function adminName(req: Request): string {
-  return session(req)?.adminUser?.username ?? 'admin';
+  return (session(req)?.adminUser?.name || session(req)?.adminUser?.email || 'admin');
 }
 
 @Controller('admin/deployments')
+@Area('deploy')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class DeploymentsController {
   constructor(
@@ -167,6 +169,7 @@ export class DeploymentsController {
 
 /** Deploy, redeploy, roll back and stop, from a Service's page; plus its container logs. */
 @Controller('admin/services')
+@Area('deploy')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class ServiceDeployController {
   constructor(

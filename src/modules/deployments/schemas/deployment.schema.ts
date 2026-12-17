@@ -93,6 +93,14 @@ export class Deployment {
   @Prop({ type: String, default: null })
   imageTag!: string | null;
 
+  /**
+   * The compose.yaml this deployment runs, when it comes from the repo: made
+   * from the repo's file at build time, and copied to the redeploys and
+   * rollbacks of the same image. Null when the Service's own file is used.
+   */
+  @Prop({ type: String, default: null })
+  composeFile!: string | null;
+
   /** Redeploy/rollback/stop: skip clone and build. */
   @Prop({ default: false })
   skipBuild!: boolean;

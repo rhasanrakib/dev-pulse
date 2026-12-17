@@ -102,9 +102,15 @@ export class EnvironmentVariables {
   @IsOptional()
   SESSION_MAX_AGE_MS: number = 86400000;
 
+  /** Email of the first Owner, created when there are no Users yet. */
   @IsString()
-  @IsNotEmpty()
-  ADMIN_BOOTSTRAP_USERNAME!: string;
+  @IsOptional()
+  ADMIN_BOOTSTRAP_EMAIL?: string;
+
+  /** Older sign-in name; only used to give that account ADMIN_BOOTSTRAP_EMAIL. */
+  @IsString()
+  @IsOptional()
+  ADMIN_BOOTSTRAP_USERNAME?: string;
 
   @IsString()
   @MinLength(8)
@@ -223,6 +229,16 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   CERTBOT_EMAIL?: string;
+
+  /** Cloudflare API base URL. Only tests change it. */
+  @IsString()
+  @IsOptional()
+  CLOUDFLARE_API_URL: string = 'https://api.cloudflare.com/client/v4';
+
+  /** The panel's public address, used for links in invitation and reset emails. */
+  @IsString()
+  @IsOptional()
+  APP_URL?: string;
 }
 
 export function parseEncryptionKey(rawKey: string): Buffer {

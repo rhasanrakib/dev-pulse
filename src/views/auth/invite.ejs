@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <main class="auth">
+    <div class="auth-card">
+      <span class="brand">
+        <span class="brand-mark"><%- include('../partials/icon', { name: 'send', size: 14 }) %></span>
+        <span>Dev Pulse</span>
+      </span>
+
+      <div class="panel">
+        <div class="panel-body">
+          <div class="auth-title">
+            <h1>Join Dev Pulse</h1>
+            <p><% if (invitedBy) { %><%= invitedBy %> invited <% } else { %>You're invited as <% } %><strong><%= email %></strong>. Choose a password to accept.</p>
+          </div>
+
+          <%- include('../partials/flash') %>
+          <form method="POST" action="/admin/invite" class="form" id="accept-invite">
+            <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+            <input type="hidden" name="token" value="<%= token %>">
+            <input type="email" name="username" value="<%= email %>" autocomplete="username" hidden>
+            <div class="field">
+              <label for="name" class="label">Your name</label>
+              <input type="text" class="input" id="name" name="name" value="<%= name %>" maxlength="80" autocomplete="name">
+            </div>
+            <div class="field">
+              <label for="password" class="label">New password</label>
+              <input type="password" class="input" id="password" name="password" required minlength="<%= passwordMin %>" maxlength="128" autocomplete="new-password">
+              <span class="help">At least <%= passwordMin %> characters. A few unrelated words work well.</span>
+            </div>
+            <div class="field">
+              <label for="confirmPassword" class="label">Confirm password</label>
+              <input type="password" class="input" id="confirmPassword" name="confirmPassword" required minlength="<%= passwordMin %>" maxlength="128" autocomplete="new-password">
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Accept and sign in</button>
+          </form>
+        </div>
+      </div>
+      <p class="auth-foot"><a class="link" href="/admin/login">Back to sign in</a></p>
+    </div>
+  </main>
+  <%- include('../partials/footer') %>
+</body>
+</html>

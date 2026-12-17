@@ -15,6 +15,7 @@ import { CsrfGuard } from '../admin-auth/guards/csrf.guard';
 import { ConfigCacheInvalidationError } from '../cache/config-cache.service';
 import { ProjectsService } from '../projects/projects.service';
 import { RoutingService } from './routing.service';
+import { Area } from '../../common/decorators/area.decorator';
 
 function redirectWithSession(req: Request, res: Response, url: string) {
   const session = (req as any).session;
@@ -32,6 +33,7 @@ function matrixUrl(projectId?: string) {
 }
 
 @Controller('admin/routing')
+@Area('notify')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class RoutingController {
   constructor(

@@ -134,6 +134,8 @@ describe('Servers and SSH keys (e2e)', () => {
     expect(fake.find('sudo -n true')).toHaveLength(1);
     expect(fake.find("sudo -n docker version --format '{{.Server.Version}}'")).toHaveLength(1);
     expect(fake.find('sudo -n docker compose version --short')).toHaveLength(1);
+    expect(server!.lastCheck!.items.find((i) => i.key === 'deployRoot')).toMatchObject({ ok: true, optional: false, detail: 'Writable: /opt/devpulse' });
+    expect(fake.find(`sudo -n sh -c 'mkdir -p -- "$1" && test -w "$1"' sh /opt/devpulse`)).toHaveLength(1);
 
     const page = await agent.get(`/admin/servers/${serverId}`);
     expect(page.text).toMatch(/id="server-status">Ready</);

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <main class="auth">
+    <div class="auth-card auth-card-wide">
+      <span class="brand">
+        <span class="brand-mark"><%- include('../partials/icon', { name: 'send', size: 14 }) %></span>
+        <span>Dev Pulse</span>
+      </span>
+
+      <div class="panel">
+        <div class="panel-body">
+          <div class="auth-title">
+            <h1>Set up your authenticator</h1>
+            <p>Dev Pulse asks for a code from an authenticator app each time you sign in.</p>
+          </div>
+          <%- include('../partials/flash') %>
+          <ol class="setup-steps">
+            <li>Install an authenticator app, such as Google Authenticator, Microsoft Authenticator, 1Password or Authy.</li>
+            <li>
+              In the app, add an account and scan this code.
+              <div class="qr" id="totp-qr"><%- qrSvg %></div>
+              <details class="setup-manual">
+                <summary class="sm">Can't scan it? Type this key instead</summary>
+                <div class="secret">
+                  <code id="totp-secret"><%= secret %></code>
+                  <button type="button" class="btn btn-sm" data-copy-target="#totp-secret"><%- include('../partials/icon', { name: 'copy', size: 14 }) %><span>Copy</span></button>
+                </div>
+                <p class="xs muted">Time-based, 6 digits, every 30 seconds.</p>
+              </details>
+            </li>
+            <li>
+              Type the 6-digit code the app shows.
+              <form method="POST" action="<%= action %>" class="form" id="setup-authenticator">
+                <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+            <div class="field">
+              <label for="code" class="label">Code</label>
+              <input type="text" class="input mono code-input" id="code" name="code" required autocomplete="one-time-code" inputmode="numeric" maxlength="7" spellcheck="false" autocapitalize="off">
+              
+            </div>
+                <button type="submit" class="btn btn-primary btn-block">Turn on and continue</button>
+              </form>
+            </li>
+          </ol>
+        </div>
+      </div>
+      <% if (locals.cancelHref) { %><p class="auth-foot"><a class="link" href="<%= cancelHref %>">Cancel</a></p><% } else { %><form method="POST" action="/admin/logout" class="auth-foot"><input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>"><button type="submit" class="btn btn-ghost btn-sm">Cancel and sign out</button></form><% } %>
+    </div>
+  </main>
+  <%- include('../partials/footer') %>
+</body>
+</html>

@@ -1,4 +1,4 @@
-<% if (locals.flash && (flash.error || flash.warning || flash.success || flash.apiKey)) { %>
+<% if (locals.flash && (flash.error || flash.warning || flash.success || flash.apiKey || flash.link)) { %>
   <div class="flashes">
     <% [
          ['error', 'is-error', 'error', 'alert'],
@@ -19,6 +19,18 @@
           <div class="secret">
             <code id="one-time-api-key"><%= flash.apiKey %></code>
             <button type="button" class="btn btn-sm" data-copy-target="#one-time-api-key"><%- include('icon', { name: 'copy', size: 14 }) %><span>Copy</span></button>
+          </div>
+        </div>
+      </div>
+    <% } %>
+    <% if (flash.link) { %>
+      <div class="callout is-info" role="status">
+        <%- include('icon', { name: 'link' }) %>
+        <div class="callout-body">
+          <strong><%= flash.linkLabel || 'Link' %></strong> <span class="sm text-2">(shown once: send it to them yourself)</span>
+          <div class="secret">
+            <code id="one-time-link"><%= flash.link %></code>
+            <button type="button" class="btn btn-sm" data-copy-target="#one-time-link"><%- include('icon', { name: 'copy', size: 14 }) %><span>Copy</span></button>
           </div>
         </div>
       </div>
