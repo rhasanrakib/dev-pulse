@@ -160,10 +160,69 @@ export class EnvironmentVariables {
   @IsOptional()
   MAX_NOTIFICATION_TYPES_PER_PROJECT: number = 100;
 
+  /** Days an email / SMS Message stays in the log (MongoDB TTL). */
+  @IsInt()
+  @Min(1)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  MESSAGE_LOG_RETENTION_DAYS: number = 30;
+
+  /** JSON body cap for POST /api/v1/emails (base64 attachments included). */
+  @IsInt()
+  @Min(16384)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  EMAIL_MAX_BODY_BYTES: number = 15728640;
+
+  /** Decoded size cap for all attachments of one email. */
+  @IsInt()
+  @Min(1024)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  EMAIL_MAX_ATTACHMENT_BYTES: number = 10485760;
+
+  @IsInt()
+  @Min(1000)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  SMTP_TIMEOUT_MS: number = 30000;
+
   @IsBoolean()
   @Transform(({ value }) => value === 'true' || value === true)
   @IsOptional()
   ALLOW_CUSTOM_WEBHOOK_HOSTS: boolean = false;
+
+  /** Longest a single deployment step (clone, build, transfer…) may run. */
+  @IsInt()
+  @Min(10000)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  DEPLOY_STEP_TIMEOUT_MS: number = 1800000;
+
+  /** Stored log size per Deployment; the middle is cut when it is larger. */
+  @IsInt()
+  @Min(65536)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  DEPLOY_LOG_MAX_BYTES: number = 2097152;
+
+  /** Deployments kept per Service; older ones are deleted. */
+  @IsInt()
+  @Min(5)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  DEPLOYMENTS_KEEP_PER_SERVICE: number = 50;
+
+  @IsInt()
+  @Min(1000)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  SSH_CONNECT_TIMEOUT_MS: number = 15000;
+
+  /** Account email for certbot (Let's Encrypt). Required to issue certificates. */
+  @IsString()
+  @IsOptional()
+  CERTBOT_EMAIL?: string;
 }
 
 export function parseEncryptionKey(rawKey: string): Buffer {

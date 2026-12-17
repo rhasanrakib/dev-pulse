@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start') %>
+
+  <header class="page-header">
+    <div>
+      <h1>Nginx</h1>
+      <p class="page-desc">Site files and certbot certificates on your servers. Scan to read what is there; every change is checked with <code>nginx -t</code> and undone if the test fails.</p>
+    </div>
+    <div class="page-actions">
+      <% if (allServers.length) { %>
+        <form action="/admin/nginx/scan" method="POST" class="inline-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <% if (serverId) { %><input type="hidden" name="serverId" value="<%= serverId %>"><% } %>
+          <button type="submit" class="btn" id="scan-all"><%- include('../../partials/icon', { name: 'refresh', size: 14 }) %><%= serverId ? 'Scan server' : 'Scan all' %></button>
+        </form>
+        <a href="/admin/nginx/new<%= serverId ? '?serverId=' + serverId : '' %>" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>New site</a>
+      <% } %>
+    </div>
+  </header>
+
+  <%- include('_result', { result: result }) %>
+
+  <% if (allServers.length === 0) { %>
+    <section class="panel">
+      <div class="empty" id="nginx-empty">
+        <span class="empty-title">No servers yet</span>
+        <p>Add a server and confirm its host key; then scan it to see its nginx sites.</p>
+        <a href="/admin/servers/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add server</a>
+      </div>
+    </section>
+  <% } else { %>
+    <% if (allServers.length > 1) { %>
+      <form method="GET" action="/admin/nginx" class="filters filters-bare" role="search">
+        <label for="filter-server" class="visually-hidden">Server</label>
+        <select class="select" id="filter-server" name="serverId" data-auto-submit>
+          <option value="">All servers</option>
+          <% allServers.forEach(function(s) { %>
+            <option value="<%= s._id %>" <%= serverId === s._id.toString() ? 'selected' : '' %>><%= s.name %></option>
+          <% }); %>
+        </select>
+        <noscript><button type="submit" class="btn">Filter</button></noscript>
+      </form>
+    <% } %>
+
+    <% groups.forEach(function(g) { var sv = g.server; var scan = sv.nginxScan; %>
+      <section class="panel" id="server-<%= sv._id %>" data-server="<%= sv.name %>">
+        <div class="panel-head">
+          <h2><a href="/admin/servers/<%= sv._id %>"><%= sv.name %></a> <span class="ident"><%= sv.host %></span></h2>
+          <div class="row">
+            <% if (!sv.hostKey) { %>
+              <%- include('../../partials/status', { tone: 'is-off', text: 'Not connected' }) %>
+            <% } else if (!scan) { %>
+              <%- include('../../partials/status', { tone: 'is-off', text: 'Not scanned' }) %>
+            <% } else if (!scan.ok) { %>
+              <%- include('../../partials/status', { tone: 'is-error', text: 'Scan failed' }) %>
+            <% } else { %>
+              <span class="xs muted">Scanned <%= new Date(scan.at).toLocaleString() %></span>
+            <% } %>
+            <% if (sv.hostKey) { %>
+              <form action="/admin/nginx/scan" method="POST" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input type="hidden" name="serverId" value="<%= sv._id %>">
+                <button type="submit" class="btn btn-sm" data-scan="<%= sv._id %>"><%- include('../../partials/icon', { name: 'refresh', size: 14 }) %>Scan</button>
+              </form>
+            <% } %>
+          </div>
+        </div>
+
+        <% if (!sv.hostKey) { %>
+          <div class="panel-body"><p class="sm muted">Confirm this server's host key on <a href="/admin/servers/<%= sv._id %>">its page</a> before scanning.</p></div>
+        <% } else if (!scan) { %>
+          <div class="panel-body"><p class="sm muted">Not scanned yet. Scan reads <code>/etc/nginx/sites-available</code>, <code>sites-enabled</code>, <code>conf.d</code> and <code>certbot certificates</code>; it changes nothing.</p></div>
+        <% } else { %>
+          <% if (scan.error) { %>
+            <div class="panel-body">
+              <div class="callout is-error"><%- include('../../partials/icon', { name: 'error' }) %><div class="callout-body"><%= scan.error %></div></div>
+            </div>
+          <% } %>
+          <% if (g.sites.length) { %>
+            <div class="table-wrap">
+              <table class="table" data-sites="<%= sv._id %>">
+                <thead><tr><th>File</th><th class="hide-sm">Domains</th><th class="hide-sm">Serves</th><th>Status</th><th>Certificate</th></tr></thead>
+                <tbody>
+                  <% g.sites.forEach(function(site) { var svc = site.serviceId ? servicesById[site.serviceId.toString()] : null; %>
+                    <tr data-site="<%= site.path %>">
+                      <td>
+                        <div class="cell-stack">
+                          <a href="/admin/nginx/sites/<%= site._id %>" class="name"><%= site.name %></a>
+                          <span class="ident"><%= site.dir.replace('/etc/nginx/', '') %><%= svc ? ' · ' : '' %><% if (svc) { %><a href="/admin/services/<%= svc._id %>"><%= svc.name %></a><% } %></span>
+                        </div>
+                      </td>
+                      <td class="sm hide-sm"><% if (site.serverNames.length) { %><%= site.serverNames.slice(0, 2).join(', ') %><%= site.serverNames.length > 2 ? ' +' + (site.serverNames.length - 2) : '' %><% } else { %><span class="muted">None</span><% } %></td>
+                      <td class="sm mono hide-sm"><%= site.proxyPass[0] || (site.redirect ? '→ ' + site.redirect : '') || site.root || '' %><% if (!site.proxyPass.length && !site.redirect && !site.root) { %><span class="muted">—</span><% } %></td>
+                      <td><%- include('../../partials/status', { tone: site.enabled ? 'is-live' : 'is-off', text: site.enabled ? 'Enabled' : 'Disabled' }) %></td>
+                      <td><% if (site.cert) { %><%- include('_cert-status', { cert: site.cert }) %><% } else if (site.sslCertificate) { %><span class="sm text-2">Own certificate</span><% } else { %><span class="sm muted">HTTP only</span><% } %></td>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          <% } else if (scan.ok) { %>
+            <div class="panel-body"><p class="sm muted">No site files. <a href="/admin/nginx/new?serverId=<%= sv._id %>">Create one from a template</a>.</p></div>
+          <% } %>
+
+          <div class="panel-section">
+            <div class="panel-body">
+              <h3 class="section-title">Certificates</h3>
+              <% if (!scan.certbot) { %>
+                <p class="sm muted">certbot is not installed on this server.</p>
+              <% } else if (scan.certbotError) { %>
+                <p class="sm text-2"><%= scan.certbotError %></p>
+              <% } else if (g.certs.length === 0) { %>
+                <p class="sm muted">No certificates yet. Open a site to get one.</p>
+              <% } %>
+            </div>
+            <% if (scan.certbot && g.certs.length) { %>
+              <ul class="list cert-list" data-certs="<%= sv._id %>">
+                <% g.certs.forEach(function(c) { %>
+                  <li data-cert="<%= c.name %>">
+                    <span class="cell-stack">
+                      <span class="name"><%= c.name %></span>
+                      <span class="xs muted"><%= c.domains.join(', ') %><%= c.expiresAt ? ' · until ' + new Date(c.expiresAt).toLocaleDateString() : '' %></span>
+                    </span>
+                    <span class="row cert-actions">
+                      <%- include('_cert-status', { cert: c }) %>
+                      <form action="/admin/nginx/certificates/<%= c._id %>/renew" method="POST" class="inline-form">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <input type="hidden" name="dryRun" value="1">
+                        <button type="submit" class="btn btn-ghost btn-sm">Test renewal</button>
+                      </form>
+                      <form action="/admin/nginx/certificates/<%= c._id %>/renew" method="POST" class="inline-form">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <button type="submit" class="btn btn-sm">Renew</button>
+                      </form>
+                      <button type="button" class="btn btn-ghost btn-ghost-danger btn-sm" data-dialog-open="#delete-cert-<%= c._id %>">Delete</button>
+                    </span>
+                  </li>
+                <% }); %>
+              </ul>
+            <% } %>
+          </div>
+        <% } %>
+      </section>
+
+      <% g.certs.forEach(function(c) { %>
+        <dialog class="dialog" id="delete-cert-<%= c._id %>" aria-labelledby="delete-cert-title-<%= c._id %>">
+          <div class="dialog-head"><h2 id="delete-cert-title-<%= c._id %>">Delete certificate <%= c.name %>?</h2></div>
+          <div class="dialog-body">
+            <p>certbot removes the certificate and stops renewing it. Nginx sites that still point at it will fail <code>nginx -t</code>: switch them back to HTTP first.</p>
+          </div>
+          <div class="dialog-foot">
+            <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
+            <form action="/admin/nginx/certificates/<%= c._id %>/delete" method="POST" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button type="submit" class="btn btn-danger">Delete certificate</button>
+            </form>
+          </div>
+        </dialog>
+      <% }); %>
+    <% }); %>
+  <% } %>
+
+  <%- include('../../partials/shell-end') %>
+</body>
+</html>

@@ -1,0 +1,14 @@
+<%# Env file fields. Locals: f (existing file or null), prefix (unique id prefix) %>
+<div class="field">
+  <label for="<%= prefix %>-name" class="label">File name<span class="req" aria-hidden="true">*</span></label>
+  <input type="text" class="input mono" id="<%= prefix %>-name" name="name" value="<%= f ? f.name : '.env' %>" required maxlength="64">
+</div>
+<div class="field">
+  <label for="<%= prefix %>-content" class="label">Content<% if (!f) { %><span class="req" aria-hidden="true">*</span><% } %></label>
+  <textarea class="textarea mono" id="<%= prefix %>-content" name="content" rows="<%= f ? 6 : 8 %>" spellcheck="false" autocomplete="off" placeholder="<%= f ? 'Configured. Leave blank to keep the current values; paste the whole file to replace them.' : 'DATABASE_URL=…\nJWT_SECRET=…' %>" <%= f ? '' : 'required' %>></textarea>
+</div>
+<label class="check"><input type="checkbox" name="runtime" value="on" <%= !f || f.runtime ? 'checked' : '' %>><span>Use at runtime</span></label>
+<div class="field">
+  <label for="<%= prefix %>-build" class="label">Also write into the build at<span class="opt">optional</span></label>
+  <input type="text" class="input mono" id="<%= prefix %>-build" name="buildPath" value="<%= f && f.buildPath ? f.buildPath : '' %>" placeholder="apps/web/.env.production">
+</div>

@@ -41,6 +41,6 @@ related_targets: []
 - The content area opens with a page header (title, one-line description, Redis status pill on the right).
 - Below that sit four stat panels in a row, then a two-column row: Live queue (five labelled bar lanes) and Projects (table with slug, types, routes, status).
 
-**FORM:** seed: none (pinned). The user picked the standing-exit canon card, "The usual" ("A clean, modern admin like the tools you already use"), against roll seed:919be0e4747f0ed6.
+**FORM:** seed:919be0e4747f0ed6. The user took the standing-exit canon card, "The usual" ("A clean, modern admin like the tools you already use").
 
 **FINISH:** "unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance"

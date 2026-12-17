@@ -1,0 +1,11 @@
+<%# A Deployment's status as a dot plus a word. Locals: status; optional pill, id, live (updated by log-stream.js) %>
+<% var s = {
+     queued: ['', 'Queued'],
+     building: ['is-warn', 'Building'],
+     transferring: ['is-warn', 'Moving image'],
+     deploying: ['is-warn', 'Deploying'],
+     succeeded: ['is-live', 'Succeeded'],
+     failed: ['is-error', 'Failed'],
+     cancelled: ['is-off', 'Cancelled'],
+   }[status] || ['', status]; %>
+<span class="status <%= s[0] %> <%= locals.pill ? 'pill' : '' %>" <% if (locals.id) { %>id="<%= id %>"<% } %> data-status="<%= status %>" <%- locals.live ? 'data-deploy-status' : '' %>><%= s[1] %></span>

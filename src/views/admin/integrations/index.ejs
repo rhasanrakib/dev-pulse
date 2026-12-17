@@ -9,7 +9,7 @@
   <header class="page-header">
     <div>
       <h1>Integrations</h1>
-      <p class="page-desc">Discord webhooks and Slack incoming webhooks that Routes deliver to. Each belongs to one or more Projects.</p>
+      <p class="page-desc">Discord and Slack webhooks that Routes deliver Notifications to, and Email (SMTP) and SMS gateway accounts that Projects send Messages through. Each belongs to one or more Projects.</p>
     </div>
     <div class="page-actions">
       <a href="/admin/integrations/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>New Integration</a>
@@ -20,8 +20,8 @@
     <% if (integrations.length === 0) { %>
       <div class="empty">
         <span class="empty-title">No Integrations yet</span>
-        <p>Add a Discord webhook or Slack incoming webhook, assign it to a Project, then turn on Routes in the Routing Matrix.</p>
-        <a href="/admin/integrations/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add Discord or Slack</a>
+        <p>Add a Discord or Slack webhook for Notifications, or an Email (SMTP) or SMS gateway account for Messages, and assign it to a Project.</p>
+        <a href="/admin/integrations/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add an Integration</a>
       </div>
     <% } else { %>
       <div class="table-wrap">
@@ -42,14 +42,18 @@
                 <td>
                   <div class="cell-stack">
                     <a href="/admin/integrations/<%= i._id %>" class="name"><%= i.name %></a>
-                    <span class="row xs muted"><%- include('../../partials/icon', { name: 'lock', size: 12 }) %>Webhook encrypted (AES-256-GCM)</span>
+                    <% if (i.key) { %>
+                      <span class="ident"><%= i.key %></span>
+                    <% } else { %>
+                      <span class="row xs muted"><%- include('../../partials/icon', { name: 'lock', size: 12 }) %>Webhook encrypted (AES-256-GCM)</span>
+                    <% } %>
                   </div>
                 </td>
-                <td><span class="provider"><%= i.provider === 'discord' ? 'Discord' : i.provider === 'slack' ? 'Slack' : i.provider %></span></td>
+                <td><span class="provider"><%= providerLabels[i.provider] || i.provider %></span></td>
                 <td class="integration-projects">
                   <% var assigned = (i.projectIds || []).map(function(id) { return projectsById[id.toString()]; }).filter(Boolean); %>
                   <% if (assigned.length === 0) { %>
-                    <span class="status is-warn" title="No Project can route to this Integration">No Projects</span>
+                    <span class="status is-warn" title="No Project can use this Integration">No Projects</span>
                   <% } else { %>
                     <span class="row">
                       <% assigned.forEach(function(p) { %><a href="/admin/projects/<%= p._id %>" class="tag"><%= p.name %></a><% }); %>
@@ -65,10 +69,14 @@
                 </td>
                 <td class="sm muted num"><%= new Date(i.createdAt).toLocaleDateString() %></td>
                 <td class="actions">
+                  <% if (i.key) { %>
+                    <a href="/admin/integrations/<%= i._id %>#test-message" class="btn btn-ghost btn-sm">Test</a>
+                  <% } else { %>
                   <form action="/admin/integrations/<%= i._id %>/test" method="POST" class="inline-form">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <button type="submit" class="btn btn-ghost btn-sm">Test</button>
                   </form>
+                  <% } %>
                   <a href="/admin/integrations/<%= i._id %>/edit" class="btn btn-ghost btn-sm">Edit</a>
                   <a href="/admin/integrations/<%= i._id %>" class="btn btn-sm">View</a>
                 </td>

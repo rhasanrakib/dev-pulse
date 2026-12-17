@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -18,6 +19,8 @@ import type { ProjectDocument } from '../projects/schemas/project.schema';
 import { ConfigCacheInvalidationError } from '../cache/config-cache.service';
 import type { ProviderSendResult } from '../providers/interfaces/notification-provider.interface';
 import type { BotIdentityInput } from './interfaces/bot-identity-input.interface';
+import type { MessagingIntegrationInput } from './interfaces/messaging-integration-input.interface';
+import { PROVIDER_LABELS } from '../../common/methods/integration-channel';
 
 function redirectWithSession(req: Request, res: Response, url: string) {
   const session = (req as any).session;
@@ -40,6 +43,18 @@ function pickBotIdentity(body: any): BotIdentityInput {
     slackIconUrl: pick(body.slackIconUrl),
     slackIconEmoji: pick(body.slackIconEmoji),
   };
+}
+
+/** Email / SMS form fields; the service keeps only the Provider's own. */
+function pickMessaging(body: any): MessagingIntegrationInput {
+  const pick = (v: unknown) => (typeof v === 'string' ? v : undefined);
+  const keys: (keyof MessagingIntegrationInput)[] = [
+    'key', 'smtpHost', 'smtpPort', 'smtpSecurity', 'smtpUsername', 'smtpPassword',
+    'smtpFromEmail', 'smtpFromName', 'smtpReplyTo', 'smsUrl', 'smsMethod',
+    'smsBodyType', 'smsParams', 'smsHeaders', 'smsSenderId', 'smsSuccessContains',
+    'smsSecrets',
+  ];
+  return Object.fromEntries(keys.map((k) => [k, pick(body[k])])) as MessagingIntegrationInput;
 }
 
 @Controller('admin/integrations')
@@ -81,6 +96,7 @@ export class IntegrationsController {
       adminUser: session?.adminUser,
       csrfToken: session?.csrfToken,
       flash,
+      providerLabels: PROVIDER_LABELS,
       integrations,
       projectsById,
     });
@@ -102,6 +118,7 @@ export class IntegrationsController {
       adminUser: session?.adminUser,
       csrfToken: session?.csrfToken,
       flash,
+      providerLabels: PROVIDER_LABELS,
       projects,
     });
   }
@@ -122,6 +139,7 @@ export class IntegrationsController {
         webhookUrl,
         projectIds,
         ...pickBotIdentity(body),
+        ...pickMessaging(body),
       });
 
       session.flash = {
@@ -165,6 +183,7 @@ export class IntegrationsController {
       adminUser: session?.adminUser,
       csrfToken: session?.csrfToken,
       flash,
+      providerLabels: PROVIDER_LABELS,
       integration,
       projectsById,
     });
@@ -199,6 +218,7 @@ export class IntegrationsController {
       adminUser: session?.adminUser,
       csrfToken: session?.csrfToken,
       flash,
+      providerLabels: PROVIDER_LABELS,
       integration,
       projects,
       assignedProjectIds: (integration.projectIds ?? []).map((p) =>
@@ -223,6 +243,7 @@ export class IntegrationsController {
         webhookUrl,
         projectIds,
         ...pickBotIdentity(body),
+        ...pickMessaging(body),
       });
       session.flash = {
         success: 'Integration updated successfully.',
@@ -309,10 +330,20 @@ export class IntegrationsController {
   ) {
     const session = (req as any).session;
 
+    const integration = await this.integrationsService.findById(id).catch(() => null);
+    const messaging = integration?.provider === 'smtp' || integration?.provider === 'sms_http';
+    const recipient = typeof (req.body as any)?.recipient === 'string' ? (req.body as any).recipient : '';
+
     let result: ProviderSendResult;
     try {
-      result = await this.integrationsService.sendTestNotification(id);
+      result = messaging
+        ? await this.integrationsService.sendTestMessage(id, recipient)
+        : await this.integrationsService.sendTestNotification(id);
     } catch (err) {
+      if (err instanceof BadRequestException) {
+        session.flash = { error: `Test failed: ${err.message}` };
+        return redirectWithSession(req, res, `/admin/integrations/${id}`);
+      }
       session.flash = {
         error:
           err instanceof NotFoundException
@@ -323,7 +354,15 @@ export class IntegrationsController {
     }
 
     session.flash = result.success
-      ? { success: `Test passed: provider responded HTTP ${result.statusCode}.` }
+      ? {
+          success: messaging
+            ? integration!.provider === 'smtp'
+              ? recipient.trim()
+                ? `Test passed: the SMTP server accepted the email for ${recipient.trim()}.`
+                : 'Test passed: connected and signed in to the SMTP server.'
+              : `Test passed: the gateway accepted the SMS (HTTP ${result.statusCode}).`
+            : `Test passed: provider responded HTTP ${result.statusCode}.`,
+        }
       : { error: `Test failed: ${result.error}.` };
 
     return redirectWithSession(req, res, `/admin/integrations/${id}`);

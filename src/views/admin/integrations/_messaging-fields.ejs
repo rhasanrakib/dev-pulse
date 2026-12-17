@@ -1,0 +1,122 @@
+<%#
+  Email (SMTP) and SMS (HTTP gateway) Integration fields.
+  Locals: providers (array of providers to render), config (object), editing (boolean), keyValue (string)
+%>
+<% var cfg = (typeof config !== 'undefined' && config) || {};
+   var isEdit = typeof editing !== 'undefined' && editing;
+   var keep = 'Configured — leave blank to keep';
+   var lines = function (obj, sep) { return Object.keys(obj || {}).map(function (k) { return k + sep + obj[k]; }).join('\n'); }; %>
+<% if (providers.includes('smtp') || providers.includes('sms_http')) { %>
+  <div class="field" data-provider-fields="<%= providers.filter(function (p) { return p === 'smtp' || p === 'sms_http'; }).join(' ') %>">
+    <label for="key" class="label">Key<span class="req" aria-hidden="true">*</span></label>
+    <input type="text" class="input mono" id="key" name="key" maxlength="64" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="e.g. school-a-smtp" value="<%= typeof keyValue !== 'undefined' ? keyValue : '' %>">
+    <span class="help">Lowercase letters, numbers and hyphens. Callers pass it as <code>"integration": "&lt;key&gt;"</code>; changing it breaks callers that use the old key.</span>
+  </div>
+<% } %>
+
+<% if (providers.includes('smtp')) { %>
+  <fieldset class="fieldset" id="smtp-fields" data-provider-fields="smtp">
+    <legend>SMTP server</legend>
+    <div class="field-row">
+      <div class="field">
+        <label for="smtpHost" class="label">Host<span class="req" aria-hidden="true">*</span></label>
+        <input type="text" class="input mono" id="smtpHost" name="smtpHost" placeholder="smtp.sendgrid.net" value="<%= cfg.host || '' %>">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="smtpPort" class="label">Port</label>
+          <input type="text" inputmode="numeric" class="input mono" id="smtpPort" name="smtpPort" placeholder="587" value="<%= cfg.port || '' %>">
+        </div>
+        <div class="field">
+          <label for="smtpSecurity" class="label">Security</label>
+          <select class="select" id="smtpSecurity" name="smtpSecurity">
+            <option value="starttls" <%= (cfg.security || 'starttls') === 'starttls' ? 'selected' : '' %>>STARTTLS</option>
+            <option value="tls" <%= cfg.security === 'tls' ? 'selected' : '' %>>TLS (465)</option>
+            <option value="none" <%= cfg.security === 'none' ? 'selected' : '' %>>None</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="smtpUsername" class="label">Username<span class="opt">optional</span></label>
+        <input type="text" class="input" id="smtpUsername" name="smtpUsername" autocomplete="off" placeholder="apikey" value="<%= cfg.username || '' %>">
+      </div>
+      <div class="field">
+        <label for="smtpPassword" class="label">Password<span class="opt">optional</span></label>
+        <input type="password" class="input" id="smtpPassword" name="smtpPassword" autocomplete="new-password" placeholder="<%= isEdit ? keep : '' %>">
+        <% if (isEdit) { %><span class="help">Encrypted. Never displayed; enter a new one only to replace it.</span><% } %>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="smtpFromEmail" class="label">From address<span class="req" aria-hidden="true">*</span></label>
+        <input type="email" class="input" id="smtpFromEmail" name="smtpFromEmail" placeholder="noreply@school-a.edu.bd" value="<%= cfg.fromEmail || '' %>">
+      </div>
+      <div class="field">
+        <label for="smtpFromName" class="label">From name<span class="opt">optional</span></label>
+        <input type="text" class="input" id="smtpFromName" name="smtpFromName" maxlength="100" placeholder="School A" value="<%= cfg.fromName || '' %>">
+      </div>
+    </div>
+    <div class="field">
+      <label for="smtpReplyTo" class="label">Default Reply-To<span class="opt">optional</span></label>
+      <input type="email" class="input" id="smtpReplyTo" name="smtpReplyTo" value="<%= cfg.replyTo || '' %>">
+    </div>
+    <p class="help">SendGrid, Mailgun, Amazon SES, Google Workspace and Microsoft 365 all offer SMTP. The host must be public; Dev Pulse refuses private and loopback addresses.</p>
+  </fieldset>
+<% } %>
+
+<% if (providers.includes('sms_http')) { %>
+  <fieldset class="fieldset" id="sms-fields" data-provider-fields="sms_http">
+    <legend>SMS gateway</legend>
+    <div class="field">
+      <label for="smsUrl" class="label">Gateway URL<span class="req" aria-hidden="true">*</span></label>
+      <input type="text" class="input mono" id="smsUrl" name="smsUrl" placeholder="https://api.sms.example/send" value="<%= cfg.url || '' %>">
+      <span class="help">HTTPS. Placeholders may appear in the path or query, never in the host.</span>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="smsMethod" class="label">Method</label>
+        <select class="select" id="smsMethod" name="smsMethod">
+          <option value="POST" <%= (cfg.method || 'POST') === 'POST' ? 'selected' : '' %>>POST</option>
+          <option value="GET" <%= cfg.method === 'GET' ? 'selected' : '' %>>GET (parameters in the query string)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="smsBodyType" class="label">POST body</label>
+        <select class="select" id="smsBodyType" name="smsBodyType">
+          <option value="json" <%= (cfg.bodyType || 'json') === 'json' ? 'selected' : '' %>>JSON</option>
+          <option value="form" <%= cfg.bodyType === 'form' ? 'selected' : '' %>>Form (x-www-form-urlencoded)</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="smsParams" class="label">Parameters<span class="req" aria-hidden="true">*</span></label>
+      <textarea class="textarea mono" id="smsParams" name="smsParams" rows="4" placeholder="api_key={secret.API_KEY}&#10;number={to_digits}&#10;message={message}&#10;senderid={senderId}"><%= lines(cfg.params, '=') %></textarea>
+      <span class="help">One <code>name=value</code> per line. Placeholders: <code>{to}</code> (+8801…), <code>{to_digits}</code> (8801…), <code>{message}</code>, <code>{senderId}</code>, <code>{secret.NAME}</code>.</span>
+    </div>
+    <div class="field">
+      <label for="smsHeaders" class="label">Headers<span class="opt">optional</span></label>
+      <textarea class="textarea mono" id="smsHeaders" name="smsHeaders" rows="2" placeholder="Authorization: Bearer {secret.TOKEN}"><%= lines(cfg.headers, ': ') %></textarea>
+    </div>
+    <div class="field">
+      <label for="smsSecrets" class="label">Secrets<span class="opt">optional</span></label>
+      <textarea class="textarea mono" id="smsSecrets" name="smsSecrets" rows="2" autocomplete="off" placeholder="<%= isEdit && (cfg.secretNames || []).length ? keep : 'API_KEY=your-gateway-key' %>"></textarea>
+      <span class="help">
+        One <code>NAME=value</code> per line, encrypted at rest and never displayed. Use them as <code>{secret.NAME}</code>.
+        <% if (isEdit && (cfg.secretNames || []).length) { %>Stored: <% cfg.secretNames.forEach(function (n, i) { %><code><%= n %></code><%= i < cfg.secretNames.length - 1 ? ', ' : '' %><% }); %>. Entering secrets replaces all of them.<% } %>
+      </span>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="smsSenderId" class="label">Sender ID<span class="opt">optional</span></label>
+        <input type="text" class="input" id="smsSenderId" name="smsSenderId" maxlength="20" value="<%= cfg.senderId || '' %>">
+      </div>
+      <div class="field">
+        <label for="smsSuccessContains" class="label">Success text<span class="opt">optional</span></label>
+        <input type="text" class="input mono" id="smsSuccessContains" name="smsSuccessContains" maxlength="200" placeholder='"status":"SUCCESS"' value="<%= cfg.successContains || '' %>">
+        <span class="help">If set, a 2xx reply must contain this text to count as sent.</span>
+      </div>
+    </div>
+  </fieldset>
+<% } %>

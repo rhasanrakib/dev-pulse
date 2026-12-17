@@ -1,0 +1,6 @@
+<%# A certificate's expiry as a dot plus a word. Locals: cert { health, expiresAt } %>
+<% var days = cert.expiresAt ? Math.floor((new Date(cert.expiresAt).getTime() - Date.now()) / 86400000) : null; %>
+<%- include('../../partials/status', {
+  tone: { valid: 'is-live', expiring: 'is-warn', expired: 'is-error', unknown: 'is-off' }[cert.health],
+  text: cert.health === 'expired' ? 'Expired' : cert.health === 'unknown' ? 'Unknown' : (cert.health === 'expiring' ? 'Expires in ' : 'Valid · ') + days + (days === 1 ? ' day' : ' days')
+}) %>

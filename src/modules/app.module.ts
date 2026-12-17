@@ -15,6 +15,13 @@ import { NotificationTypesModule } from './notification-types/notification-types
 import { RoutingModule } from './routing/routing.module';
 import { QueueModule } from './queue/queue.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { MessagesModule } from './messages/messages.module';
+import { SshModule } from './ssh/ssh.module';
+import { ServersModule } from './servers/servers.module';
+import { ServicesModule } from './services/services.module';
+import { DeploymentsModule } from './deployments/deployments.module';
+import { NginxModule } from './nginx/nginx.module';
+import { TerminalModule } from './terminal/terminal.module';
 
 @Module({
   imports: [
@@ -39,6 +46,13 @@ import { NotificationsModule } from './notifications/notifications.module';
     RoutingModule,
     QueueModule,
     NotificationsModule,
+    MessagesModule,
+    SshModule,
+    ServersModule,
+    ServicesModule,
+    DeploymentsModule,
+    NginxModule,
+    TerminalModule,
   ],
 })
 export class AppModule {}

@@ -1,0 +1,115 @@
+<% var mainKey = keysById[service.repo.sshKeyId.toString()]; %>
+<div class="cols cols-main">
+  <div class="stack">
+    <form action="/admin/services/<%= service._id %>/repo" method="POST" class="panel" id="main-repo">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="panel-head"><h2>Main repo</h2></div>
+      <div class="panel-body form">
+        <div class="field">
+          <label for="repoUrl" class="label">SSH URL</label>
+          <input type="text" class="input mono" id="repoUrl" name="repoUrl" value="<%= service.repo.url %>" required>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="branch" class="label">Branch</label>
+            <input type="text" class="input mono" id="branch" name="branch" value="<%= service.repo.branch %>" required>
+          </div>
+          <div class="field">
+            <label for="sshKeyId" class="label">Deploy key</label>
+            <select class="select" id="sshKeyId" name="sshKeyId">
+              <% keys.forEach(function(k) { %><option value="<%= k._id %>" <%= k._id.toString() === service.repo.sshKeyId.toString() ? 'selected' : '' %>><%= k.name %></option><% }); %>
+            </select>
+          </div>
+        </div>
+        <% if (mainKey) { %>
+          <div class="field">
+            <span class="label">Add this public key to the repo's deploy keys (read-only)</span>
+            <div class="secret">
+              <code id="deploy-public-key"><%= mainKey.publicKey %></code>
+              <button type="button" class="btn btn-sm" data-copy-target="#deploy-public-key"><%- include('../../../partials/icon', { name: 'copy', size: 14 }) %><span>Copy</span></button>
+            </div>
+          </div>
+        <% } %>
+        <div class="form-actions"><button type="submit" class="btn btn-primary">Save main repo</button></div>
+      </div>
+    </form>
+
+    <section class="panel" id="extra-repos">
+      <div class="panel-head"><h2>Extra repos</h2><span class="sm muted">Cloned into a folder of the main checkout before the build</span></div>
+      <% if (service.extraRepos.length === 0) { %>
+        <div class="panel-body"><p class="sm muted">None. Add one when the build needs code from another repo, e.g. a shared library.</p></div>
+      <% } else { %>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Folder</th><th>Repo</th><th>Branch</th><th>Key</th><th class="r"></th></tr></thead>
+            <tbody>
+              <% service.extraRepos.forEach(function(r) { var k = keysById[r.sshKeyId.toString()]; %>
+                <tr>
+                  <td class="mono sm"><%= r.path %></td>
+                  <td class="mono sm"><%= r.url %></td>
+                  <td class="mono sm"><%= r.branch %></td>
+                  <td class="sm"><% if (k) { %><a href="/admin/ssh-keys/<%= k._id %>"><%= k.name %></a><% } %></td>
+                  <td class="r">
+                    <form action="/admin/services/<%= service._id %>/extra-repos/<%= r._id %>/delete" method="POST" class="inline-form">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <button type="submit" class="btn btn-ghost-danger btn-sm">Remove</button>
+                    </form>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+      <form action="/admin/services/<%= service._id %>/extra-repos" method="POST" class="panel-section panel-body form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <h3 class="section-title">Add extra repo</h3>
+        <div class="field">
+          <label for="x-url" class="label">SSH URL</label>
+          <input type="text" class="input mono" id="x-url" name="repoUrl" placeholder="git@github.com:org/shared.git" required>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="x-branch" class="label">Branch</label>
+            <input type="text" class="input mono" id="x-branch" name="branch" value="main" required>
+          </div>
+          <div class="field">
+            <label for="x-path" class="label">Folder in checkout</label>
+            <input type="text" class="input mono" id="x-path" name="path" placeholder="libs/shared" required>
+          </div>
+        </div>
+        <div class="field">
+          <label for="x-key" class="label">Deploy key</label>
+          <select class="select" id="x-key" name="sshKeyId">
+            <% keys.forEach(function(k) { %><option value="<%= k._id %>" <%= k._id.toString() === service.repo.sshKeyId.toString() ? 'selected' : '' %>><%= k.name %></option><% }); %>
+          </select>
+          <span class="help">GitHub allows a deploy key on one repo only; generate one per repo under <a href="/admin/ssh-keys">SSH keys</a>.</span>
+        </div>
+        <div><button type="submit" class="btn">Add repo</button></div>
+      </form>
+    </section>
+  </div>
+
+  <aside class="stack">
+    <section class="panel" id="repo-access">
+      <div class="panel-head"><h2>Access</h2></div>
+      <div class="panel-body stack">
+        <p class="sm text-2">Runs <code>git ls-remote</code> on the build server with each repo's key.</p>
+        <form action="/admin/services/<%= service._id %>/repos/test" method="POST" class="inline-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="btn btn-primary"><%- include('../../../partials/icon', { name: 'git', size: 14 }) %>Test access</button>
+        </form>
+      </div>
+      <% if (repoAccess) { %>
+        <ul class="list" id="repo-access-results">
+          <% repoAccess.forEach(function(r) { %>
+            <li>
+              <span class="cell-stack"><span class="name"><%= r.label %></span><span class="xs muted"><%= r.detail %></span></span>
+              <%- include('../../../partials/status', { tone: r.ok ? 'is-live' : 'is-error', text: r.ok ? 'Reachable' : 'Failed' }) %>
+            </li>
+          <% }); %>
+        </ul>
+      <% } %>
+    </section>
+  </aside>
+</div>

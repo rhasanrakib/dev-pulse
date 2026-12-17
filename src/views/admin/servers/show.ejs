@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start') %>
+  <% var c = server.lastCheck; var hostKeyAlgo = server.pendingHostKey ? server.pendingHostKey.algorithm.replace(/^ssh-/, '') : 'ed25519'; %>
+
+  <header class="page-header">
+    <div>
+      <ol class="crumbs"><li><a href="/admin/servers">Servers</a></li><li aria-current="page"><%= server.name %></li></ol>
+      <div class="page-title">
+        <h1><%= server.name %></h1>
+        <%- include('_status', { server: server, pill: true, id: 'server-status' }) %>
+        <% server.roles.forEach(function(r) { %><span class="tag"><%= r === 'build' ? 'Build' : 'Run' %></span><% }); %>
+      </div>
+      <p class="page-meta"><span class="ident" id="server-address"><%= server.username %>@<%= server.host %><%= server.port !== 22 ? ':' + server.port : '' %></span><% if (c && c.os) { %><span><%= c.os %></span><% } %></p>
+    </div>
+    <div class="page-actions">
+      <a href="/admin/servers/<%= server._id %>/edit" class="btn">Edit</a>
+      <% if (server.hostKey) { %>
+        <a href="/admin/terminal/<%= server._id %>" class="btn" id="open-terminal"><%- include('../../partials/icon', { name: 'terminal', size: 14 }) %>Terminal</a>
+        <a href="/admin/servers/<%= server._id %>/containers" class="btn">Containers</a>
+        <a href="/admin/nginx?serverId=<%= server._id %>" class="btn"><%- include('../../partials/icon', { name: 'nginx', size: 14 }) %>Nginx</a>
+        <form action="/admin/servers/<%= server._id %>/check" method="POST" class="inline-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'refresh', size: 14 }) %>Check server</button>
+        </form>
+      <% } %>
+    </div>
+  </header>
+
+  <div class="cols cols-main">
+    <div class="stack">
+      <% if (!server.hostKey) { %>
+        <section class="panel" id="setup">
+          <div class="panel-head"><h2>Connect this server</h2></div>
+          <div class="panel-section panel-body stack">
+            <h3 class="section-title">1. Authorize Dev Pulse's key</h3>
+            <% if (key && key.origin === 'imported') { %>
+              <p class="sm text-2" id="imported-key-note">This is a key you pasted. If you already use it to sign in to this server as <code><%= server.username %></code>, skip to step 2. Otherwise run this on the server:</p>
+            <% } else { %>
+              <p class="sm text-2">On the server, as <code><%= server.username %></code>, run:</p>
+            <% } %>
+            <div class="secret">
+              <code id="authorize-command">mkdir -p ~/.ssh &amp;&amp; chmod 700 ~/.ssh &amp;&amp; echo '<%= key ? key.publicKey : '' %>' &gt;&gt; ~/.ssh/authorized_keys &amp;&amp; chmod 600 ~/.ssh/authorized_keys</code>
+              <button type="button" class="btn btn-sm" data-copy-target="#authorize-command"><%- include('../../partials/icon', { name: 'copy', size: 14 }) %><span>Copy</span></button>
+            </div>
+          </div>
+          <div class="panel-section panel-body stack" id="host-key">
+            <h3 class="section-title">2. Confirm the host key</h3>
+            <% if (server.pendingHostKey) { %>
+              <p class="sm text-2">The server presented this key. Compare it with the output of <code>ssh-keygen -lf /etc/ssh/ssh_host_<%= hostKeyAlgo %>_key.pub</code> on the server before pinning it.</p>
+              <dl class="kv">
+                <div><dt>Type</dt><dd class="mono sm"><%= server.pendingHostKey.algorithm %></dd></div>
+                <div class="full"><dt>Fingerprint</dt><dd class="mono sm" id="pending-fingerprint"><%= server.pendingHostKey.fingerprint %></dd></div>
+              </dl>
+              <div class="row">
+                <form action="/admin/servers/<%= server._id %>/host-key/confirm" method="POST" class="inline-form" id="confirm-host-key">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <input type="hidden" name="fingerprint" value="<%= server.pendingHostKey.fingerprint %>">
+                  <button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'lock', size: 14 }) %>It matches: pin and connect</button>
+                </form>
+                <form action="/admin/servers/<%= server._id %>/host-key" method="POST" class="inline-form">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button type="submit" class="btn btn-ghost">Read again</button>
+                </form>
+              </div>
+            <% } else { %>
+              <p class="sm text-2">Dev Pulse reads the server's SSH host key so you can check it. Once pinned, a different key is always refused.</p>
+              <form action="/admin/servers/<%= server._id %>/host-key" method="POST" class="inline-form" id="fetch-host-key">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-primary">Read host key</button>
+              </form>
+            <% } %>
+          </div>
+        </section>
+      <% } %>
+
+      <% if (server.hostKey) { %>
+        <section class="panel" id="server-check">
+          <div class="panel-head">
+            <h2>Check</h2>
+            <span class="sm muted"><%= c ? 'Checked ' + new Date(c.at).toLocaleString() : 'Not checked yet' %></span>
+          </div>
+          <% if (!c) { %>
+            <div class="panel-body"><p class="sm muted">Run a check to see whether Docker, Compose, git, nginx and certbot are available.</p></div>
+          <% } else if (c.error) { %>
+            <div class="panel-body">
+              <div class="callout is-error" id="check-error">
+                <%- include('../../partials/icon', { name: 'error' }) %>
+                <div class="callout-body"><%= c.error %></div>
+              </div>
+            </div>
+          <% } else { %>
+            <ul class="list" id="check-items">
+              <% c.items.forEach(function(i) { %>
+                <li data-check="<%= i.key %>">
+                  <span class="cell-stack"><span class="name"><%= i.label %></span><span class="xs muted"><%= i.detail %></span></span>
+                  <%- include('../../partials/status', { tone: i.ok ? 'is-live' : i.optional ? 'is-off' : 'is-error', text: i.ok ? 'Available' : i.optional ? 'Optional' : 'Missing' }) %>
+                </li>
+              <% }); %>
+            </ul>
+          <% } %>
+        </section>
+      <% } %>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Services</h2></div>
+        <% if (services.length === 0) { %>
+          <div class="panel-body"><p class="sm muted" id="server-services">No Service is built or run here yet.</p></div>
+        <% } else { %>
+          <ul class="list" id="server-services">
+            <% services.forEach(function(s) { %>
+              <li><a href="/admin/services/<%= s._id %>" class="name"><%= s.name %></a></li>
+            <% }); %>
+          </ul>
+        <% } %>
+      </section>
+    </div>
+
+    <aside class="stack">
+      <section class="panel">
+        <div class="panel-head"><h2>Connection</h2></div>
+        <div class="panel-body">
+          <dl class="kv kv-1">
+            <div><dt>SSH key</dt><dd><% if (key) { %><a href="/admin/ssh-keys/<%= key._id %>"><%= key.name %></a><% } else { %>Missing<% } %></dd></div>
+            <div><dt>Host key</dt><dd class="mono sm" id="pinned-fingerprint"><%= server.hostKey ? server.hostKey.fingerprint : 'Not pinned' %></dd></div>
+            <div><dt>Privileges</dt><dd><%= server.username === 'root' ? 'root' : server.useSudo ? 'sudo -n' : 'User only' %></dd></div>
+            <div><dt>Deploy directory</dt><dd class="mono sm"><%= server.deployRoot %></dd></div>
+          </dl>
+        </div>
+      </section>
+      <section class="panel panel-danger">
+        <div class="panel-head"><h2>Danger Zone</h2></div>
+        <div class="action-row">
+          <div>
+            <h3>Remove this server</h3>
+            <p>Only from Dev Pulse; containers and files on the machine stay. Not possible while a Service uses it.</p>
+          </div>
+          <button type="button" class="btn btn-danger btn-sm" data-dialog-open="#deleteServerModal" <%= services.length ? 'disabled' : '' %>>Remove</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <dialog class="dialog" id="deleteServerModal" aria-labelledby="deleteServerTitle">
+    <div class="dialog-head"><h2 id="deleteServerTitle">Remove <%= server.name %>?</h2></div>
+    <div class="dialog-body"><p>Dev Pulse forgets this server and its scanned nginx sites and certificates. Nothing on the machine is changed.</p></div>
+    <div class="dialog-foot">
+      <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
+      <form action="/admin/servers/<%= server._id %>/delete" method="POST" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn btn-danger">Remove server</button>
+      </form>
+    </div>
+  </dialog>
+
+  <%- include('../../partials/shell-end') %>
+</body>
+</html>

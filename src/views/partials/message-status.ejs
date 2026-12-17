@@ -1,0 +1,3 @@
+<%# One Message's status as a dot plus a word. Locals: status, id (optional) %>
+<% var s = { queued: ['', 'Queued'], sending: ['is-warn', 'Sending'], sent: ['is-live', 'Sent'], failed: ['is-error', 'Failed'] }[status] || ['', status]; %>
+<span class="status <%= s[0] %> <%= locals.pill ? 'pill' : '' %>" <% if (locals.id) { %>id="<%= id %>"<% } %>><%= s[1] %></span>

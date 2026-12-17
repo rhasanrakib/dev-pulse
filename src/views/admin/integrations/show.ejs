@@ -5,6 +5,8 @@
 </head>
 <body>
   <%- include('../../partials/shell-start') %>
+  <% var isMessaging = integration.provider === 'smtp' || integration.provider === 'sms_http';
+     var cfg = integration.config || {}; %>
 
   <header class="page-header">
     <div>
@@ -16,8 +18,9 @@
         <% } else { %>
           <span class="pill status is-off">Disabled</span>
         <% } %>
-        <span class="tag"><%= integration.provider === 'slack' ? 'Slack' : 'Discord' %></span>
+        <span class="tag"><%= providerLabels[integration.provider] || integration.provider %></span>
       </div>
+      <% if (isMessaging) { %><p class="page-meta"><span>Key <code id="integration-key"><%= integration.key %></code></span></p><% } %>
     </div>
     <div class="page-actions">
       <form action="/admin/integrations/<%= integration._id %>/toggle" method="POST" class="inline-form">
@@ -25,10 +28,12 @@
         <button type="submit" class="btn"><%= integration.enabled ? 'Disable' : 'Enable' %></button>
       </form>
       <a href="/admin/integrations/<%= integration._id %>/edit" class="btn">Edit Details</a>
+      <% if (!isMessaging) { %>
       <form action="/admin/integrations/<%= integration._id %>/test" method="POST" class="inline-form">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'send', size: 14 }) %>Test Integration</button>
       </form>
+      <% } %>
     </div>
   </header>
 
@@ -44,7 +49,7 @@
           <div class="panel-body" id="integration-projects">
             <div class="callout is-warn">
               <%- include('../../partials/icon', { name: 'warning' }) %>
-              <div class="callout-body">Not assigned to any Project, so nothing can route to it. <a href="/admin/integrations/<%= integration._id %>/edit">Assign a Project</a>.</div>
+              <div class="callout-body">Not assigned to any Project, so <%= isMessaging ? 'no Project can send through it' : 'nothing can route to it' %>. <a href="/admin/integrations/<%= integration._id %>/edit">Assign a Project</a>.</div>
             </div>
           </div>
         <% } else { %>
@@ -55,7 +60,16 @@
                   <a href="/admin/projects/<%= p._id %>" class="name"><%= p.name %></a>
                   <span class="ident"><%= p.slug %></span>
                 </span>
-                <a href="/admin/routing?projectId=<%= p._id %>" class="btn btn-sm"><%- include('../../partials/icon', { name: 'routing', size: 14 }) %>Routes</a>
+                <% if (isMessaging) { %>
+                  <% var defaultId = integration.provider === 'smtp' ? p.defaultEmailIntegrationId : p.defaultSmsIntegrationId; %>
+                  <% if (defaultId && defaultId.toString() === integration._id.toString()) { %>
+                    <span class="tag is-accent">Default</span>
+                  <% } else { %>
+                    <a href="/admin/projects/<%= p._id %>#messaging" class="btn btn-ghost btn-sm">Set as default</a>
+                  <% } %>
+                <% } else { %>
+                  <a href="/admin/routing?projectId=<%= p._id %>" class="btn btn-sm"><%- include('../../partials/icon', { name: 'routing', size: 14 }) %>Routes</a>
+                <% } %>
               </li>
             <% }); %>
           </ul>
@@ -71,6 +85,31 @@
               <div><dt>Avatar URL</dt><dd><%= (integration.config && integration.config.avatarUrl) ? 'Configured' : 'Default' %></dd></div>
             </dl>
           </div>
+        <% } else if (integration.provider === 'smtp') { %>
+          <div class="panel-head"><h2>SMTP server</h2></div>
+          <div class="panel-body">
+            <dl class="kv" id="smtp-settings">
+              <div><dt>Host</dt><dd class="mono sm"><%= cfg.host %>:<%= cfg.port %></dd></div>
+              <div><dt>Security</dt><dd><%= cfg.security === 'tls' ? 'TLS' : cfg.security === 'starttls' ? 'STARTTLS' : 'None' %></dd></div>
+              <div><dt>From</dt><dd><%= cfg.fromName ? cfg.fromName + ' <' + cfg.fromEmail + '>' : cfg.fromEmail %></dd></div>
+              <div><dt>Default Reply-To</dt><dd><%= cfg.replyTo || 'None' %></dd></div>
+              <div><dt>Username</dt><dd><%= cfg.username || 'No authentication' %></dd></div>
+            </dl>
+          </div>
+        <% } else if (integration.provider === 'sms_http') { %>
+          <div class="panel-head"><h2>SMS gateway</h2></div>
+          <div class="panel-body">
+            <dl class="kv" id="sms-settings">
+              <div class="full"><dt>Request</dt><dd class="mono sm"><%= cfg.method %> <%= cfg.url %></dd></div>
+              <div><dt>Body</dt><dd><%= cfg.method === 'GET' ? 'Query string' : cfg.bodyType === 'form' ? 'Form' : 'JSON' %></dd></div>
+              <div><dt>Sender ID</dt><dd><%= cfg.senderId || 'None' %></dd></div>
+              <div class="full"><dt>Parameters</dt><dd><pre class="code"><code><%= Object.keys(cfg.params || {}).map(function (k) { return k + '=' + cfg.params[k]; }).join('\n') %></code></pre></dd></div>
+              <% if (Object.keys(cfg.headers || {}).length) { %>
+                <div class="full"><dt>Headers</dt><dd class="mono sm"><%= Object.keys(cfg.headers).join(', ') %></dd></div>
+              <% } %>
+              <div><dt>Success text</dt><dd><%= cfg.successContains ? cfg.successContains : 'Any 2xx reply' %></dd></div>
+            </dl>
+          </div>
         <% } else if (integration.provider === 'slack') { %>
           <div class="panel-head" id="slack-bot-identity"><h2>Slack bot identity</h2><span class="sm muted">Needs a legacy webhook or <code>chat:write.customize</code></span></div>
           <div class="panel-body">
@@ -84,10 +123,24 @@
     </div>
 
     <aside class="stack">
+      <% if (isMessaging) { %>
+      <section class="panel" id="test-message">
+        <div class="panel-head"><h2><%= integration.provider === 'smtp' ? 'Test email' : 'Test SMS' %></h2></div>
+        <form action="/admin/integrations/<%= integration._id %>/test" method="POST" class="panel-body form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="field">
+            <label for="recipient" class="label"><%= integration.provider === 'smtp' ? 'Send a test to' : 'Phone number' %><% if (integration.provider === 'smtp') { %><span class="opt">optional</span><% } %></label>
+            <input type="<%= integration.provider === 'smtp' ? 'email' : 'tel' %>" class="input" id="recipient" name="recipient" placeholder="<%= integration.provider === 'smtp' ? 'you@example.com' : '+8801711000000' %>" <%= integration.provider === 'sms_http' ? 'required' : '' %>>
+            <span class="help"><%= integration.provider === 'smtp' ? 'Blank only connects and signs in. Sent right away, not queued or logged.' : 'Sent right away, not queued or logged.' %></span>
+          </div>
+          <div><button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'send', size: 14 }) %><%= integration.provider === 'smtp' ? 'Test SMTP' : 'Send test SMS' %></button></div>
+        </form>
+      </section>
+      <% } %>
       <section class="panel">
-        <div class="panel-head"><h2>Webhook</h2><span class="status is-live">Encrypted</span></div>
+        <div class="panel-head"><h2><%= isMessaging ? 'Credentials' : 'Webhook' %></h2><span class="status is-live">Encrypted</span></div>
         <div class="panel-body">
-          <p class="sm text-2">Stored with AES-256-GCM and a 96-bit IV. The decrypted URL is never rendered in HTML; to change it, enter a new one on the edit page.</p>
+          <p class="sm text-2"><%= isMessaging ? 'Passwords and gateway secrets' : 'The webhook URL' %> are stored with AES-256-GCM and never rendered in HTML. To change them, enter new ones on the edit page.</p>
           <dl class="kv">
             <div><dt>Created</dt><dd class="num"><%= new Date(integration.createdAt).toLocaleString() %></dd></div>
             <div><dt>Last updated</dt><dd class="num"><%= new Date(integration.updatedAt).toLocaleString() %></dd></div>
@@ -100,7 +153,7 @@
         <div class="action-row">
           <div>
             <h3>Delete this Integration</h3>
-            <p>Its Routes are removed and nothing is delivered here again.</p>
+            <p><%= isMessaging ? 'Projects can no longer send through it; logged Messages keep its key.' : 'Its Routes are removed and nothing is delivered here again.' %></p>
           </div>
           <button type="button" class="btn btn-danger btn-sm" data-dialog-open="#deleteIntegrationModal">Delete Integration</button>
         </div>
@@ -110,7 +163,7 @@
 
   <dialog class="dialog" id="deleteIntegrationModal" aria-labelledby="deleteIntegrationTitle">
     <div class="dialog-head"><h2 id="deleteIntegrationTitle">Delete <%= integration.name %>?</h2></div>
-    <div class="dialog-body"><p>Its Routes will be removed. This action cannot be undone.</p></div>
+    <div class="dialog-body"><p><%= isMessaging ? 'Projects using it as their default will have none.' : 'Its Routes will be removed.' %> This action cannot be undone.</p></div>
     <div class="dialog-foot">
       <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
       <form action="/admin/integrations/<%= integration._id %>/delete" method="POST" class="inline-form">

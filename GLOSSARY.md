@@ -1,6 +1,6 @@
 # DevRelay
 
-Centralized developer notification hub that routes notifications from registered software projects to external messaging integrations without persisting notification content or delivery history.
+Centralized developer notification hub that routes notifications from registered software projects to external messaging integrations without persisting notification content or delivery history. It also sends email and SMS for those projects, which it keeps in a short-lived **Message** log, and builds and deploys their apps to the organisation's servers.
 
 ## Language
 
@@ -17,12 +17,24 @@ The prefix of a **Notification Type** key before its first `.` (`deploy` for `de
 _Avoid_: Category, namespace, folder
 
 **Provider**:
-A supported external messaging platform (such as Discord or Slack) that defines how **Deliveries** are formatted and transmitted.
+A supported way of sending: Discord or Slack webhooks for **Notifications**, SMTP for email, or an HTTP SMS gateway for SMS. It defines how a send is formatted and transmitted.
 _Avoid_: Platform, vendor, integration type
 
+**Channel**:
+What a **Provider** sends: `chat` (Discord, Slack), `email` (SMTP) or `sms` (HTTP gateway). Derived from the Provider, never chosen separately. Only chat Integrations take part in routing.
+_Avoid_: Medium, transport, type
+
 **Integration**:
-A single configured target endpoint belonging to a **Provider**, assigned to one or more **Projects**. Only those **Projects** can route to it.
-_Avoid_: Channel, destination, webhook, target
+A single configured target endpoint or sending account belonging to a **Provider**, assigned to one or more **Projects**. Only those **Projects** can route to it or send through it.
+_Avoid_: Destination, webhook, target, account
+
+**Integration Key**:
+The unique kebab-case name of an email or SMS **Integration**, such as `school-a-smtp`. A send request names the Integration by this key.
+_Avoid_: Integration name, slug, id
+
+**Default Integration**:
+The email or SMS **Integration** a **Project** sends through when a request names no **Integration Key**. One per Channel, chosen from the Project's assigned Integrations.
+_Avoid_: Primary, fallback
 
 **Route**:
 An explicit toggle linking a **Project**'s **Notification Type** to an **Integration** to enable or disable **Delivery** along that path.
@@ -35,3 +47,37 @@ _Avoid_: Event, alert, payload, message
 **Delivery**:
 A single independent attempt sequence to send one **Notification** to one target **Integration** selected by an enabled **Route**.
 _Avoid_: Dispatch, job, send, fan-out
+
+**Message**:
+One email, or one SMS to one phone number, sent by a **Project** through an email or SMS **Integration** to recipients the caller names. Unlike a **Notification**, a Message is logged (without attachment files) for a limited time.
+_Avoid_: Mail, text, notification
+
+### Deployments
+
+**SSH Key**:
+An ed25519 key pair held by Dev Pulse, generated in the panel or imported, with the private half encrypted. It is used either to log in to **Servers** or as a git deploy key.
+_Avoid_: Credential, certificate, secret
+
+**Server**:
+A machine Dev Pulse reaches over SSH with an **SSH Key** and a pinned host key. Its roles are `build` (clones and builds images), `run` (runs **Services** with Docker Compose), or both.
+_Avoid_: Host, node, machine, droplet
+
+**Service**:
+One deployable app inside a **Project**. It has a main repo and branch, optional extra repos, a Dockerfile, a compose file, **Env Files**, one build **Server** and one or more run **Servers**. For a monorepo, each app is its own Service.
+_Avoid_: App, application, container, deployment
+
+**Env File**:
+Named, encrypted `.env` content belonging to a **Service**. It can be used at runtime (the compose `env_file`), written into the build context at a set path at build time, or both.
+_Avoid_: Secret, config, variables
+
+**Deployment**:
+One run of the pipeline for one **Service** and one commit: queued, then building, transferring and deploying, ending succeeded, failed or cancelled. Only one Deployment runs at a time across Dev Pulse. Redeploy, Rollback and Stop are Deployments too.
+_Avoid_: Release, build, job, rollout
+
+**Nginx Site**:
+One file in a **Server**'s `/etc/nginx/sites-available`, `sites-enabled` or `conf.d`, as the last scan read it. An Nginx Site is enabled when nginx loads it.
+_Avoid_: Vhost, config, server block
+
+**Certificate**:
+A certbot certificate on a **Server**: its name, its domains and its expiry date.
+_Avoid_: SSL, cert, TLS key

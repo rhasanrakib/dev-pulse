@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start', { pageClass: 'page-narrow' }) %>
+  <% var editing = !!server; var roles = draft.roles || []; %>
+
+  <header class="page-header">
+    <div>
+      <ol class="crumbs"><li><a href="/admin/servers">Servers</a></li><% if (editing) { %><li><a href="/admin/servers/<%= server._id %>"><%= server.name %></a></li><li aria-current="page">Edit</li><% } else { %><li aria-current="page">New</li><% } %></ol>
+      <h1><%= editing ? 'Edit server' : 'Add server' %></h1>
+      <p class="page-desc">Dev Pulse signs in with an SSH key and runs docker, git, nginx and certbot. The server needs Docker; run servers also need the Compose plugin.</p>
+    </div>
+  </header>
+
+  <form action="<%= editing ? '/admin/servers/' + server._id : '/admin/servers' %>" method="POST" class="panel" id="server-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="panel-body form">
+      <div class="field">
+        <label for="name" class="label">Name<span class="req" aria-hidden="true">*</span></label>
+        <input type="text" class="input" id="name" name="name" value="<%= draft.name || '' %>" placeholder="e.g. prod-app-1" required maxlength="64">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="host" class="label">Host<span class="req" aria-hidden="true">*</span></label>
+          <input type="text" class="input mono" id="host" name="host" value="<%= draft.host || '' %>" placeholder="10.0.0.12 or app1.example.com" required>
+        </div>
+        <div class="field">
+          <label for="port" class="label">SSH port</label>
+          <input type="number" class="input" id="port" name="port" value="<%= draft.port || 22 %>" min="1" max="65535">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="username" class="label">User<span class="req" aria-hidden="true">*</span></label>
+          <input type="text" class="input mono" id="username" name="username" value="<%= draft.username || '' %>" required>
+        </div>
+        <div class="field">
+          <label for="sshKeyId" class="label">SSH key<span class="req" aria-hidden="true">*</span></label>
+          <select class="select" id="sshKeyId" name="sshKeyId" required aria-describedby="sshKeyHelp">
+            <% if (!editing) { %><option value="generate" <%= !draft.sshKeyId ? 'selected' : '' %>>Generate a new key</option><% } %>
+            <option value="import" <%= draft.sshKeyId === 'import' ? 'selected' : '' %>>Paste an existing private key</option>
+            <% if (keys.length) { %>
+              <optgroup label="Saved keys">
+                <% keys.forEach(function(k) { %>
+                  <option value="<%= k._id %>" <%= draft.sshKeyId === k._id.toString() ? 'selected' : '' %>><%= k.name %></option>
+                <% }); %>
+              </optgroup>
+            <% } %>
+          </select>
+          <span class="help" id="sshKeyHelp">Already sign in to this server with a key? Choose <strong>Paste an existing private key</strong>.</span>
+        </div>
+      </div>
+      <div class="field key-paste" id="private-key-field">
+        <label for="privateKey" class="label">Private key<span class="req" aria-hidden="true">*</span></label>
+        <textarea class="textarea mono" id="privateKey" name="privateKey" rows="8" autocomplete="off" spellcheck="false" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----&#10;…&#10;-----END OPENSSH PRIVATE KEY-----"></textarea>
+        <span class="help">The private key you already use for this server, such as the contents of <code>~/.ssh/id_ed25519</code> or <code>id_rsa</code> (not the <code>.pub</code> file). It must have no passphrase; to remove one from a copy, run <code>ssh-keygen -p -N "" -f &lt;copy&gt;</code>. Stored encrypted and never shown again.</span>
+      </div>
+      <label class="check">
+        <input type="checkbox" name="useSudo" value="on" <%= draft.useSudo ? 'checked' : '' %>>
+        <span>Use <code>sudo -n</code> for docker, nginx and certbot <span class="muted">(when the user isn't root; needs passwordless sudo)</span></span>
+      </label>
+
+      <fieldset class="fieldset">
+        <legend>Roles</legend>
+        <span class="help">A server can do both.</span>
+        <label class="check"><input type="checkbox" name="roles" value="build" <%= roles.includes('build') ? 'checked' : '' %>><span><strong>Build</strong>: clones repos and builds Docker images</span></label>
+        <label class="check"><input type="checkbox" name="roles" value="run" <%= roles.includes('run') ? 'checked' : '' %>><span><strong>Run</strong>: runs Services with Docker Compose</span></label>
+      </fieldset>
+
+      <div class="field">
+        <label for="deployRoot" class="label">Deploy directory</label>
+        <input type="text" class="input mono" id="deployRoot" name="deployRoot" value="<%= draft.deployRoot || '/opt/devpulse' %>">
+        <span class="help">On run servers, each Service gets <code>&lt;dir&gt;/&lt;project&gt;/&lt;service&gt;/</code> with its compose and env files.</span>
+      </div>
+
+      <% if (editing) { %>
+        <div class="callout is-warn">
+          <%- include('../../partials/icon', { name: 'warning' }) %>
+          <div class="callout-body">Changing the host, port or key unpins the host key; you'll confirm it again.</div>
+        </div>
+      <% } %>
+
+      <div class="form-actions">
+        <a href="<%= editing ? '/admin/servers/' + server._id : '/admin/servers' %>" class="btn btn-ghost">Cancel</a>
+        <button type="submit" class="btn btn-primary"><%= editing ? 'Save server' : 'Add server' %></button>
+      </div>
+    </div>
+  </form>
+
+  <%- include('../../partials/shell-end') %>
+</body>
+</html>

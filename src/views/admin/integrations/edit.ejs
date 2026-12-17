@@ -23,7 +23,7 @@
       <div class="field-row">
         <div class="field">
           <label for="provider" class="label">Provider</label>
-          <input type="text" class="input" id="provider" value="<%= integration.provider === 'slack' ? 'Slack' : 'Discord' %>" disabled readonly>
+          <input type="text" class="input" id="provider" value="<%= providerLabels[integration.provider] || integration.provider %>" disabled readonly>
           <span class="help">The Provider cannot be changed once created.</span>
         </div>
         <div class="field">
@@ -32,6 +32,7 @@
         </div>
       </div>
 
+      <% if (integration.provider === 'discord' || integration.provider === 'slack') { %>
       <div class="field">
         <label for="webhookUrl" class="label">Webhook URL</label>
         <input type="url" class="input mono" id="webhookUrl" name="webhookUrl" placeholder="Configured — leave blank to keep">
@@ -40,12 +41,17 @@
           The stored URL is never displayed. Enter a new one only to replace it.
         </span>
       </div>
+      <% } %>
 
       <%- include('_project-picker', {
         projects: projects,
         selected: assignedProjectIds,
-        hint: 'Unticking a Project also deletes its Routes to this Integration.'
+        hint: (integration.provider === 'smtp' || integration.provider === 'sms_http')
+          ? 'Unticking a Project stops it sending through this Integration and clears it as that Project\'s default.'
+          : 'Unticking a Project also deletes its Routes to this Integration.'
       }) %>
+
+      <%- include('_messaging-fields', { providers: [integration.provider], config: integration.config || {}, editing: true, keyValue: integration.key || '' }) %>
 
       <%- include('_bot-fields', { providers: [integration.provider], config: integration.config || {} }) %>
 

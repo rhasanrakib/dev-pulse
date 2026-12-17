@@ -1,0 +1,444 @@
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { getModelToken } from '@nestjs/mongoose';
+import { Types, type Model } from 'mongoose';
+import request from 'supertest';
+import { createHmac } from 'node:crypto';
+import { ServicesService } from '../src/modules/services/services.service';
+import { createTestApp, loginAdmin, waitFor, type Agent } from './support/test-app';
+import { startFakeSshServer, type FakeReply, type FakeSshServer, type RecordedExec } from './support/fake-ssh-server';
+import { ProjectsService } from '../src/modules/projects/projects.service';
+import { SshKeysService } from '../src/modules/ssh/ssh-keys.service';
+import { Server, ServerDocument } from '../src/modules/servers/schemas/server.schema';
+import { Service, ServiceDocument } from '../src/modules/services/schemas/service.schema';
+import { Deployment, DeploymentDocument } from '../src/modules/deployments/schemas/deployment.schema';
+import { NotificationType } from '../src/modules/notification-types/schemas/notification-type.schema';
+import { DeploymentsService } from '../src/modules/deployments/deployments.service';
+import { Project } from '../src/modules/projects/schemas/project.schema';
+
+/**
+ * The deployment pipeline end to end, against fake SSH servers that record
+ * every command: clone, build, image copy, compose, health checks, the global
+ * one-at-a-time queue, cancel, rollback, stop and secret masking.
+ */
+const PREFIX = 'e2e-dep-';
+const SLUG = 'e2e-deploy';
+const LONG = 60000;
+const SHA1 = 'a'.repeat(40);
+const SHA2 = 'b'.repeat(40);
+const SECRET = 'supersecret-db-password';
+const IMAGE_BYTES = Buffer.from('fake-image-layer-'.repeat(4096));
+
+/** A scripted Docker host: tracks which images it has. */
+function dockerHost() {
+  const images = new Set<string>();
+  const state = {
+    images,
+    sha: SHA1,
+    buildFails: false,
+    buildDelayMs: 0,
+    psReply: '{"Service":"app","State":"running","Health":""}\n',
+    handler: (e: RecordedExec): FakeReply | undefined => {
+      const c = e.command;
+      if (c.startsWith('mktemp')) return { stdout: '/tmp/devpulse-build-Ab12Cd34\n' };
+      if (c.includes('git clone')) {
+        return { stdout: `Cloning…\nDEVPULSE_COMMIT ${state.sha}\nDEVPULSE_AUTHOR Ana\nDEVPULSE_SUBJECT fix login\n` };
+      }
+      if (c.includes('docker build')) {
+        if (state.buildFails) return { stdout: '#5 ERROR: failed to solve\n', code: 1, delayMs: state.buildDelayMs };
+        const tag = /-t (\S+)/.exec(c)![1];
+        images.add(tag);
+        return { stdout: `#1 building with ${SECRET} in a build arg\n#9 naming to ${tag} done\n`, delayMs: state.buildDelayMs };
+      }
+      if (c.includes('docker image inspect')) {
+        const tag = c.split(' ').pop()!;
+        return images.has(tag) ? { stdout: 'sha256:1\n' } : { stderr: 'Error: No such image\n', code: 1 };
+      }
+      if (c.includes('docker save')) return { stdout: IMAGE_BYTES };
+      if (c.includes('docker load')) {
+        const tag = [...lastSaved][0];
+        if (tag && e.stdin.length === IMAGE_BYTES.length) images.add(tag);
+        return { stdout: `Loaded image: ${tag}\n` };
+      }
+      if (c.includes(' ps --all')) return { stdout: state.psReply };
+      if (c.includes('docker image ls')) return { stdout: [...images].reverse().join('\n') + '\n' };
+      return undefined;
+    },
+  };
+  return state;
+}
+// The tag being copied, shared between the fake source and target hosts
+const lastSaved = new Set<string>();
+
+describe('Deployments (e2e)', () => {
+  let app: NestExpressApplication;
+  let agent: Agent;
+  let csrf: string;
+  let servers: Model<ServerDocument>;
+  let services: Model<ServiceDocument>;
+  let deployments: Model<DeploymentDocument>;
+  let build: FakeSshServer;
+  let runA: FakeSshServer;
+  let runB: FakeSshServer;
+  const hosts = { build: dockerHost(), runA: dockerHost(), runB: dockerHost() };
+  let keyId: string;
+  let projectId: string;
+  let serviceId: string;
+  let buildServerId: string;
+  let runIds: string[] = [];
+
+  const cleanup = async () => {
+    const svc = await services.find({ name: { $regex: `^${PREFIX}` } }).lean();
+    await deployments.deleteMany({ serviceId: { $in: svc.map((s) => s._id) } });
+    await services.deleteMany({ name: { $regex: `^${PREFIX}` } });
+    await servers.deleteMany({ name: { $regex: `^${PREFIX}` } });
+    await app.get(getModelToken('SshKey')).deleteMany({ name: { $regex: `^${PREFIX}` } });
+    const project = await app.get(getModelToken(Project.name)).findOne({ slug: SLUG });
+    if (project) await app.get(ProjectsService).delete(project._id.toString());
+  };
+
+  const deploymentOf = (id: string) => deployments.findById(id).lean();
+  const finished = (id: string) => waitFor(async () => {
+    const d = await deploymentOf(id);
+    return d && ['succeeded', 'failed', 'cancelled'].includes(d.status) ? d : null;
+  }, { timeoutMs: 30000, intervalMs: 100 }).then((d) => d!);
+  const deploy = async (sid = serviceId, action = 'deploy', body: Record<string, string> = {}) => {
+    const res = await agent.post(`/admin/services/${sid}/${action}`).type('form').send({ _csrf: csrf, ...body });
+    expect(res.status).toBe(302);
+    const m = /\/admin\/deployments\/([a-f0-9]{24})/.exec(res.headers.location);
+    if (!m) throw new Error(`No deployment queued: ${res.headers.location}`);
+    return m[1];
+  };
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    ({ agent, csrf } = await loginAdmin(app));
+    servers = app.get(getModelToken(Server.name));
+    services = app.get(getModelToken(Service.name));
+    deployments = app.get(getModelToken(Deployment.name));
+    await cleanup();
+
+    const key = await app.get(SshKeysService).generate(`${PREFIX}key`);
+    keyId = key._id.toString();
+    const privateKey = await app.get(SshKeysService).privateKey(keyId);
+    const wrap = (h: ReturnType<typeof dockerHost>) => (e: RecordedExec) => {
+      if (e.command.includes('docker save')) lastSaved.clear(), lastSaved.add(e.command.match(/docker save (\S+)/)![1]);
+      return h.handler(e);
+    };
+    build = await startFakeSshServer({ authorizedKeys: [privateKey], handler: wrap(hosts.build) });
+    runA = await startFakeSshServer({ authorizedKeys: [privateKey], handler: wrap(hosts.runA) });
+    runB = await startFakeSshServer({ authorizedKeys: [privateKey], handler: wrap(hosts.runB) });
+    const mk = async (name: string, f: FakeSshServer, roles: ('build' | 'run')[], useSudo: boolean) =>
+      (await servers.create({ name: `${PREFIX}${name}`, host: f.host, port: f.port, username: 'deploy', sshKeyId: key._id, useSudo, roles, hostKey: { algorithm: 'ssh-ed25519', fingerprint: f.fingerprint } }))._id.toString();
+    buildServerId = await mk('build', build, ['build'], false);
+    runIds = [await mk('run-a', runA, ['run'], true), await mk('run-b', runB, ['run'], false)];
+
+    const { project } = await app.get(ProjectsService).create({ name: `${PREFIX}School`, slug: SLUG });
+    projectId = project._id.toString();
+  }, LONG);
+
+  afterAll(async () => {
+    await cleanup();
+    await app.close();
+    await Promise.all([build?.close(), runA?.close(), runB?.close()]);
+  }, LONG);
+
+  it('creates a Service from the admin form with a starting compose file', async () => {
+    const res = await agent.post('/admin/services').type('form').send({
+      _csrf: csrf, projectId, name: `${PREFIX}API`, slug: 'api', repoUrl: 'git@github.com:jatri/school.git', branch: 'main', sshKeyId: keyId,
+      buildServerId, dockerfile: 'apps/api/Dockerfile', context: '.', runServerIds: runIds, appPort: '3001', containerPort: '3000', domains: 'api.school.test',
+    });
+    expect(res.status).toBe(302);
+    const svc = await services.findOne({ name: `${PREFIX}API` }).lean();
+    serviceId = svc!._id.toString();
+    expect(svc!.compose).toContain('image: ${DEVPULSE_IMAGE}');
+    expect(svc!.compose).toContain('"127.0.0.1:3001:3000"');
+    expect(svc!.runServerIds.map(String)).toEqual(runIds);
+
+    // Env file: runtime and written into the build
+    await agent.post(`/admin/services/${serviceId}/env-files`).type('form').send({
+      _csrf: csrf, name: '.env', content: `DB_PASSWORD=${SECRET}\nNEXT_PUBLIC_API=https://api.school.test\n`, runtime: 'on', buildPath: 'apps/web/.env.production',
+    });
+    const withEnv = await services.findById(serviceId).lean();
+    expect(withEnv!.envFiles[0].keys).toEqual(['DB_PASSWORD', 'NEXT_PUBLIC_API']);
+    expect(withEnv!.envFiles[0].contentEncrypted).not.toContain(SECRET);
+    const page = await agent.get(`/admin/services/${serviceId}?tab=env`);
+    expect(page.text).toContain('DB_PASSWORD');
+    expect(page.text).not.toContain(SECRET);
+  });
+
+  it('rejects unsafe Service input', async () => {
+    for (const bad of [
+      { repoUrl: 'https://github.com/x/y.git' },
+      { branch: '--upload-pack=touch' },
+      { dockerfile: '../../etc/passwd' },
+      { runServerIds: [buildServerId] },
+      { domains: 'a.com;return 301' },
+    ]) {
+      await agent.post('/admin/services').type('form').send({
+        _csrf: csrf, projectId, name: `${PREFIX}Bad`, repoUrl: 'git@github.com:a/b.git', branch: 'main', sshKeyId: keyId,
+        buildServerId, dockerfile: 'Dockerfile', context: '.', runServerIds: runIds, ...bad,
+      });
+      expect(await services.countDocuments({ name: `${PREFIX}Bad` })).toBe(0);
+    }
+    const compose = await agent.post(`/admin/services/${serviceId}/compose`).type('form').send({ _csrf: csrf, compose: 'services:\n  app:\n    build: .\n' });
+    expect(compose.status).toBe(302);
+    expect((await services.findById(serviceId).lean())!.compose).toContain('${DEVPULSE_IMAGE}');
+  });
+
+  it('deploys: clone, build, copy to both run servers, compose up, health check', async () => {
+    [build, runA, runB].forEach((f) => f.reset());
+    const id = await deploy();
+    const d = await finished(id);
+    expect(d.error).toBeNull();
+    expect(d.status).toBe('succeeded');
+    expect(d.commit).toEqual({ sha: SHA1, author: 'Ana', message: 'fix login' });
+    expect(d.imageTag).toBe(`devpulse/${SLUG}-api:${SHA1.slice(0, 7)}-${id.slice(-6)}`);
+    expect(d.steps.map((s) => `${s.key}:${s.status}`)).toEqual(['clone:succeeded', 'build:succeeded', 'transfer:succeeded', 'deploy:succeeded', 'cleanup:succeeded']);
+    expect(d.targets.map((t) => t.status)).toEqual(['succeeded', 'succeeded']);
+
+    // Build server: the key and env file travel on stdin, never in a command
+    const clone = build.find('git clone')[0];
+    expect(clone.stdin.toString()).toContain('OPENSSH PRIVATE KEY');
+    expect(clone.command).toContain('git@github.com:jatri/school.git');
+    const envWrite = build.find('/tmp/devpulse-build-Ab12Cd34/src/apps/web/.env.production')[0];
+    expect(envWrite.stdin.toString()).toContain(SECRET);
+    const dockerBuild = build.find('docker build')[0];
+    expect(dockerBuild.pty).toBe(true);
+    expect(dockerBuild.command).toContain('-f /tmp/devpulse-build-Ab12Cd34/src/apps/api/Dockerfile');
+    expect(build.execs[build.execs.length - 1].command).toBe('rm -rf -- /tmp/devpulse-build-Ab12Cd34');
+    for (const f of [build, runA, runB]) {
+      for (const e of f.execs) {
+        expect(e.command).not.toContain(SECRET);
+        expect(e.command).not.toContain('PRIVATE KEY');
+      }
+    }
+
+    // Run servers: image bytes arrive intact; compose and .env written; sudo only on run-a
+    for (const [f, prefix] of [[runA, 'sudo -n '], [runB, '']] as const) {
+      expect(f.find('docker load')[0].stdin.length).toBe(IMAGE_BYTES.length);
+      expect(f.find(`/opt/devpulse/${SLUG}/api/compose.yaml`)[0].stdin.toString()).toContain('${DEVPULSE_IMAGE}');
+      expect(f.find(`/opt/devpulse/${SLUG}/api/.env`)[0].stdin.toString()).toContain(SECRET);
+      const up = f.find('up --detach')[0];
+      expect(up.command.startsWith(`${prefix}env DEVPULSE_IMAGE=${d.imageTag} docker compose`)).toBe(true);
+      expect(up.command).toContain(`-p devpulse-${SLUG}-api`);
+    }
+
+    // The log is masked and the Service points at the new image
+    expect(d.log).toContain('naming to');
+    expect(d.log).toContain('••••');
+    expect(d.log).not.toContain(SECRET);
+    const svc = await services.findById(serviceId).lean();
+    expect(svc!.currentImageTag).toBe(d.imageTag);
+    expect(svc!.currentDeploymentId!.toString()).toBe(id);
+
+    // deploy.succeeded was auto-registered on the Project (Routes off)
+    const types = await app.get(getModelToken(NotificationType.name)).find({ projectId: project() }).lean();
+    expect(types.map((t: any) => t.key)).toContain('deploy.succeeded');
+  }, LONG);
+
+  /** NotificationType.projectId is untyped (Mixed), so match either form. */
+  function project() {
+    return { $in: [projectId, new Types.ObjectId(projectId)] };
+  }
+
+  it('streams a finished deployment log over SSE', async () => {
+    const d = await deployments.findOne({ serviceId, status: 'succeeded' }).lean();
+    const res = await agent.get(`/admin/deployments/${d!._id}/stream`).buffer(true).parse((r, cb) => {
+      let body = '';
+      r.on('data', (c: Buffer) => (body += c.toString()));
+      r.on('end', () => cb(null, body));
+    });
+    expect(res.headers['content-type']).toContain('text/event-stream');
+    expect(res.body).toContain('event: state');
+    expect(res.body).toContain('event: log');
+    expect(res.body).toContain('event: end');
+    expect(res.body).not.toContain(SECRET);
+  });
+
+  it('a failing build fails the deployment, skips the servers and still removes the workspace', async () => {
+    hosts.build.buildFails = true;
+    build.reset();
+    const d = await finished(await deploy());
+    hosts.build.buildFails = false;
+    expect(d.status).toBe('failed');
+    expect(d.error).toMatch(/docker build .* failed \(exit 1\)/);
+    expect(d.steps.find((s) => s.key === 'build')!.status).toBe('failed');
+    expect(d.steps.find((s) => s.key === 'deploy')!.status).toBe('skipped');
+    expect(d.targets.map((t) => t.status)).toEqual(['skipped', 'skipped']);
+    expect(build.find('rm -rf -- /tmp/devpulse-build-Ab12Cd34')).toHaveLength(1);
+    const types = await app.get(getModelToken(NotificationType.name)).find({ projectId: project() }).lean();
+    expect(types.map((t: any) => t.key)).toContain('deploy.failed');
+  }, LONG);
+
+  it('runs one deployment at a time; a second request while one waits joins it', async () => {
+    const other = await agent.post('/admin/services').type('form').send({
+      _csrf: csrf, projectId, name: `${PREFIX}Web`, slug: 'web', repoUrl: 'git@github.com:jatri/school.git', branch: 'main', sshKeyId: keyId,
+      buildServerId, dockerfile: 'apps/web/Dockerfile', context: '.', runServerIds: [runIds[1]],
+    });
+    expect(other.status).toBe(302);
+    const webId = (await services.findOne({ name: `${PREFIX}Web` }).lean())!._id.toString();
+
+    hosts.build.buildDelayMs = 1500;
+    const first = await deploy();
+    await waitFor(async () => (await deploymentOf(first))?.status === 'building');
+    const second = await deploy(webId);
+    const again = await deploy(webId);
+    expect(again).toBe(second); // merged into the waiting one
+
+    const list = await agent.get('/admin/deployments');
+    expect(list.text).toMatch(/Queue[\s\S]*1 running · 1 waiting/);
+
+    const [a, b] = [await finished(first), await finished(second)];
+    hosts.build.buildDelayMs = 0;
+    expect(a.status).toBe('succeeded');
+    expect(b.status).toBe('succeeded');
+    expect(b.startedAt!.getTime()).toBeGreaterThanOrEqual(a.finishedAt!.getTime());
+  }, LONG);
+
+  it('cancels a waiting deployment at once and a running one mid-build', async () => {
+    hosts.build.buildDelayMs = 8000;
+    build.reset();
+    const running = await deploy();
+    await waitFor(async () => build.find('docker build').length > 0, { timeoutMs: 15000 });
+    const waitingWeb = await deploy((await services.findOne({ name: `${PREFIX}Web` }).lean())!._id.toString());
+
+    await agent.post(`/admin/deployments/${waitingWeb}/cancel`).type('form').send({ _csrf: csrf });
+    expect((await deploymentOf(waitingWeb))!.status).toBe('cancelled');
+
+    const started = Date.now();
+    await agent.post(`/admin/deployments/${running}/cancel`).type('form').send({ _csrf: csrf });
+    const d = await finished(running);
+    hosts.build.buildDelayMs = 0;
+    expect(d.status).toBe('cancelled');
+    expect(Date.now() - started).toBeLessThan(6000);
+    expect(d.steps.find((s) => s.key === 'build')!.status).toBe('cancelled');
+    expect(build.find('docker build')[0].closedEarly).toBe(true);
+    expect(build.find('rm -rf -- /tmp/devpulse-build-Ab12Cd34')).toHaveLength(1);
+  }, LONG);
+
+  it('fails when containers exit with an error, with their logs in the log', async () => {
+    hosts.runA.psReply = '{"Service":"app","State":"exited","ExitCode":1}\n';
+    const d = await finished(await deploy());
+    hosts.runA.psReply = '{"Service":"app","State":"running","Health":""}\n';
+    expect(d.status).toBe('failed');
+    expect(d.error).toMatch(/e2e-dep-run-a: containers failed \(app: exited code 1\)/);
+    expect(d.targets.map((t) => t.status)).toEqual(['failed', 'skipped']);
+  }, LONG);
+
+  it('rolls back to an earlier image without building', async () => {
+    hosts.build.sha = SHA2;
+    const latest = await finished(await deploy());
+    expect(latest.status).toBe('succeeded');
+    const first = await deployments.findOne({ serviceId, status: 'succeeded', 'commit.sha': SHA1 }).sort({ createdAt: 1 }).lean();
+    build.reset();
+    runA.reset();
+    const d = await finished(await deploy(serviceId, 'rollback', { deploymentId: first!._id.toString() }));
+    expect(d.status).toBe('succeeded');
+    expect(d.trigger).toBe('rollback');
+    expect(d.imageTag).toBe(first!.imageTag);
+    expect(d.steps.map((s) => s.key)).toEqual(['transfer', 'deploy', 'cleanup']);
+    expect(build.find('git clone')).toHaveLength(0);
+    expect(runA.find('docker load')).toHaveLength(0); // still on the server
+    expect((await services.findById(serviceId).lean())!.currentImageTag).toBe(first!.imageTag);
+  }, LONG);
+
+  it('stops the Service with compose down on every run server', async () => {
+    runA.reset();
+    runB.reset();
+    const d = await finished(await deploy(serviceId, 'stop'));
+    expect(d.status).toBe('succeeded');
+    expect(runA.find('down --remove-orphans')).toHaveLength(1);
+    expect(runB.find('down --remove-orphans')).toHaveLength(1);
+    const svc = await services.findById(serviceId).lean();
+    expect(svc!.currentDeploymentId).toBeNull();
+    expect(svc!.currentImageTag).toBeTruthy();
+  }, LONG);
+
+  it('marks deployments a restart interrupted as failed', async () => {
+    const orphan = await deployments.create({
+      serviceId, projectId, trigger: 'manual', triggeredBy: 'admin', branch: 'main', status: 'building', startedAt: new Date(),
+      steps: [{ key: 'build', label: 'Build image', status: 'running' }], targets: [],
+    });
+    await app.get(DeploymentsService).recover();
+    const d = await deploymentOf(orphan._id.toString());
+    expect(d!.status).toBe('failed');
+    expect(d!.error).toMatch(/Interrupted/);
+    expect(d!.steps[0].status).toBe('failed');
+  });
+
+  it('a git push webhook checks the signature, filters branch and paths, and queues the commit', async () => {
+    const secret = (await app.get(ServicesService).setWebhook(serviceId, { enabled: true, watchPaths: 'apps/api/**\nlibs/**' }))!;
+    expect(secret).toBeTruthy();
+    const hookId = (await services.findById(serviceId).lean())!.webhook!.id!;
+    const url = `/api/v1/deploy-hooks/${hookId}`;
+    const push = (ref: string, files: string[], sha = SHA2) => JSON.stringify({
+      ref, after: sha, deleted: false,
+      head_commit: { id: sha, message: 'feat: webhook deploy', author: { name: 'Rina' } },
+      commits: [{ id: sha, added: [], removed: [], modified: files }],
+    });
+    const github = (body: string, event = 'push', key = secret) => request(app.getHttpServer()).post(url)
+      .set('content-type', 'application/json')
+      .set('x-github-event', event)
+      .set('x-hub-signature-256', `sha256=${createHmac('sha256', key).update(body).digest('hex')}`)
+      .send(body);
+
+    expect((await request(app.getHttpServer()).post('/api/v1/deploy-hooks/' + 'f'.repeat(32)).send('{}')).status).toBe(404);
+    expect((await github(push('refs/heads/main', ['apps/api/main.ts']), 'push', 'wrong-secret')).status).toBe(401);
+    const unsigned = await request(app.getHttpServer()).post(url).set('content-type', 'application/json').set('x-github-event', 'push').send('{}');
+    expect(unsigned.status).toBe(401);
+
+    const ping = await github(JSON.stringify({ zen: 'Keep it simple' }), 'ping');
+    expect(ping.status).toBe(202);
+    expect(ping.body.message).toBe('pong');
+
+    const branch = await github(push('refs/heads/develop', ['apps/api/main.ts']));
+    expect(branch.body).toMatchObject({ status: 'skipped', reason: 'branch' });
+    const paths = await github(push('refs/heads/main', ['apps/web/page.tsx', 'README.md']));
+    expect(paths.body).toMatchObject({ status: 'skipped', reason: 'paths' });
+    const tag = await github(push('refs/tags/v1.0.0', ['apps/api/main.ts']));
+    expect(tag.body).toMatchObject({ status: 'skipped', reason: 'ref' });
+
+    hosts.build.sha = SHA2;
+    build.reset();
+    const queued = await github(push('refs/heads/main', ['libs/db/index.ts']));
+    expect(queued.status).toBe(202);
+    expect(queued.body.status).toBe('queued');
+    const done = await finished(queued.body.deploymentId);
+    expect(done.status).toBe('succeeded');
+    expect(done.trigger).toBe('webhook');
+    expect(done.commit?.sha).toBe(SHA2);
+    expect(build.find('git clone')[0].command).toContain(SHA2);
+
+    // GitLab sends the secret as a plain token header
+    hosts.build.sha = SHA1;
+    const gitlab = await request(app.getHttpServer()).post(url)
+      .set('content-type', 'application/json')
+      .set('x-gitlab-event', 'Push Hook')
+      .set('x-gitlab-token', secret)
+      .send(JSON.stringify({
+        object_kind: 'push', ref: 'refs/heads/main', checkout_sha: SHA1, after: SHA1,
+        commits: [{ id: SHA1, message: 'fix: gitlab', author: { name: 'Tomal' }, added: ['apps/api/x.ts'], modified: [], removed: [] }],
+      }));
+    expect(gitlab.body.status).toBe('queued');
+    expect((await finished(gitlab.body.deploymentId)).commit?.sha).toBe(SHA1);
+    expect((await request(app.getHttpServer()).post(url).set('x-gitlab-event', 'Push Hook').set('x-gitlab-token', 'nope').send('{}')).status).toBe(401);
+  }, LONG);
+
+  it('pages render without inline scripts and need a login', async () => {
+    const d = await deployments.findOne({ serviceId }).lean();
+    const urls = [
+      '/admin/services', '/admin/services/new', '/admin/deployments', `/admin/deployments/${d!._id}`,
+      ...['overview', 'deployments', 'logs', 'env', 'repos', 'compose', 'webhook', 'settings'].map((t) => `/admin/services/${serviceId}?tab=${t}`),
+    ];
+    for (const url of urls) {
+      const res = await agent.get(url);
+      expect(res.status).toBe(200);
+      expect(res.text).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
+      expect(res.text).not.toMatch(/\son[a-z]+=/i);
+      expect(res.text).not.toMatch(/\sstyle=/i);
+      expect(res.text).not.toContain(SECRET);
+    }
+    expect((await request(app.getHttpServer()).get(`/admin/deployments/${d!._id}/stream`)).status).toBe(302);
+    expect((await agent.post(`/admin/services/${serviceId}/deploy`).type('form').send({})).status).toBe(403);
+  });
+});

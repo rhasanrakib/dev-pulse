@@ -19,6 +19,8 @@ import { ConfigCacheInvalidationError } from '../cache/config-cache.service';
 import { NotificationTypesService } from '../notification-types/notification-types.service';
 import {
   buildRegisterTypeCurl,
+  buildSendEmailCurl,
+  buildSendSmsCurl,
   buildSendNotificationCurl,
 } from '../../common/methods/curl-example';
 import { groupNotificationTypes } from '../../common/methods/notification-type-key';
@@ -155,6 +157,14 @@ export class ProjectsController {
       ]),
     );
 
+    const messaging = await this.projectsService.findMessagingIntegrations(id);
+    const keyOf = (defaultId: unknown, list: { _id: unknown; key: string | null }[]) =>
+      list.find((d) => String(d._id) === String(defaultId ?? ''))?.key ?? undefined;
+    const emailKey = keyOf(project.defaultEmailIntegrationId, messaging.email) ?? messaging.email[0]?.key ?? undefined;
+    const smsKey = keyOf(project.defaultSmsIntegrationId, messaging.sms) ?? messaging.sms[0]?.key ?? undefined;
+
+    const services = await this.projectsService.findServicesSummary(id);
+
     return res.render('admin/projects/show', {
       title: `${project.name} — Dev Pulse`,
       activeNav: 'projects',
@@ -166,7 +176,31 @@ export class ProjectsController {
       notificationTypeGroups: groupNotificationTypes(notificationTypes),
       curlExamples,
       registerTypeCurl: buildRegisterTypeCurl(apiBaseUrl),
+      messaging,
+      emailCurl: buildSendEmailCurl(apiBaseUrl, emailKey),
+      smsCurl: buildSendSmsCurl(apiBaseUrl, smsKey),
+      services,
     });
+  }
+
+  @Post(':id/messaging-defaults')
+  async setMessagingDefaults(
+    @Param('id') id: string,
+    @Body() body: any,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const session = (req as any).session;
+    try {
+      await this.projectsService.setMessagingDefaults(id, {
+        email: typeof body.defaultEmailIntegrationId === 'string' ? body.defaultEmailIntegrationId : '',
+        sms: typeof body.defaultSmsIntegrationId === 'string' ? body.defaultSmsIntegrationId : '',
+      });
+      session.flash = { success: 'Default Email and SMS Integrations saved.' };
+    } catch (err: any) {
+      session.flash = { error: err?.message || 'Failed to save the defaults.' };
+    }
+    return redirectWithSession(req, res, `/admin/projects/${id}#messaging`);
   }
 
   @Get(':id/edit')

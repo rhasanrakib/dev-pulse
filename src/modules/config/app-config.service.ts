@@ -134,8 +134,44 @@ export class AppConfigService {
     return this.env.MAX_NOTIFICATION_TYPES_PER_PROJECT;
   }
 
+  get messageLogRetentionDays(): number {
+    return this.env.MESSAGE_LOG_RETENTION_DAYS;
+  }
+
+  get emailMaxBodyBytes(): number {
+    return this.env.EMAIL_MAX_BODY_BYTES;
+  }
+
+  get emailMaxAttachmentBytes(): number {
+    return this.env.EMAIL_MAX_ATTACHMENT_BYTES;
+  }
+
+  get smtpTimeoutMs(): number {
+    return this.env.SMTP_TIMEOUT_MS;
+  }
+
   get allowCustomWebhookHosts(): boolean {
     return this.env.ALLOW_CUSTOM_WEBHOOK_HOSTS;
+  }
+
+  get deployStepTimeoutMs(): number {
+    return this.env.DEPLOY_STEP_TIMEOUT_MS;
+  }
+
+  get deployLogMaxBytes(): number {
+    return this.env.DEPLOY_LOG_MAX_BYTES;
+  }
+
+  get deploymentsKeepPerService(): number {
+    return this.env.DEPLOYMENTS_KEEP_PER_SERVICE;
+  }
+
+  get sshConnectTimeoutMs(): number {
+    return this.env.SSH_CONNECT_TIMEOUT_MS;
+  }
+
+  get certbotEmail(): string | null {
+    return this.env.CERTBOT_EMAIL?.trim() || null;
   }
 
   get rawEnv(): EnvironmentVariables {

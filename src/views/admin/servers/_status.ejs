@@ -1,0 +1,8 @@
+<%# A Server's connection state as a dot plus a word. Locals: server, pill (optional), id (optional) %>
+<% var c = server.lastCheck;
+   var st = !server.hostKey ? (server.pendingHostKey ? ['is-warn', 'Confirm host key'] : ['is-off', 'Not connected'])
+     : !c ? ['', 'Not checked']
+     : c.error ? ['is-error', 'Unreachable']
+     : !c.ok ? ['is-warn', 'Missing tools']
+     : ['is-live', 'Ready']; %>
+<%- include('../../partials/status', { tone: st[0], text: st[1], pill: locals.pill, id: locals.id }) %>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start') %>
+
+  <header class="page-header">
+    <div>
+      <h1>Servers</h1>
+      <p class="page-desc">Machines Dev Pulse controls over SSH. Build servers clone repos and build images; run servers run Services with Docker Compose and serve them through nginx.</p>
+    </div>
+    <div class="page-actions">
+      <a href="/admin/ssh-keys" class="btn"><%- include('../../partials/icon', { name: 'key', size: 14 }) %>SSH keys</a>
+      <a href="/admin/servers/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add server</a>
+    </div>
+  </header>
+
+  <section class="panel">
+    <% if (servers.length === 0) { %>
+      <div class="empty" id="servers-empty">
+        <span class="empty-title">No servers yet</span>
+        <p>Add a server with Docker installed. Dev Pulse gives you a public key to authorize, then pins the server's host key so it can't be impersonated.</p>
+        <a href="/admin/servers/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add server</a>
+      </div>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="table" id="servers-table">
+          <thead><tr><th>Server</th><th>Status</th><th>Roles</th><th>Services</th><th class="r">Last check</th></tr></thead>
+          <tbody>
+            <% servers.forEach(function(s) { %>
+              <tr>
+                <td>
+                  <div class="cell-stack">
+                    <a href="/admin/servers/<%= s._id %>" class="name"><%= s.name %></a>
+                    <span class="ident"><%= s.username %>@<%= s.host %><%= s.port !== 22 ? ':' + s.port : '' %></span>
+                  </div>
+                </td>
+                <td><%- include('_status', { server: s }) %></td>
+                <td><span class="row"><% s.roles.forEach(function(r) { %><span class="tag"><%= r === 'build' ? 'Build' : 'Run' %></span><% }); %></span></td>
+                <td class="sm num"><%= usage[s._id.toString()] %></td>
+                <td class="r sm muted num"><%= s.lastCheck ? new Date(s.lastCheck.at).toLocaleString() : 'Never' %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+
+  <%- include('../../partials/shell-end') %>
+</body>
+</html>

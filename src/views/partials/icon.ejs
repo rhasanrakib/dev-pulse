@@ -7,6 +7,15 @@ switch (name) {
   case 'projects': %><path d="M2.5 4.5 8 2l5.5 2.5v7L8 14l-5.5-2.5z"/><path d="M2.5 4.5 8 7l5.5-2.5M8 7v7"/><% break;
   case 'integrations': %><path d="M6 2v3M10 2v3"/><path d="M4.5 5h7v2.5a3.5 3.5 0 0 1-7 0z"/><path d="M8 11v3"/><% break;
   case 'routing': %><circle cx="3.5" cy="4" r="1.5"/><circle cx="3.5" cy="12" r="1.5"/><circle cx="12.5" cy="8" r="1.5"/><path d="M5 4h2.5a2 2 0 0 1 2 2v0a2 2 0 0 0 2 2M5 12h2.5a2 2 0 0 0 2-2v0a2 2 0 0 1 2-2"/><% break;
+  case 'messages': %><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="m2.5 4.5 5.5 4 5.5-4"/><% break;
+  case 'services': %><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><path d="M11.25 9v4.5M9 11.25h4.5"/><% break;
+  case 'deployments': %><path d="M8 13.5V6M5 9l3-3 3 3"/><path d="M3 3.5h10"/><% break;
+  case 'servers': %><rect x="2.5" y="2.5" width="11" height="4.5" rx="1"/><rect x="2.5" y="9" width="11" height="4.5" rx="1"/><path d="M5 4.75h0M5 11.25h0"/><% break;
+  case 'nginx': %><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c1.7 1.6 2.5 3.6 2.5 6S9.7 12.4 8 14M8 2C6.3 3.6 5.5 5.6 5.5 8s.8 4.4 2.5 6"/><% break;
+  case 'refresh': %><path d="M13 3v3.5H9.5"/><path d="M12.6 6.5A5 5 0 1 0 13 9"/><% break;
+  case 'trash': %><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.1a1 1 0 0 0 1 .9h3.8a1 1 0 0 0 1-.9l.6-8.1"/><% break;
+  case 'git': %><circle cx="4.5" cy="4" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="11.5" cy="6" r="1.5"/><path d="M4.5 5.5v5M11.5 7.5c0 2-2 2.5-7 3"/><% break;
+  case 'stop': %><rect x="4" y="4" width="8" height="8" rx="1"/><% break;
   case 'queue': %><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/><% break;
   case 'settings': %><path d="M3 4h4M10 4h3M3 12h2M8 12h5M3 8h7M13 8h0"/><circle cx="8.5" cy="4" r="1.5"/><circle cx="6.5" cy="12" r="1.5"/><circle cx="11.5" cy="8" r="1.5"/><% break;
   case 'logout': %><path d="M6 2.5H3.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1H6"/><path d="M10.5 5 13.5 8l-3 3M13.5 8H6"/><% break;
@@ -17,7 +26,7 @@ switch (name) {
   case 'error': %><circle cx="8" cy="8" r="6"/><path d="m10 6-4 4M6 6l4 4"/><% break;
   case 'check': %><circle cx="8" cy="8" r="6"/><path d="m5.5 8 1.75 1.75L10.5 6.5"/><% break;
   case 'close': %><path d="m4 4 8 8M12 4l-8 8"/><% break;
-  case 'key': %><circle cx="5.5" cy="10.5" r="3"/><path d="m7.6 8.4 5.4-5.4M11 5l1.5 1.5M9.5 6.5 11 8"/><% break;
+  case 'key': case 'ssh-keys': %><circle cx="5.5" cy="10.5" r="3"/><path d="m7.6 8.4 5.4-5.4M11 5l1.5 1.5M9.5 6.5 11 8"/><% break;
   case 'lock': %><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/><% break;
   case 'send': %><path d="M14 2 7 9M14 2l-4.5 12-2.5-5-5-2.5z"/><% break;
   case 'arrow-right': %><path d="M3 8h10M9 4l4 4-4 4"/><% break;

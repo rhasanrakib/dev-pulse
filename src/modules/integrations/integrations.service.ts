@@ -28,6 +28,40 @@ import type { IntegrationProvider } from './interfaces/integration-provider.inte
 import type { CachedIntegration } from './interfaces/cached-integration.interface';
 import type { ProjectIdsInput } from './interfaces/project-ids-input.interface';
 import type { BotIdentityInput } from './interfaces/bot-identity-input.interface';
+import type { MessagingIntegrationInput } from './interfaces/messaging-integration-input.interface';
+import type { SmtpConfig, SmtpCredentials } from './interfaces/smtp-config.interface';
+import type {
+  SmsGatewayConfig,
+  SmsGatewayCredentials,
+} from './interfaces/sms-gateway-config.interface';
+import type { MessageSendResult } from '../providers/interfaces/message-provider.interface';
+import {
+  INTEGRATION_KEY_MAX,
+  INTEGRATION_KEY_REGEX,
+  isChatProvider,
+  isIntegrationProvider,
+} from '../../common/methods/integration-channel';
+import {
+  assertPublicHost,
+  assertSmtpPort,
+  ProviderHostError,
+  smsGatewayUrlHost,
+} from '../../common/methods/provider-host.validator';
+import { isE164, isEmailAddress, normalizePhone } from '../../common/methods/address-list';
+import {
+  buildSmsGatewayConfig,
+  buildSmtpConfig,
+} from './messaging-integration-config';
+import { SmtpProvider } from '../providers/smtp.provider';
+import { SmsHttpProvider } from '../providers/sms-http.provider';
+
+/** Every field the Integration form can submit. */
+export type IntegrationInput = {
+  name: string;
+  webhookUrl?: string;
+  projectIds: ProjectIdsInput;
+} & BotIdentityInput &
+  MessagingIntegrationInput;
 
 /** Slack shows at most 80 characters of a sender name. */
 const SLACK_USERNAME_MAX = 80;
@@ -52,6 +86,7 @@ function toCachedIntegration(doc: IntegrationDocument): CachedIntegration {
     id: doc._id.toString(),
     name: doc.name,
     provider: doc.provider,
+    key: doc.key ?? null,
     credentialsEncrypted: doc.credentialsEncrypted,
     config: doc.config || {},
     enabled: doc.enabled,
@@ -87,7 +122,15 @@ export class IntegrationsService implements OnApplicationBootstrap {
     private readonly cache: ConfigCacheService,
     private readonly providers: ProviderRegistry,
     private readonly routeStore: RouteStore,
+    private readonly smtp: SmtpProvider,
+    private readonly sms: SmsHttpProvider,
   ) {}
+
+  private get hostOptions() {
+    return {
+      allowPrivate: this.config.allowCustomWebhookHosts && !this.config.isProduction,
+    };
+  }
 
   /**
    * Sends a fixed test Notification through the Integration's Provider
@@ -102,6 +145,9 @@ export class IntegrationsService implements OnApplicationBootstrap {
       .catch(() => null);
     if (!integration) {
       throw new NotFoundException('Integration not found');
+    }
+    if (!isChatProvider(integration.provider)) {
+      throw new BadRequestException('Use the Email / SMS test for this Integration');
     }
 
     let webhookUrl: string;
@@ -120,6 +166,121 @@ export class IntegrationsService implements OnApplicationBootstrap {
     return this.providers
       .get(integration.provider)
       .send(webhookUrl, TEST_NOTIFICATION, integration.config ?? {});
+  }
+
+  /**
+   * Admin test for an Email or SMS Integration, synchronous like the chat
+   * test. Email: connects and authenticates, then sends a test email when a
+   * recipient is given. SMS: sends a test text to the given number.
+   */
+  async sendTestMessage(id: string, recipient: string): Promise<MessageSendResult> {
+    const integration = await this.integrationModel.findById(id).exec().catch(() => null);
+    if (!integration) throw new NotFoundException('Integration not found');
+
+    const to = (recipient ?? '').trim();
+    let creds: SmtpCredentials | SmsGatewayCredentials;
+    try {
+      creds = this.decryptMessagingCredentials(integration);
+    } catch {
+      return {
+        outcome: 'permanent', success: false, retryable: false,
+        error: 'Stored credentials could not be decrypted. Re-enter the secrets.',
+      };
+    }
+
+    if (integration.provider === 'smtp') {
+      const config = integration.config as SmtpConfig;
+      if (!to) return this.smtp.verify(config, creds as SmtpCredentials);
+      if (!isEmailAddress(to)) throw new BadRequestException('Enter a valid email address to send the test to');
+      return this.smtp.send(config, creds as SmtpCredentials, {
+        to: [to], cc: [], bcc: [], attachments: [],
+        subject: 'Dev Pulse test email',
+        text: `This is a test email from Dev Pulse, sent through the "${integration.name}" Integration (${integration.key}).`,
+      });
+    }
+    if (integration.provider === 'sms_http') {
+      const phone = normalizePhone(to);
+      if (!isE164(phone)) throw new BadRequestException('Enter a phone number in E.164 format, e.g. +8801711000000');
+      return this.sms.send(integration.config as SmsGatewayConfig, creds as SmsGatewayCredentials, {
+        to: phone,
+        message: `Dev Pulse test SMS via ${integration.key}`,
+      });
+    }
+    throw new BadRequestException('Use the chat test for this Integration');
+  }
+
+  /** Secrets of an Email / SMS Integration (JSON inside the ciphertext). */
+  decryptMessagingCredentials<T = SmtpCredentials | SmsGatewayCredentials>(
+    integration: { credentialsEncrypted: string },
+  ): T {
+    return JSON.parse(decryptSecret(integration.credentialsEncrypted, this.config.encryptionKey)) as T;
+  }
+
+  private encryptJson(value: unknown): string {
+    return encryptSecret(JSON.stringify(value), this.config.encryptionKey);
+  }
+
+  private normalizeKey(raw: string | undefined): string {
+    const key = (raw ?? '').trim().toLowerCase();
+    if (!key) throw new BadRequestException('Key is required for Email and SMS Integrations');
+    if (key.length > INTEGRATION_KEY_MAX || !INTEGRATION_KEY_REGEX.test(key)) {
+      throw new BadRequestException('Key must be kebab-case: lowercase letters, numbers and hyphens');
+    }
+    return key;
+  }
+
+  /** Validates Email / SMS settings, including the SSRF host check. */
+  private async buildMessaging(
+    provider: IntegrationProvider,
+    input: MessagingIntegrationInput,
+    existing: { config: Record<string, any> } | null,
+  ): Promise<{ config: SmtpConfig | SmsGatewayConfig; credentialsEncrypted?: string }> {
+    try {
+      if (provider === 'smtp') {
+        const built = buildSmtpConfig(input, existing === null);
+        assertSmtpPort(built.config.port, this.hostOptions);
+        await assertPublicHost(built.config.host, this.hostOptions);
+        return {
+          config: built.config,
+          credentialsEncrypted: built.credentials ? this.encryptJson(built.credentials) : undefined,
+        };
+      }
+      const storedNames = existing ? ((existing.config?.secretNames as string[]) ?? []) : null;
+      const built = buildSmsGatewayConfig(input, storedNames);
+      await assertPublicHost(smsGatewayUrlHost(built.config.url, this.hostOptions), this.hostOptions);
+      return {
+        config: built.config,
+        credentialsEncrypted: built.credentials ? this.encryptJson(built.credentials) : undefined,
+      };
+    } catch (err) {
+      if (err instanceof ProviderHostError) throw new BadRequestException(err.message);
+      throw err;
+    }
+  }
+
+  /** Saves, turning a duplicate `key` into a readable 400. */
+  private async saveIntegration(doc: IntegrationDocument): Promise<IntegrationDocument> {
+    try {
+      return await doc.save();
+    } catch (err: any) {
+      if (err?.code === 11000 && err?.keyPattern?.key) {
+        throw new BadRequestException(`Integration key "${doc.key}" is already in use`);
+      }
+      throw err;
+    }
+  }
+
+  /** Clears Project defaults that point at this Integration (all, or only these Projects). */
+  private async clearProjectDefaults(integrationId: string, projectIds?: string[]): Promise<void> {
+    const id = new Types.ObjectId(integrationId);
+    const scope = projectIds
+      ? { _id: { $in: projectIds.map((p) => new Types.ObjectId(p)) } }
+      : {};
+    if (projectIds && projectIds.length === 0) return;
+    await Promise.all([
+      this.projectModel.updateMany({ ...scope, defaultEmailIntegrationId: id }, { $set: { defaultEmailIntegrationId: null } }).exec(),
+      this.projectModel.updateMany({ ...scope, defaultSmsIntegrationId: id }, { $set: { defaultSmsIntegrationId: null } }).exec(),
+    ]);
   }
 
   async onApplicationBootstrap() {
@@ -171,6 +332,28 @@ export class IntegrationsService implements OnApplicationBootstrap {
       .find({ projectIds: new Types.ObjectId(projectId) })
       .sort({ createdAt: -1 })
       .exec();
+  }
+
+  /** Enabled-or-not Email / SMS Integrations assigned to the Project. */
+  async findMessagingByProject(
+    projectId: string,
+    channel: 'email' | 'sms',
+  ): Promise<IntegrationDocument[]> {
+    if (!isValidObjectId(projectId)) return [];
+    return this.integrationModel
+      .find({
+        projectIds: new Types.ObjectId(projectId),
+        provider: channel === 'email' ? 'smtp' : 'sms_http',
+      })
+      .sort({ key: 1 })
+      .exec();
+  }
+
+  /** Looks an Email / SMS Integration up by its key. */
+  async findByKey(key: string): Promise<IntegrationDocument | null> {
+    const normalized = String(key ?? '').trim().toLowerCase();
+    if (!normalized || !INTEGRATION_KEY_REGEX.test(normalized)) return null;
+    return this.integrationModel.findOne({ key: normalized }).exec();
   }
 
   /**
@@ -325,24 +508,39 @@ export class IntegrationsService implements OnApplicationBootstrap {
     return result;
   }
 
-  async create(dto: {
-    name: string;
-    provider: IntegrationProvider;
-    webhookUrl: string;
-    projectIds: ProjectIdsInput;
-  } & BotIdentityInput): Promise<IntegrationDocument> {
+  async create(
+    dto: IntegrationInput & { provider: IntegrationProvider },
+  ): Promise<IntegrationDocument> {
     const name = dto.name?.trim();
     if (!name) {
       throw new BadRequestException('Integration name is required');
     }
-
-    if (dto.provider !== 'discord' && dto.provider !== 'slack') {
-      throw new BadRequestException('Provider must be either discord or slack');
+    if (!isIntegrationProvider(dto.provider)) {
+      throw new BadRequestException('Choose a Provider: Discord, Slack, Email (SMTP) or SMS (HTTP gateway)');
     }
 
     const projectIds = await this.resolveProjectIds(dto.projectIds);
+    const base = {
+      name,
+      provider: dto.provider,
+      enabled: true,
+      projectIds: projectIds.map((id) => new Types.ObjectId(id)),
+    };
 
-    const validatedUrl = validateWebhookUrl(dto.webhookUrl, dto.provider, {
+    if (!isChatProvider(dto.provider)) {
+      const key = this.normalizeKey(dto.key);
+      const built = await this.buildMessaging(dto.provider, dto, null);
+      return this.saveIntegration(
+        new this.integrationModel({
+          ...base,
+          key,
+          config: built.config,
+          credentialsEncrypted: built.credentialsEncrypted,
+        }),
+      );
+    }
+
+    const validatedUrl = validateWebhookUrl(dto.webhookUrl ?? '', dto.provider as 'discord' | 'slack', {
       allowCustomHosts: this.config.allowCustomWebhookHosts,
       isProduction: this.config.isProduction,
     });
@@ -355,25 +553,16 @@ export class IntegrationsService implements OnApplicationBootstrap {
     const integrationConfig = this.buildProviderConfig(dto.provider, dto);
 
     const integration = new this.integrationModel({
-      name,
-      provider: dto.provider,
+      ...base,
+      key: null,
       credentialsEncrypted,
       config: integrationConfig,
-      enabled: true,
-      projectIds: projectIds.map((id) => new Types.ObjectId(id)),
     });
 
     return integration.save();
   }
 
-  async update(
-    id: string,
-    dto: {
-      name: string;
-      webhookUrl?: string;
-      projectIds: ProjectIdsInput;
-    } & BotIdentityInput,
-  ): Promise<IntegrationDocument> {
+  async update(id: string, dto: IntegrationInput): Promise<IntegrationDocument> {
     const integration = await this.integrationModel
       .findById(id)
       .exec()
@@ -389,11 +578,16 @@ export class IntegrationsService implements OnApplicationBootstrap {
     const projectIds = await this.resolveProjectIds(dto.projectIds);
     integration.name = name;
 
-    // Blank webhookUrl retains existing encrypted credentials untouched
-    if (dto.webhookUrl && dto.webhookUrl.trim()) {
+    if (!isChatProvider(integration.provider)) {
+      integration.key = this.normalizeKey(dto.key);
+      const built = await this.buildMessaging(integration.provider, dto, integration);
+      integration.config = built.config;
+      if (built.credentialsEncrypted) integration.credentialsEncrypted = built.credentialsEncrypted;
+    } else if (dto.webhookUrl && dto.webhookUrl.trim()) {
+      // Blank webhookUrl retains existing encrypted credentials untouched
       const validatedUrl = validateWebhookUrl(
         dto.webhookUrl,
-        integration.provider,
+        integration.provider as 'discord' | 'slack',
         {
           allowCustomHosts: this.config.allowCustomWebhookHosts,
           isProduction: this.config.isProduction,
@@ -405,14 +599,17 @@ export class IntegrationsService implements OnApplicationBootstrap {
       );
     }
 
-    integration.config = this.buildProviderConfig(integration.provider, dto);
+    if (isChatProvider(integration.provider)) {
+      integration.config = this.buildProviderConfig(integration.provider, dto);
+    }
 
     const removedProjectIds = (integration.projectIds ?? [])
       .map((p) => p.toString())
       .filter((p) => !projectIds.includes(p));
     integration.projectIds = projectIds.map((p) => new Types.ObjectId(p));
 
-    await integration.save();
+    await this.saveIntegration(integration);
+    await this.clearProjectDefaults(id, removedProjectIds);
     // Routes from Projects this Integration no longer belongs to are removed,
     // after the save so a failed save never drops Routes.
     const routeKeys = await this.routeStore.deleteByIntegrationAndProjects(
@@ -445,6 +642,7 @@ export class IntegrationsService implements OnApplicationBootstrap {
     }
 
     const routeKeys = await this.routeStore.deleteByIntegration(id);
+    await this.clearProjectDefaults(id);
     await this.integrationModel.findByIdAndDelete(id).exec();
     await this.cache.invalidateMany([
       this.cache.buildKey('integration', id),

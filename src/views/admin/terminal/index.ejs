@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start') %>
+
+  <header class="page-header">
+    <div>
+      <h1>Terminal</h1>
+      <p class="page-desc">A shell on a server in your browser, signed in as the server's SSH user with Dev Pulse's key. What you type and see is not stored or logged; only who opened a terminal, on which server, and for how long.</p>
+    </div>
+  </header>
+
+  <section class="panel">
+    <% if (servers.length === 0) { %>
+      <div class="empty" id="terminal-empty">
+        <span class="empty-title">No servers yet</span>
+        <p>Add a server and confirm its host key to open a terminal on it.</p>
+        <a href="/admin/servers/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add server</a>
+      </div>
+    <% } else { %>
+      <ul class="list" id="terminal-servers">
+        <% servers.forEach(function(s) { %>
+          <li data-server="<%= s.name %>">
+            <span class="cell-stack">
+              <a href="/admin/servers/<%= s._id %>" class="name"><%= s.name %></a>
+              <span class="ident"><%= s.username %>@<%= s.host %><%= s.port !== 22 ? ':' + s.port : '' %></span>
+            </span>
+            <span class="row">
+              <%- include('../servers/_status', { server: s }) %>
+              <% if (s.hostKey) { %>
+                <a href="/admin/terminal/<%= s._id %>" class="btn btn-sm"><%- include('../../partials/icon', { name: 'terminal', size: 14 }) %>Open terminal</a>
+              <% } else { %>
+                <a href="/admin/servers/<%= s._id %>" class="btn btn-ghost btn-sm">Confirm host key first</a>
+              <% } %>
+            </span>
+          </li>
+        <% }); %>
+      </ul>
+    <% } %>
+  </section>
+
+  <%- include('../../partials/shell-end') %>
+</body>
+</html>

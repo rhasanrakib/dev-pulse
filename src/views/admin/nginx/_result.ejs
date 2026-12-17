@@ -1,0 +1,12 @@
+<%# The outcome of the last nginx change, with its output. Locals: result { ok, title, output, restored, reloaded } %>
+<% if (locals.result) { %>
+  <div class="callout <%= result.ok ? (result.reloaded === false ? 'is-warn' : 'is-live') : 'is-error' %>" id="nginx-result">
+    <%- include('../../partials/icon', { name: result.ok ? (result.reloaded === false ? 'warning' : 'check') : 'error' }) %>
+    <div class="callout-body">
+      <strong><%= result.title %></strong>
+      <% if (result.ok && result.reloaded === false) { %><p class="sm">The config test passed, but nginx did not reload. Check that nginx is running on the server.</p><% } %>
+      <% if (!result.ok && result.restored) { %><p class="sm">The configuration test failed, so the previous files were put back. Nothing changed on the server.</p><% } %>
+      <% if (result.output) { %><pre class="code result-output"><%= result.output %></pre><% } %>
+    </div>
+  </div>
+<% } %>

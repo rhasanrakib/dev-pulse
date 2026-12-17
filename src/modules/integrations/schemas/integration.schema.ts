@@ -16,11 +16,22 @@ export class Integration {
     // Explicit type: SWC emits `Object` as design:type for union aliases.
     type: String,
     required: true,
-    enum: ['discord', 'slack'],
+    enum: ['discord', 'slack', 'smtp', 'sms_http'],
     index: true,
   })
   provider!: IntegrationProvider;
 
+  /**
+   * Unique kebab-case key API callers use to pick an Email or SMS
+   * Integration (`"integration": "school-a-smtp"`). Null for chat.
+   */
+  @Prop({ type: String, default: null, trim: true, lowercase: true })
+  key!: string | null;
+
+  /**
+   * AES-256-GCM. Chat: the webhook URL. Email / SMS: JSON of the secrets
+   * (SmtpCredentials / SmsGatewayCredentials).
+   */
   @Prop({ required: true })
   credentialsEncrypted!: string;
 
@@ -43,3 +54,9 @@ export class Integration {
 }
 
 export const IntegrationSchema = SchemaFactory.createForClass(Integration);
+
+// Unique only among Integrations that have a key (Email / SMS).
+IntegrationSchema.index(
+  { key: 1 },
+  { unique: true, partialFilterExpression: { key: { $type: 'string' } } },
+);

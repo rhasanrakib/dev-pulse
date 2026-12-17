@@ -21,13 +21,24 @@ import {
  * ADR 0001 audit: after real fan-out, retry exhaustion and unrecoverable
  * failures, no Notification content survives anywhere — MongoDB holds only
  * configuration, and BullMQ jobs are pruned from Redis immediately.
+ * `messages` is the email and SMS log (ADR 0005); it must never hold a
+ * Notification either, which (b) checks. The deployment collections
+ * (ssh_keys, servers, services, deployments, nginx_sites, certificates)
+ * are configuration plus the deployment log of ADR 0006.
  */
 const ALLOWED_COLLECTIONS = [
   'admin_users',
+  'certificates',
+  'deployments',
   'integrations',
+  'messages',
+  'nginx_sites',
   'notification_routes',
   'notification_types',
   'projects',
+  'servers',
+  'services',
+  'ssh_keys',
 ];
 const SLUG = 'e2e-no-storage';
 const PREFIX = 'E2E NoStorage ';
@@ -165,7 +176,7 @@ describe('Mandatory no-storage audit (E2E)', () => {
     expect(webhook.receivedAt('/gone')).toHaveLength(1);
   });
 
-  it('(a) MongoDB contains only the five allowed collections', async () => {
+  it('(a) MongoDB contains only the allowed collections', async () => {
     const names = (await connection.db!.listCollections().toArray())
       .map((c) => c.name)
       .filter((n) => !n.startsWith('system.'))

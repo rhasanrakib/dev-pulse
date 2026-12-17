@@ -1,0 +1,69 @@
+<div class="cols cols-main">
+  <div class="stack">
+    <section class="panel" id="current-deployment">
+      <div class="panel-head"><h2>Running now</h2></div>
+      <% if (!current) { %>
+        <div class="panel-body"><p class="sm muted">Nothing deployed yet. Press Deploy to build <code><%= service.repo.branch %></code> and start it on <%= service.runServerIds.length === 1 ? 'its run server' : 'its run servers' %>.</p></div>
+      <% } else { %>
+        <div class="panel-body">
+          <dl class="kv">
+            <div><dt>Commit</dt><dd><% if (current.commit && current.commit.sha) { %><span class="ident"><%= current.commit.sha.slice(0, 7) %></span> <%= current.commit.message || '' %><% } else { %>—<% } %></dd></div>
+            <div><dt>Image</dt><dd class="mono sm"><%= current.imageTag %></dd></div>
+            <div><dt>Deployed</dt><dd class="num"><%= current.finishedAt ? new Date(current.finishedAt).toLocaleString() : '—' %></dd></div>
+            <div><dt>By</dt><dd><%= current.triggeredBy %><%= current.trigger === 'webhook' ? ' (push)' : current.trigger === 'rollback' ? ' (rollback)' : '' %></dd></div>
+          </dl>
+        </div>
+      <% } %>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Recent deployments</h2><a class="link" href="/admin/services/<%= service._id %>?tab=deployments">All</a></div>
+      <%- include('_deployment-rows', { rows: deployments.slice(0, 6), showActions: false }) %>
+    </section>
+  </div>
+
+  <aside class="stack">
+    <section class="panel">
+      <div class="panel-head"><h2>Runs on</h2></div>
+      <ul class="list" id="run-servers">
+        <% service.runServerIds.forEach(function(id) { var sv = serversById[id.toString()]; %>
+          <li>
+            <% if (sv) { %><a href="/admin/servers/<%= sv._id %>" class="name"><%= sv.name %></a><%- include('../../servers/_status', { server: sv }) %><% } else { %><span class="muted">Deleted server</span><% } %>
+          </li>
+        <% }); %>
+      </ul>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Build</h2></div>
+      <div class="panel-body">
+        <% var bs = serversById[service.build.serverId.toString()]; %>
+        <dl class="kv kv-1">
+          <div><dt>Build server</dt><dd><% if (bs) { %><a href="/admin/servers/<%= bs._id %>"><%= bs.name %></a><% } else { %>Deleted<% } %></dd></div>
+          <div><dt>Dockerfile</dt><dd class="mono sm"><%= service.build.dockerfile %></dd></div>
+          <div><dt>Context</dt><dd class="mono sm"><%= service.build.context %></dd></div>
+          <% if (service.extraRepos.length) { %><div><dt>Extra repos</dt><dd><%= service.extraRepos.length %></dd></div><% } %>
+        </dl>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Domains</h2><a class="link" href="/admin/nginx/new?serviceId=<%= service._id %>">Add nginx site</a></div>
+      <% if (service.domains.length === 0) { %>
+        <div class="panel-body"><p class="sm muted">None set. Add them in Settings to prefill nginx templates.</p></div>
+      <% } else { %>
+        <ul class="list">
+          <% service.domains.forEach(function(d) { %><li><a href="https://<%= d %>" target="_blank" rel="noopener noreferrer"><%= d %></a><% if (service.appPort) { %><span class="ident">→ 127.0.0.1:<%= service.appPort %></span><% } %></li><% }); %>
+        </ul>
+      <% } %>
+      <% if (nginxSites.length) { %>
+        <ul class="list" id="service-nginx-sites">
+          <% nginxSites.forEach(function(ns) { var sv = serversById[ns.serverId.toString()]; %>
+            <li>
+              <span class="cell-stack"><a href="/admin/nginx/sites/<%= ns._id %>" class="name"><%= ns.name %></a><span class="xs muted"><%= sv ? sv.name : 'nginx' %> · <%= ns.dir.replace('/etc/nginx/', '') %></span></span>
+              <%- include('../../../partials/status', { tone: ns.enabled ? 'is-live' : 'is-off', text: ns.enabled ? 'Enabled' : 'Disabled' }) %>
+            </li>
+          <% }); %>
+        </ul>
+      <% } %>
+    </section>
+  </aside>
+</div>

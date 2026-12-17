@@ -54,26 +54,24 @@ export async function sendJsonWebhook(
       signal,
     });
   } catch (err: any) {
-    const timedOut =
-      signal.aborted ||
-      err?.name === 'TimeoutError' ||
-      err?.name === 'AbortError';
-    const code = err?.cause?.code || err?.code;
-    return {
-      outcome: 'transient',
-      success: false,
-      retryable: true,
-      error: timedOut
-        ? `Provider request timed out after ${timeoutMs}ms`
-        : `Network error contacting provider${code && /^[A-Z_]+$/.test(code) ? ` (${code})` : ''}`,
-    };
+    return networkFailure(err, signal, timeoutMs);
   }
 
   // We never read the provider's response body; release the socket.
   await response.body?.cancel().catch(() => undefined);
 
-  const status = response.status;
+  return classifyHttpStatus(response.status, response.headers);
+}
 
+/**
+ * Classifies a provider's HTTP status: 2xx success, 429 rate limited (with
+ * capped `Retry-After`), 5xx transient, anything else permanent (redirects
+ * are never followed).
+ */
+export function classifyHttpStatus(
+  status: number,
+  headers: Pick<Headers, 'get'>,
+): ProviderSendResult {
   if (status >= 200 && status < 300) {
     return {
       outcome: 'success',
@@ -85,8 +83,7 @@ export async function sendJsonWebhook(
 
   if (status === 429) {
     const retryAfterSeconds = parseRetryAfterSeconds(
-      response.headers.get('retry-after') ??
-        response.headers.get('x-ratelimit-reset-after'),
+      headers.get('retry-after') ?? headers.get('x-ratelimit-reset-after'),
     );
     return {
       outcome: 'rate_limited',
@@ -115,5 +112,24 @@ export async function sendJsonWebhook(
     retryable: false,
     statusCode: status,
     error: `Provider rejected the request (HTTP ${status})`,
+  };
+}
+
+/** Sanitised result for a fetch that threw (network error or timeout). */
+export function networkFailure(
+  err: any,
+  signal: AbortSignal,
+  timeoutMs: number,
+): ProviderSendResult {
+  const timedOut =
+    signal.aborted || err?.name === 'TimeoutError' || err?.name === 'AbortError';
+  const code = err?.cause?.code || err?.code;
+  return {
+    outcome: 'transient',
+    success: false,
+    retryable: true,
+    error: timedOut
+      ? `Provider request timed out after ${timeoutMs}ms`
+      : `Network error contacting provider${code && /^[A-Z_]+$/.test(code) ? ` (${code})` : ''}`,
   };
 }

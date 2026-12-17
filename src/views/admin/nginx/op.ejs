@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start') %>
+
+  <header class="page-header">
+    <div>
+      <ol class="crumbs"><li><a href="/admin/nginx">Nginx</a></li><li><a href="/admin/nginx?serverId=<%= op.serverId %>"><%= op.serverName %></a></li><li aria-current="page">certbot</li></ol>
+      <div class="page-title">
+        <h1><%= op.title %></h1>
+        <%- include('../../partials/status', {
+          tone: { running: 'is-warn', succeeded: 'is-live', failed: 'is-error' }[op.status],
+          text: { running: 'Running', succeeded: 'Succeeded', failed: 'Failed' }[op.status],
+          pill: true, id: 'op-status'
+        }) %>
+      </div>
+      <p class="page-meta"><span><%= op.serverName %></span><span>Started <%= new Date(op.startedAt).toLocaleString() %> by <%= op.by %></span></p>
+    </div>
+    <div class="page-actions">
+      <a href="/admin/nginx?serverId=<%= op.serverId %>" class="btn"><%- include('../../partials/icon', { name: 'nginx', size: 14 }) %>Back to nginx</a>
+    </div>
+  </header>
+
+  <section class="panel">
+    <%- include('../../partials/log-viewer', { id: 'op-log', src: '/admin/nginx/ops/' + op.id + '/stream', follow: true, empty: 'Waiting for output…', reloadOnEnd: op.status === 'running' }) %>
+  </section>
+
+  <%- include('../../partials/shell-end') %>
+  <script src="/js/log-stream.js"></script>
+</body>
+</html>

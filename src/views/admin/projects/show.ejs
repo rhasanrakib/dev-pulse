@@ -178,6 +178,101 @@
           <% } %>
         </div>
       </section>
+
+      <!-- Email & SMS -->
+      <section class="panel" id="messaging">
+        <div class="panel-head">
+          <h2>Email &amp; SMS</h2>
+          <a class="link" href="/admin/messages?projectId=<%= project._id %>">Message log</a>
+        </div>
+        <% if (messaging.email.length === 0 && messaging.sms.length === 0) { %>
+          <div class="empty">
+            <span class="empty-title">No Email or SMS Integrations</span>
+            <p>Add an Email (SMTP) or SMS gateway Integration and assign it to this Project. Then it can send through <code>/api/v1/emails</code> and <code>/api/v1/sms</code>.</p>
+            <a href="/admin/integrations/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add an Integration</a>
+          </div>
+        <% } else { %>
+          <form action="/admin/projects/<%= project._id %>/messaging-defaults" method="POST" class="panel-body form" id="messaging-defaults">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <p class="sm text-2">A request that names no <code>integration</code> goes through the default. Name a key to pick another, e.g. a school's own SMTP.</p>
+            <div class="field-row">
+              <div class="field">
+                <label for="defaultEmailIntegrationId" class="label">Default Email</label>
+                <select class="select" id="defaultEmailIntegrationId" name="defaultEmailIntegrationId" <%= messaging.email.length === 0 ? 'disabled' : '' %>>
+                  <option value="">None (requests must name one)</option>
+                  <% messaging.email.forEach(function (i) { %>
+                    <option value="<%= i._id %>" <%= project.defaultEmailIntegrationId && project.defaultEmailIntegrationId.toString() === i._id.toString() ? 'selected' : '' %>><%= i.key %> (<%= i.name %>)<%= i.enabled ? '' : ' — disabled' %></option>
+                  <% }); %>
+                </select>
+              </div>
+              <div class="field">
+                <label for="defaultSmsIntegrationId" class="label">Default SMS</label>
+                <select class="select" id="defaultSmsIntegrationId" name="defaultSmsIntegrationId" <%= messaging.sms.length === 0 ? 'disabled' : '' %>>
+                  <option value="">None (requests must name one)</option>
+                  <% messaging.sms.forEach(function (i) { %>
+                    <option value="<%= i._id %>" <%= project.defaultSmsIntegrationId && project.defaultSmsIntegrationId.toString() === i._id.toString() ? 'selected' : '' %>><%= i.key %> (<%= i.name %>)<%= i.enabled ? '' : ' — disabled' %></option>
+                  <% }); %>
+                </select>
+              </div>
+            </div>
+            <div class="row">
+              <button type="submit" class="btn">Save defaults</button>
+              <a href="/admin/messages/new?channel=email&amp;projectId=<%= project._id %>" class="btn btn-ghost">Send email</a>
+              <a href="/admin/messages/new?channel=sms&amp;projectId=<%= project._id %>" class="btn btn-ghost">Send SMS</a>
+            </div>
+          </form>
+          <div class="panel-section panel-body">
+            <% if (messaging.email.length) { %>
+              <div class="snippet" id="curl-email">
+                <div class="snippet-head">
+                  <span class="row"><code>POST /api/v1/emails</code><span class="muted">to, cc, bcc and base64 attachments</span></span>
+                  <button type="button" class="btn btn-sm" data-copy-target="#curl-code-email"><%- include('../../partials/icon', { name: 'copy', size: 14 }) %><span>Copy</span></button>
+                </div>
+                <pre class="code"><code id="curl-code-email"><%= emailCurl %></code></pre>
+              </div>
+            <% } %>
+            <% if (messaging.sms.length) { %>
+              <div class="snippet" id="curl-sms">
+                <div class="snippet-head">
+                  <span class="row"><code>POST /api/v1/sms</code><span class="muted">E.164 numbers, one Message each</span></span>
+                  <button type="button" class="btn btn-sm" data-copy-target="#curl-code-sms"><%- include('../../partials/icon', { name: 'copy', size: 14 }) %><span>Copy</span></button>
+                </div>
+                <pre class="code"><code id="curl-code-sms"><%= smsCurl %></code></pre>
+              </div>
+            <% } %>
+            <p class="xs muted">Each response has a <code>messageId</code>; <code>GET /api/v1/messages/&lt;id&gt;</code> returns its status.</p>
+          </div>
+        <% } %>
+      </section>
+
+      <!-- Services -->
+      <section class="panel" id="services">
+        <div class="panel-head">
+          <h2>Services</h2>
+          <a href="/admin/services/new?projectId=<%= project._id %>" class="btn btn-sm"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>New Service</a>
+        </div>
+        <% if (services.length === 0) { %>
+          <div class="panel-body"><p class="sm muted" id="project-services">No Services yet. A Service is an app Dev Pulse builds from a repo and runs on your servers with Docker Compose.</p></div>
+        <% } else { %>
+          <ul class="list" id="project-services">
+            <% services.forEach(function(s) { %>
+              <li>
+                <span class="cell-stack">
+                  <a href="/admin/services/<%= s._id %>" class="name"><%= s.name %></a>
+                  <span class="ident"><%= s.repo.branch %><%= s.domains && s.domains.length ? ' · ' + s.domains[0] : '' %></span>
+                </span>
+                <span class="row">
+                  <% if (s.latest) { %><a href="/admin/deployments/<%= s.latest.id %>"><%- include('../../partials/deployment-status', { status: s.latest.status }) %></a><% } else { %><span class="status is-off">Never deployed</span><% } %>
+                  <form action="/admin/services/<%= s._id %>/deploy" method="POST" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit" class="btn btn-sm">Deploy</button>
+                  </form>
+                </span>
+              </li>
+            <% }); %>
+          </ul>
+        <% } %>
+      </section>
     </div>
 
     <aside class="stack">
@@ -266,7 +361,7 @@
         <div class="action-row">
           <div>
             <h3>Delete this Project</h3>
-            <p>Removes it with its Notification Types and Routes. This cannot be undone.</p>
+            <p>Removes it with its Notification Types, Routes and Message log. A Project with Services can't be deleted until they are. This cannot be undone.</p>
           </div>
           <button type="button" class="btn btn-danger btn-sm" data-dialog-open="#deleteProjectModal">Delete Project</button>
         </div>

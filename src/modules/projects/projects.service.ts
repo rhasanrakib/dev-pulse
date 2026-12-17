@@ -24,6 +24,7 @@ import {
 } from '../../common/methods/api-key.util';
 import { parseAllowedIps, isValidIpOrCidr } from '../../common/methods/ip-matcher';
 import { RouteStore } from '../routing/route-store.service';
+import { Message, MessageDocument } from '../messages/schemas/message.schema';
 import type { CachedProjectAuth } from './interfaces/cached-project-auth.interface';
 
 function toCachedProjectAuth(project: ProjectDocument): CachedProjectAuth {
@@ -47,6 +48,8 @@ export class ProjectsService {
     private readonly notificationTypeModel: Model<NotificationTypeDocument>,
     @InjectModel(Integration.name)
     private readonly integrationModel: Model<IntegrationDocument>,
+    @InjectModel(Message.name)
+    private readonly messageModel: Model<MessageDocument>,
     private readonly config: AppConfigService,
     private readonly cache: ConfigCacheService,
     private readonly routeStore: RouteStore,
@@ -81,6 +84,46 @@ export class ProjectsService {
 
   async findById(id: string): Promise<ProjectDocument | null> {
     return this.projectModel.findById(id).exec();
+  }
+
+  /** Email and SMS Integrations assigned to the Project, by key. */
+  async findMessagingIntegrations(
+    projectId: string,
+  ): Promise<{ email: IntegrationDocument[]; sms: IntegrationDocument[] }> {
+    const docs = await this.integrationModel
+      .find({ projectIds: new Types.ObjectId(projectId), provider: { $in: ['smtp', 'sms_http'] } })
+      .sort({ key: 1 })
+      .exec();
+    return {
+      email: docs.filter((d) => d.provider === 'smtp'),
+      sms: docs.filter((d) => d.provider === 'sms_http'),
+    };
+  }
+
+  /**
+   * Sets the Integrations used when an email / SMS request names none. An
+   * empty value clears it. Each must be assigned to the Project and of the
+   * right channel.
+   */
+  async setMessagingDefaults(
+    projectId: string,
+    input: { email?: string; sms?: string },
+  ): Promise<ProjectDocument> {
+    const project = await this.projectModel.findById(projectId).exec();
+    if (!project) throw new NotFoundException('Project not found');
+    const assigned = await this.findMessagingIntegrations(projectId);
+
+    const pick = (value: string | undefined, list: IntegrationDocument[], label: string) => {
+      const id = (value ?? '').trim();
+      if (!id) return null;
+      const match = list.find((d) => d._id.toString() === id);
+      if (!match) throw new BadRequestException(`Choose one of this Project's ${label} Integrations`);
+      return match._id as Types.ObjectId;
+    };
+    project.defaultEmailIntegrationId = pick(input.email, assigned.email, 'Email');
+    project.defaultSmsIntegrationId = pick(input.sms, assigned.sms, 'SMS');
+    await project.save();
+    return project;
   }
 
   async findByIdCached(id: string): Promise<CachedProjectAuth | null> {
@@ -327,10 +370,40 @@ export class ProjectsService {
     return { project, rawApiKey: generated.apiKey };
   }
 
+  /** The Project's Services with their latest Deployment, for its page. */
+  async findServicesSummary(projectId: string) {
+    const oid = new Types.ObjectId(projectId);
+    const db = this.projectModel.db;
+    const services = await db
+      .collection('services')
+      .find({ projectId: oid }, { projection: { name: 1, slug: 1, repo: 1, domains: 1, runServerIds: 1 } })
+      .sort({ name: 1 })
+      .toArray();
+    const latest = await db
+      .collection('deployments')
+      .aggregate([
+        { $match: { serviceId: { $in: services.map((s) => s._id) } } },
+        { $sort: { createdAt: -1 } },
+        { $group: { _id: '$serviceId', id: { $first: '$_id' }, status: { $first: '$status' }, createdAt: { $first: '$createdAt' } } },
+      ])
+      .toArray();
+    const byService = new Map(latest.map((l) => [l._id.toString(), l]));
+    return services.map((s) => ({ ...s, latest: byService.get(s._id.toString()) ?? null }));
+  }
+
   async delete(id: string): Promise<boolean> {
     const project = await this.projectModel.findById(id);
     if (!project) {
       return false;
+    }
+    // Services run on real servers; deleting them is a deliberate, separate step
+    const serviceCount = await this.projectModel.db
+      .collection('services')
+      .countDocuments({ projectId: project._id });
+    if (serviceCount > 0) {
+      throw new ConflictException(
+        `Delete its ${serviceCount} ${serviceCount === 1 ? 'Service' : 'Services'} first (stop them if they are running).`,
+      );
     }
 
     const oldKeyId = project.apiKeyId;
@@ -354,6 +427,8 @@ export class ProjectsService {
     await this.notificationTypeModel
       .deleteMany({ projectId: projectObjectId })
       .exec();
+    // The Message log holds recipients and bodies: it goes with the Project.
+    await this.messageModel.deleteMany({ projectId: projectObjectId }).exec();
     // Integrations are shared, so they are unassigned rather than deleted.
     await this.integrationModel
       .updateMany(

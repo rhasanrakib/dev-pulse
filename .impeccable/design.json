@@ -1,0 +1,632 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-17T06:20:57+00:00",
+  "title": "Design System: Dev Pulse",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "#f9fafb",
+        "tonalRamp": [
+          "#111827",
+          "#1f2937",
+          "#374151",
+          "#4b5563",
+          "#6b7280",
+          "#9ca3af",
+          "#e5e7eb",
+          "#f9fafb"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#111827",
+          "#1f2937",
+          "#374151",
+          "#4b5563",
+          "#6b7280",
+          "#9ca3af",
+          "#e5e7eb",
+          "#f9fafb"
+        ]
+      },
+      "surface-sunken": {
+        "role": "neutral",
+        "displayName": "Surface Sunken",
+        "canonical": "#f3f4f6",
+        "tonalRamp": [
+          "#111827",
+          "#1f2937",
+          "#374151",
+          "#4b5563",
+          "#6b7280",
+          "#9ca3af",
+          "#e5e7eb",
+          "#f9fafb"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Border",
+        "canonical": "#e5e7eb",
+        "tonalRamp": [
+          "#111827",
+          "#1f2937",
+          "#374151",
+          "#4b5563",
+          "#6b7280",
+          "#9ca3af",
+          "#e5e7eb",
+          "#f9fafb"
+        ]
+      },
+      "border-strong": {
+        "role": "neutral",
+        "displayName": "Border Strong",
+        "canonical": "#d1d5db",
+        "tonalRamp": [
+          "#111827",
+          "#1f2937",
+          "#374151",
+          "#4b5563",
+          "#6b7280",
+          "#9ca3af",
+          "#e5e7eb",
+          "#f9fafb"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#111827",
+        "tonalRamp": [
+          "#111827",
+          "#1f2937",
+          "#374151",
+          "#4b5563",
+          "#6b7280",
+          "#9ca3af",
+          "#e5e7eb",
+          "#f9fafb"
+        ]
+      },
+      "ink-secondary": {
+        "role": "neutral",
+        "displayName": "Ink Secondary",
+        "canonical": "#4b5563",
+        "tonalRamp": [
+          "#111827",
+          "#1f2937",
+          "#374151",
+          "#4b5563",
+          "#6b7280",
+          "#9ca3af",
+          "#e5e7eb",
+          "#f9fafb"
+        ]
+      },
+      "ink-tertiary": {
+        "role": "neutral",
+        "displayName": "Ink Tertiary",
+        "canonical": "#6b7280",
+        "tonalRamp": [
+          "#111827",
+          "#1f2937",
+          "#374151",
+          "#4b5563",
+          "#6b7280",
+          "#9ca3af",
+          "#e5e7eb",
+          "#f9fafb"
+        ]
+      },
+      "signal-blue": {
+        "role": "primary",
+        "displayName": "Signal Blue",
+        "canonical": "#2563eb",
+        "tonalRamp": [
+          "#172554",
+          "#1e3a8a",
+          "#1d4ed8",
+          "#2563eb",
+          "#60a5fa",
+          "#bfdbfe",
+          "#dbeafe",
+          "#eff6ff"
+        ]
+      },
+      "signal-blue-deep": {
+        "role": "primary",
+        "displayName": "Signal Blue Deep",
+        "canonical": "#1d4ed8",
+        "tonalRamp": [
+          "#172554",
+          "#1e3a8a",
+          "#1d4ed8",
+          "#2563eb",
+          "#60a5fa",
+          "#bfdbfe",
+          "#dbeafe",
+          "#eff6ff"
+        ]
+      },
+      "signal-blue-wash": {
+        "role": "primary",
+        "displayName": "Signal Blue Wash",
+        "canonical": "#eff6ff",
+        "tonalRamp": [
+          "#172554",
+          "#1e3a8a",
+          "#1d4ed8",
+          "#2563eb",
+          "#60a5fa",
+          "#bfdbfe",
+          "#dbeafe",
+          "#eff6ff"
+        ]
+      },
+      "signal-blue-edge": {
+        "role": "primary",
+        "displayName": "Signal Blue Edge",
+        "canonical": "#bfdbfe",
+        "tonalRamp": [
+          "#172554",
+          "#1e3a8a",
+          "#1d4ed8",
+          "#2563eb",
+          "#60a5fa",
+          "#bfdbfe",
+          "#dbeafe",
+          "#eff6ff"
+        ]
+      },
+      "live-green": {
+        "role": "status",
+        "displayName": "Live Green",
+        "canonical": "#16a34a",
+        "tonalRamp": [
+          "#052e16",
+          "#14532d",
+          "#15803d",
+          "#16a34a",
+          "#4ade80",
+          "#bbf7d0",
+          "#dcfce7",
+          "#f0fdf4"
+        ]
+      },
+      "live-green-text": {
+        "role": "status",
+        "displayName": "Live Green Text",
+        "canonical": "#15803d",
+        "tonalRamp": [
+          "#052e16",
+          "#14532d",
+          "#15803d",
+          "#16a34a",
+          "#4ade80",
+          "#bbf7d0",
+          "#dcfce7",
+          "#f0fdf4"
+        ]
+      },
+      "live-green-wash": {
+        "role": "status",
+        "displayName": "Live Green Wash",
+        "canonical": "#f0fdf4",
+        "tonalRamp": [
+          "#052e16",
+          "#14532d",
+          "#15803d",
+          "#16a34a",
+          "#4ade80",
+          "#bbf7d0",
+          "#dcfce7",
+          "#f0fdf4"
+        ]
+      },
+      "live-green-edge": {
+        "role": "status",
+        "displayName": "Live Green Edge",
+        "canonical": "#bbf7d0",
+        "tonalRamp": [
+          "#052e16",
+          "#14532d",
+          "#15803d",
+          "#16a34a",
+          "#4ade80",
+          "#bbf7d0",
+          "#dcfce7",
+          "#f0fdf4"
+        ]
+      },
+      "caution-amber": {
+        "role": "status",
+        "displayName": "Caution Amber",
+        "canonical": "#d97706",
+        "tonalRamp": [
+          "#451a03",
+          "#78350f",
+          "#b45309",
+          "#d97706",
+          "#fbbf24",
+          "#fde68a",
+          "#fef3c7",
+          "#fffbeb"
+        ]
+      },
+      "caution-amber-text": {
+        "role": "status",
+        "displayName": "Caution Amber Text",
+        "canonical": "#b45309",
+        "tonalRamp": [
+          "#451a03",
+          "#78350f",
+          "#b45309",
+          "#d97706",
+          "#fbbf24",
+          "#fde68a",
+          "#fef3c7",
+          "#fffbeb"
+        ]
+      },
+      "caution-amber-wash": {
+        "role": "status",
+        "displayName": "Caution Amber Wash",
+        "canonical": "#fffbeb",
+        "tonalRamp": [
+          "#451a03",
+          "#78350f",
+          "#b45309",
+          "#d97706",
+          "#fbbf24",
+          "#fde68a",
+          "#fef3c7",
+          "#fffbeb"
+        ]
+      },
+      "caution-amber-edge": {
+        "role": "status",
+        "displayName": "Caution Amber Edge",
+        "canonical": "#fde68a",
+        "tonalRamp": [
+          "#451a03",
+          "#78350f",
+          "#b45309",
+          "#d97706",
+          "#fbbf24",
+          "#fde68a",
+          "#fef3c7",
+          "#fffbeb"
+        ]
+      },
+      "fault-red": {
+        "role": "status",
+        "displayName": "Fault Red",
+        "canonical": "#dc2626",
+        "tonalRamp": [
+          "#450a0a",
+          "#7f1d1d",
+          "#b91c1c",
+          "#dc2626",
+          "#f87171",
+          "#fecaca",
+          "#fee2e2",
+          "#fef2f2"
+        ]
+      },
+      "fault-red-text": {
+        "role": "status",
+        "displayName": "Fault Red Text",
+        "canonical": "#b91c1c",
+        "tonalRamp": [
+          "#450a0a",
+          "#7f1d1d",
+          "#b91c1c",
+          "#dc2626",
+          "#f87171",
+          "#fecaca",
+          "#fee2e2",
+          "#fef2f2"
+        ]
+      },
+      "fault-red-wash": {
+        "role": "status",
+        "displayName": "Fault Red Wash",
+        "canonical": "#fef2f2",
+        "tonalRamp": [
+          "#450a0a",
+          "#7f1d1d",
+          "#b91c1c",
+          "#dc2626",
+          "#f87171",
+          "#fecaca",
+          "#fee2e2",
+          "#fef2f2"
+        ]
+      },
+      "fault-red-edge": {
+        "role": "status",
+        "displayName": "Fault Red Edge",
+        "canonical": "#fecaca",
+        "tonalRamp": [
+          "#450a0a",
+          "#7f1d1d",
+          "#b91c1c",
+          "#dc2626",
+          "#f87171",
+          "#fecaca",
+          "#fee2e2",
+          "#fef2f2"
+        ]
+      },
+      "off-grey": {
+        "role": "status",
+        "displayName": "Off Grey",
+        "canonical": "#9ca3af",
+        "tonalRamp": [
+          "#111827",
+          "#1f2937",
+          "#374151",
+          "#4b5563",
+          "#6b7280",
+          "#9ca3af",
+          "#e5e7eb",
+          "#f9fafb"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Stat panel values only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page h1 and login title."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Panel headings; dialog headings at 16px."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default text."
+      },
+      "body-sm": {
+        "displayName": "Body Small",
+        "purpose": "Descriptions, buttons, inputs, labels, status words, table cells."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Table headers, key/value terms, tags, pills, help text."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "API keys, key IDs, slugs, webhook URLs, curl and code only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "dialog",
+        "value": "0 20px 40px -12px rgb(17 24 39 / 0.25), 0 2px 6px rgb(17 24 39 / 0.08)",
+        "purpose": "The only resting shadow; modal dialogs."
+      },
+      {
+        "name": "stat-hover",
+        "value": "0 1px 2px rgb(17 24 39 / 0.06)",
+        "purpose": "Hover-only lift on linked stat panels."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 2px #ffffff, 0 0 0 4px #2563eb",
+        "purpose": "Every :focus-visible."
+      },
+      {
+        "name": "input-focus",
+        "value": "0 0 0 3px rgb(37 99 235 / 0.15)",
+        "purpose": "Input focus halo with blue border."
+      },
+      {
+        "name": "dialog-backdrop",
+        "value": "rgb(17 24 39 / 0.4)",
+        "purpose": "::backdrop fill behind dialogs."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "House ease for all transitions."
+      },
+      {
+        "name": "duration-control",
+        "value": "150ms",
+        "purpose": "Buttons, nav, inputs, switches."
+      },
+      {
+        "name": "duration-dialog",
+        "value": "180ms",
+        "purpose": "Dialog rise-and-fade (translateY 6px, scale 0.98)."
+      },
+      {
+        "name": "duration-lane",
+        "value": "400ms",
+        "purpose": "Queue lane fill width."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0.01ms",
+        "purpose": "All animation and transition under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "lg",
+        "value": "1100px",
+        "note": "max-width: rail stacks, stats 2-up, queue grid 3-up"
+      },
+      {
+        "name": "md",
+        "value": "860px",
+        "note": "max-width: sidebar becomes top bar, forms stack"
+      },
+      {
+        "name": "sm",
+        "value": "520px",
+        "note": "max-width: .hide-sm columns hidden, matrix narrows"
+      }
+    ],
+    "knownGaps": [
+      "**Dashboard at 1440px:** the lower area leaves empty space. A possible Integrations health panel is pending product approval.",
+      "**Dates:** only absolute dates are shown. Relative time with the absolute date in `title` is a candidate pattern.",
+      "**Notification Types table on mobile:** it scrolls horizontally with no affordance. A stacked-rows pattern is a candidate."
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one primary action in a region.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Create Project</button>",
+      "css": ":host{--bg:#f9fafb;--surface:#fff;--surface-sunken:#f3f4f6;--border:#e5e7eb;--border-strong:#d1d5db;--text:#111827;--text-2:#4b5563;--text-3:#6b7280;--accent:#2563eb;--accent-hover:#1d4ed8;--accent-text:#1d4ed8;--accent-subtle:#eff6ff;--accent-border:#bfdbfe;--live:#16a34a;--live-text:#15803d;--live-bg:#f0fdf4;--live-border:#bbf7d0;--warn:#d97706;--warn-text:#b45309;--warn-bg:#fffbeb;--warn-border:#fde68a;--error:#dc2626;--error-text:#b91c1c;--error-bg:#fef2f2;--error-border:#fecaca;--off:#9ca3af;--ease:cubic-bezier(0.16,1,0.3,1);--ring:0 0 0 2px #fff,0 0 0 4px #2563eb;font-family:Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:14px;color:var(--text);} .ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 14px;font:inherit;font-size:13px;font-weight:500;line-height:1;border-radius:6px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);cursor:pointer;transition:background-color 150ms var(--ease),border-color 150ms var(--ease),color 150ms var(--ease);} .ds-btn:hover{background:var(--surface-sunken);} .ds-btn:active{transform:translateY(0.5px);} .ds-btn:focus-visible{outline:none;box-shadow:var(--ring);} .ds-btn-primary{background:var(--accent);border-color:var(--accent);color:#fff;} .ds-btn-primary:hover{background:var(--accent-hover);border-color:var(--accent-hover);}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Default button for non-primary actions.",
+      "html": "<button class=\"ds-btn\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5.5\" y=\"5.5\" width=\"8\" height=\"8\" rx=\"1.5\"/><path d=\"M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2\"/></svg>Copy</button>",
+      "css": ":host{--bg:#f9fafb;--surface:#fff;--surface-sunken:#f3f4f6;--border:#e5e7eb;--border-strong:#d1d5db;--text:#111827;--text-2:#4b5563;--text-3:#6b7280;--accent:#2563eb;--accent-hover:#1d4ed8;--accent-text:#1d4ed8;--accent-subtle:#eff6ff;--accent-border:#bfdbfe;--live:#16a34a;--live-text:#15803d;--live-bg:#f0fdf4;--live-border:#bbf7d0;--warn:#d97706;--warn-text:#b45309;--warn-bg:#fffbeb;--warn-border:#fde68a;--error:#dc2626;--error-text:#b91c1c;--error-bg:#fef2f2;--error-border:#fecaca;--off:#9ca3af;--ease:cubic-bezier(0.16,1,0.3,1);--ring:0 0 0 2px #fff,0 0 0 4px #2563eb;font-family:Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:14px;color:var(--text);} .ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 14px;font:inherit;font-size:13px;font-weight:500;line-height:1;border-radius:6px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);cursor:pointer;transition:background-color 150ms var(--ease),border-color 150ms var(--ease),color 150ms var(--ease);} .ds-btn:hover{background:var(--surface-sunken);} .ds-btn:active{transform:translateY(0.5px);} .ds-btn:focus-visible{outline:none;box-shadow:var(--ring);} "
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Confirming button inside a destructive dialog only.",
+      "html": "<button class=\"ds-btn ds-btn-danger\">Delete permanently</button>",
+      "css": ":host{--bg:#f9fafb;--surface:#fff;--surface-sunken:#f3f4f6;--border:#e5e7eb;--border-strong:#d1d5db;--text:#111827;--text-2:#4b5563;--text-3:#6b7280;--accent:#2563eb;--accent-hover:#1d4ed8;--accent-text:#1d4ed8;--accent-subtle:#eff6ff;--accent-border:#bfdbfe;--live:#16a34a;--live-text:#15803d;--live-bg:#f0fdf4;--live-border:#bbf7d0;--warn:#d97706;--warn-text:#b45309;--warn-bg:#fffbeb;--warn-border:#fde68a;--error:#dc2626;--error-text:#b91c1c;--error-bg:#fef2f2;--error-border:#fecaca;--off:#9ca3af;--ease:cubic-bezier(0.16,1,0.3,1);--ring:0 0 0 2px #fff,0 0 0 4px #2563eb;font-family:Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:14px;color:var(--text);} .ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 14px;font:inherit;font-size:13px;font-weight:500;line-height:1;border-radius:6px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);cursor:pointer;transition:background-color 150ms var(--ease),border-color 150ms var(--ease),color 150ms var(--ease);} .ds-btn:hover{background:var(--surface-sunken);} .ds-btn:active{transform:translateY(0.5px);} .ds-btn:focus-visible{outline:none;box-shadow:var(--ring);} .ds-btn-danger{background:var(--error);border-color:var(--error);color:#fff;} .ds-btn-danger:hover{background:var(--error-text);border-color:var(--error-text);}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Cancel, row actions and dismiss.",
+      "html": "<button class=\"ds-btn ds-btn-ghost\">Cancel</button>",
+      "css": ":host{--bg:#f9fafb;--surface:#fff;--surface-sunken:#f3f4f6;--border:#e5e7eb;--border-strong:#d1d5db;--text:#111827;--text-2:#4b5563;--text-3:#6b7280;--accent:#2563eb;--accent-hover:#1d4ed8;--accent-text:#1d4ed8;--accent-subtle:#eff6ff;--accent-border:#bfdbfe;--live:#16a34a;--live-text:#15803d;--live-bg:#f0fdf4;--live-border:#bbf7d0;--warn:#d97706;--warn-text:#b45309;--warn-bg:#fffbeb;--warn-border:#fde68a;--error:#dc2626;--error-text:#b91c1c;--error-bg:#fef2f2;--error-border:#fecaca;--off:#9ca3af;--ease:cubic-bezier(0.16,1,0.3,1);--ring:0 0 0 2px #fff,0 0 0 4px #2563eb;font-family:Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:14px;color:var(--text);} .ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 14px;font:inherit;font-size:13px;font-weight:500;line-height:1;border-radius:6px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);cursor:pointer;transition:background-color 150ms var(--ease),border-color 150ms var(--ease),color 150ms var(--ease);} .ds-btn:hover{background:var(--surface-sunken);} .ds-btn:active{transform:translateY(0.5px);} .ds-btn:focus-visible{outline:none;box-shadow:var(--ring);} .ds-btn-ghost{border-color:transparent;background:transparent;color:var(--text-2);} .ds-btn-ghost:hover{background:var(--surface-sunken);color:var(--text);}"
+    },
+    {
+      "name": "Status",
+      "kind": "chip",
+      "refersTo": "pill",
+      "description": "Dot plus word; never colour alone.",
+      "html": "<div class=\"ds-row\"><span class=\"ds-status is-live\">Enabled</span><span class=\"ds-status is-off\">Off</span><span class=\"ds-status is-warn\">Delayed</span><span class=\"ds-status is-error\">Failed</span><span class=\"ds-pill ds-status is-live\">Redis up</span></div>",
+      "css": ":host{--bg:#f9fafb;--surface:#fff;--surface-sunken:#f3f4f6;--border:#e5e7eb;--border-strong:#d1d5db;--text:#111827;--text-2:#4b5563;--text-3:#6b7280;--accent:#2563eb;--accent-hover:#1d4ed8;--accent-text:#1d4ed8;--accent-subtle:#eff6ff;--accent-border:#bfdbfe;--live:#16a34a;--live-text:#15803d;--live-bg:#f0fdf4;--live-border:#bbf7d0;--warn:#d97706;--warn-text:#b45309;--warn-bg:#fffbeb;--warn-border:#fde68a;--error:#dc2626;--error-text:#b91c1c;--error-bg:#fef2f2;--error-border:#fecaca;--off:#9ca3af;--ease:cubic-bezier(0.16,1,0.3,1);--ring:0 0 0 2px #fff,0 0 0 4px #2563eb;font-family:Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:14px;color:var(--text);} .ds-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap;} .ds-status{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--text-2);white-space:nowrap;} .ds-status::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--off);flex:none;} .ds-status.is-live{color:var(--live-text);} .ds-status.is-live::before{background:var(--live);} .ds-status.is-off::before{background:transparent;border:1.5px solid var(--off);} .ds-status.is-warn{color:var(--warn-text);} .ds-status.is-warn::before{background:var(--warn);} .ds-status.is-error{color:var(--error-text);} .ds-status.is-error::before{background:var(--error);} .ds-pill{padding:3px 10px;border-radius:999px;border:1px solid var(--live-border);background:var(--live-bg);font-size:12px;}"
+    },
+    {
+      "name": "Input Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Label, 34px input and help text.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-label\">Webhook URL<span class=\"ds-req\">*</span></span><input class=\"ds-input\" placeholder=\"https://discord.com/api/webhooks/...\"><span class=\"ds-help\">Stored encrypted.</span></label>",
+      "css": ":host{--bg:#f9fafb;--surface:#fff;--surface-sunken:#f3f4f6;--border:#e5e7eb;--border-strong:#d1d5db;--text:#111827;--text-2:#4b5563;--text-3:#6b7280;--accent:#2563eb;--accent-hover:#1d4ed8;--accent-text:#1d4ed8;--accent-subtle:#eff6ff;--accent-border:#bfdbfe;--live:#16a34a;--live-text:#15803d;--live-bg:#f0fdf4;--live-border:#bbf7d0;--warn:#d97706;--warn-text:#b45309;--warn-bg:#fffbeb;--warn-border:#fde68a;--error:#dc2626;--error-text:#b91c1c;--error-bg:#fef2f2;--error-border:#fecaca;--off:#9ca3af;--ease:cubic-bezier(0.16,1,0.3,1);--ring:0 0 0 2px #fff,0 0 0 4px #2563eb;font-family:Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:14px;color:var(--text);} .ds-field{display:flex;flex-direction:column;gap:6px;max-width:420px;} .ds-label{font-size:13px;font-weight:500;} .ds-req{color:var(--error-text);margin-left:2px;} .ds-help{font-size:12px;color:var(--text-3);} .ds-input{width:100%;min-height:34px;padding:6px 10px;font:inherit;font-size:13px;color:var(--text);background:var(--surface);border:1px solid var(--border-strong);border-radius:6px;transition:border-color 150ms var(--ease),box-shadow 150ms var(--ease);} .ds-input::placeholder{color:#9ca3af;} .ds-input:hover{border-color:#9ca3af;} .ds-input:focus,.ds-input:focus-visible{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgb(37 99 235 / 0.15);}"
+    },
+    {
+      "name": "Sidebar Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item-current",
+      "description": "Sidebar links; current page in blue wash.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\" aria-current=\"page\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2\" y=\"2\" width=\"5\" height=\"6\" rx=\"1\"/><rect x=\"9\" y=\"2\" width=\"5\" height=\"3.5\" rx=\"1\"/><rect x=\"9\" y=\"7.5\" width=\"5\" height=\"6.5\" rx=\"1\"/><rect x=\"2\" y=\"10\" width=\"5\" height=\"4\" rx=\"1\"/></svg>Overview</a><a href=\"#\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2.5 4.5 8 2l5.5 2.5v7L8 14l-5.5-2.5z\"/><path d=\"M2.5 4.5 8 7l5.5-2.5M8 7v7\"/></svg>Projects</a><a href=\"#\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2.5 4h11M2.5 8h11M2.5 12h7\"/></svg>Queue</a></nav>",
+      "css": ":host{--bg:#f9fafb;--surface:#fff;--surface-sunken:#f3f4f6;--border:#e5e7eb;--border-strong:#d1d5db;--text:#111827;--text-2:#4b5563;--text-3:#6b7280;--accent:#2563eb;--accent-hover:#1d4ed8;--accent-text:#1d4ed8;--accent-subtle:#eff6ff;--accent-border:#bfdbfe;--live:#16a34a;--live-text:#15803d;--live-bg:#f0fdf4;--live-border:#bbf7d0;--warn:#d97706;--warn-text:#b45309;--warn-bg:#fffbeb;--warn-border:#fde68a;--error:#dc2626;--error-text:#b91c1c;--error-bg:#fef2f2;--error-border:#fecaca;--off:#9ca3af;--ease:cubic-bezier(0.16,1,0.3,1);--ring:0 0 0 2px #fff,0 0 0 4px #2563eb;font-family:Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:14px;color:var(--text);} .ds-nav{display:flex;flex-direction:column;gap:2px;width:216px;padding:12px;background:var(--surface);border:1px solid var(--border);} .ds-nav a{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:6px;color:var(--text-2);font-weight:500;text-decoration:none;transition:background-color 150ms var(--ease),color 150ms var(--ease);} .ds-nav a:hover{background:var(--surface-sunken);color:var(--text);} .ds-nav a:focus-visible{outline:none;box-shadow:var(--ring);} .ds-nav a[aria-current='page']{background:var(--accent-subtle);color:var(--accent-text);}"
+    },
+    {
+      "name": "Stat Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Flat white panel with label, display value and status sub-line.",
+      "html": "<a class=\"ds-stat\" href=\"#\"><span class=\"ds-stat-label\">Integrations</span><span class=\"ds-stat-value\">12</span><span class=\"ds-stat-sub\"><span class=\"ds-status is-live\">10 enabled</span><span class=\"ds-status is-off\">2 off</span></span></a>",
+      "css": ":host{--bg:#f9fafb;--surface:#fff;--surface-sunken:#f3f4f6;--border:#e5e7eb;--border-strong:#d1d5db;--text:#111827;--text-2:#4b5563;--text-3:#6b7280;--accent:#2563eb;--accent-hover:#1d4ed8;--accent-text:#1d4ed8;--accent-subtle:#eff6ff;--accent-border:#bfdbfe;--live:#16a34a;--live-text:#15803d;--live-bg:#f0fdf4;--live-border:#bbf7d0;--warn:#d97706;--warn-text:#b45309;--warn-bg:#fffbeb;--warn-border:#fde68a;--error:#dc2626;--error-text:#b91c1c;--error-bg:#fef2f2;--error-border:#fecaca;--off:#9ca3af;--ease:cubic-bezier(0.16,1,0.3,1);--ring:0 0 0 2px #fff,0 0 0 4px #2563eb;font-family:Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:14px;color:var(--text);} .ds-stat{display:flex;flex-direction:column;gap:2px;width:240px;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--text);text-decoration:none;transition:border-color .12s ease,box-shadow .12s ease;} .ds-stat:hover{border-color:var(--border-strong);box-shadow:0 1px 2px rgb(17 24 39 / 0.06);} .ds-stat:focus-visible{outline:none;box-shadow:var(--ring);} .ds-stat-label{font-size:13px;color:var(--text-3);font-weight:500;} .ds-stat-value{font-size:28px;font-weight:600;letter-spacing:-0.02em;line-height:1.2;font-variant-numeric:tabular-nums;} .ds-stat-sub{display:flex;gap:10px;font-size:13px;} .ds-status{display:inline-flex;align-items:center;gap:6px;font-weight:500;color:var(--text-2);} .ds-status::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--off);} .ds-status.is-live{color:var(--live-text);} .ds-status.is-live::before{background:var(--live);} .ds-status.is-off::before{background:transparent;border:1.5px solid var(--off);}"
+    },
+    {
+      "name": "Routing Switch",
+      "kind": "custom",
+      "refersTo": "switch",
+      "description": "Signature Route toggle: off, on (green), on but paused (amber).",
+      "html": "<div class=\"ds-row\"><button class=\"ds-switch\" role=\"switch\" aria-checked=\"false\">Off</button><button class=\"ds-switch\" role=\"switch\" aria-checked=\"true\">On</button><button class=\"ds-switch is-paused\" role=\"switch\" aria-checked=\"true\">On</button></div>",
+      "css": ":host{--bg:#f9fafb;--surface:#fff;--surface-sunken:#f3f4f6;--border:#e5e7eb;--border-strong:#d1d5db;--text:#111827;--text-2:#4b5563;--text-3:#6b7280;--accent:#2563eb;--accent-hover:#1d4ed8;--accent-text:#1d4ed8;--accent-subtle:#eff6ff;--accent-border:#bfdbfe;--live:#16a34a;--live-text:#15803d;--live-bg:#f0fdf4;--live-border:#bbf7d0;--warn:#d97706;--warn-text:#b45309;--warn-bg:#fffbeb;--warn-border:#fde68a;--error:#dc2626;--error-text:#b91c1c;--error-bg:#fef2f2;--error-border:#fecaca;--off:#9ca3af;--ease:cubic-bezier(0.16,1,0.3,1);--ring:0 0 0 2px #fff,0 0 0 4px #2563eb;font-family:Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:14px;color:var(--text);} .ds-row{display:flex;gap:12px;} .ds-switch{display:inline-flex;align-items:center;gap:8px;height:26px;padding:0 10px 0 4px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface);font:inherit;font-size:12px;font-weight:600;color:var(--text-3);cursor:pointer;transition:background-color 150ms var(--ease),border-color 150ms var(--ease),color 150ms var(--ease);} .ds-switch::before{content:'';width:18px;height:18px;border-radius:50%;background:var(--surface-sunken);border:1px solid var(--border-strong);} .ds-switch:hover{border-color:#9ca3af;color:var(--text-2);} .ds-switch:focus-visible{outline:none;box-shadow:var(--ring);} .ds-switch:active{transform:translateY(0.5px);} .ds-switch[aria-checked='true']{background:var(--live-bg);border-color:var(--live-border);color:var(--live-text);} .ds-switch[aria-checked='true']::before{background:var(--live);border-color:var(--live);} .ds-switch.is-paused[aria-checked='true']{background:var(--warn-bg);border-color:var(--warn-border);color:var(--warn-text);} .ds-switch.is-paused[aria-checked='true']::before{background:var(--warn);border-color:var(--warn);}"
+    },
+    {
+      "name": "Queue Lane",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "Signature labelled bar lane; neutral by default, status hues by meaning.",
+      "html": "<div class=\"ds-lanes\"><div class=\"ds-lane\"><span class=\"ds-lane-name\">Waiting</span><span class=\"ds-track\"><span class=\"ds-fill\"></span></span><span class=\"ds-count\">42</span></div><div class=\"ds-lane is-error\"><span class=\"ds-lane-name\">Failed</span><span class=\"ds-track\"><span class=\"ds-fill ds-w10\"></span></span><span class=\"ds-count\">3</span></div></div>",
+      "css": ":host{--bg:#f9fafb;--surface:#fff;--surface-sunken:#f3f4f6;--border:#e5e7eb;--border-strong:#d1d5db;--text:#111827;--text-2:#4b5563;--text-3:#6b7280;--accent:#2563eb;--accent-hover:#1d4ed8;--accent-text:#1d4ed8;--accent-subtle:#eff6ff;--accent-border:#bfdbfe;--live:#16a34a;--live-text:#15803d;--live-bg:#f0fdf4;--live-border:#bbf7d0;--warn:#d97706;--warn-text:#b45309;--warn-bg:#fffbeb;--warn-border:#fde68a;--error:#dc2626;--error-text:#b91c1c;--error-bg:#fef2f2;--error-border:#fecaca;--off:#9ca3af;--ease:cubic-bezier(0.16,1,0.3,1);--ring:0 0 0 2px #fff,0 0 0 4px #2563eb;font-family:Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:14px;color:var(--text);} .ds-lanes{display:flex;flex-direction:column;gap:12px;width:360px;} .ds-lane{display:grid;grid-template-columns:96px minmax(0,1fr) 40px;align-items:center;gap:12px;font-size:13px;} .ds-lane-name{color:var(--text-2);} .ds-track{height:8px;border-radius:4px;background:var(--surface-sunken);overflow:hidden;} .ds-fill{display:block;height:100%;border-radius:4px;background:var(--text-2);width:40%;transition:width 400ms var(--ease);} .ds-w10{width:10%;} .ds-lane.is-error .ds-fill{background:var(--error);} .ds-count{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Usual, Done Right",
+    "overview": "**Creative North Star: \"The Usual, Done Right\"**\n\nDev Pulse is the category-standard admin played straight: a neutral grey ground, white bordered panels, one blue, and status that reads as a dot plus a word. It sits in the same family as the Vercel dashboard, Linear, the Stripe Dashboard and GitHub settings, and it earns its place by craft rather than by novelty. An engineer who has used any of those tools should know where everything is before reading a label.\n\nThe system is quiet so that state can be loud. Almost every surface is white on grey with hairline borders; colour appears only where it means something (the primary action, focus, the current page, and the four status hues). Density is high and the type is small (14px base) because the user is at a desk, in short focused sessions, scanning what is wired and what is in flight.\n\nIt deliberately replaces the stock Bootstrap admin it grew out of: no generic cards with drop shadows, no saturated badge soup, no top navbar stacked over a sidebar, no coloured left-border stat boxes.",
+    "keyCharacteristics": [
+      "Flat: white panels on a #f9fafb ground, 1px borders, no shadows except the dialog.",
+      "One blue for intent; green, grey, amber and red only for status.",
+      "Status is always a dot plus a word.",
+      "Geist for UI, Geist Mono only for keys, slugs, URLs and code; both self-hosted.",
+      "A fixed 240px left sidebar that collapses to a horizontal top bar under 860px.",
+      "No framework: one hand-written stylesheet (`src/public/css/app.css`) and behaviour wired through data-attributes in static JS."
+    ],
+    "rules": [
+      {
+        "name": "The One Blue Rule",
+        "body": "Blue means \"this is the action, the focus, the link or where you are\". It never encodes status, never fills a chart lane, and never decorates. A neutral quantity (the Waiting queue lane) uses Ink Secondary, not blue.",
+        "section": "colors"
+      },
+      {
+        "name": "The Four Status Hues Rule",
+        "body": "Status uses green (live), grey (off), amber (warning, delayed, paused) and red (failed, error), and nothing else. A thing that is switched on but cannot deliver is amber, never green.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Numbers Rule",
+        "body": "Every count (stats, lane counts, numeric table columns) uses tabular figures and right alignment in tables.",
+        "section": "typography"
+      },
+      {
+        "name": "The Class-Not-Style Rule",
+        "body": "The CSP forbids inline `style=` attributes, so a dynamic width is a class. Queue lane fills use the `.w-0` to `.w-100` buckets (0, 5, then steps of 10 percent), picked server-side.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat Panel Rule",
+        "body": "Panels, tables, cards and the sidebar never carry a resting shadow. If something needs to stand apart, it gets a border or a ground change.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** show every status as a dot plus a word (`.status.is-live`, `is-off`, `is-warn`, `is-error`).",
+      "**Do** keep Signal Blue (#2563eb) for primary actions, focus, links and the current nav item only.",
+      "**Do** colour a Route that is on but paused amber, with its \"paused\" note.",
+      "**Do** confirm every destructive action (delete, rotate key, revoke key) in a native `<dialog>` whose footer puts Cancel first, so it takes focus on open.",
+      "**Do** wire behaviour through data-attributes (`data-dialog-open`, `data-dialog-close`, `data-toggle-row`, `data-dismiss`, `data-snippet-tabs`) handled in `/public/js`; the CSP forbids inline scripts, `on*` attributes and `javascript:` URLs.",
+      "**Do** express dynamic sizes as classes (the `.w-*` buckets), because inline `style=` is blocked.",
+      "**Do** self-host fonts from `src/public/fonts`.",
+      "**Do** set identifiers in Geist Mono and counts in tabular figures.",
+      "**Do** show the product as \"Dev Pulse\" in the UI while internal identifiers stay `devrelay` (`devrelay-notifications`, `dr_live_`, `DEVRELAY_API_KEY`, `devrelay:config:v1:*`).",
+      "**Do** let wide tables scroll inside `.table-wrap` and hide secondary columns with `.hide-sm` under 520px."
+    ],
+    "donts": [
+      "**Don't** use colour alone to carry status.",
+      "**Don't** use blue for a status, a neutral data series or decoration.",
+      "**Don't** put a resting shadow on panels, tables or the sidebar; only the dialog has one.",
+      "**Don't** add a top navbar on top of the sidebar, coloured left-border stat boxes, or saturated badge clusters.",
+      "**Don't** load fonts or icons from a CDN, or use an icon font or emoji as an icon.",
+      "**Don't** use a JavaScript `confirm()` or an unconfirmed form for a destructive action.",
+      "**Don't** rename internal `devrelay` identifiers to match the UI name."
+    ]
+  }
+}

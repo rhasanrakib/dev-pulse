@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start') %>
+  <% var scan = server && server.nginxScan; var fixed = site.dir === '/etc/nginx/sites-enabled'; var tooLarge = site.content === null; %>
+
+  <header class="page-header">
+    <div>
+      <ol class="crumbs">
+        <li><a href="/admin/nginx">Nginx</a></li>
+        <% if (server) { %><li><a href="/admin/nginx?serverId=<%= server._id %>"><%= server.name %></a></li><% } %>
+        <li aria-current="page"><%= site.name %></li>
+      </ol>
+      <div class="page-title">
+        <h1><%= site.name %></h1>
+        <%- include('../../partials/status', { tone: site.enabled ? 'is-live' : 'is-off', text: site.enabled ? 'Enabled' : 'Disabled', pill: true, id: 'site-status' }) %>
+      </div>
+      <p class="page-meta"><span class="ident" id="site-path"><%= site.path %></span><span>Scanned <%= new Date(site.scannedAt).toLocaleString() %></span></p>
+    </div>
+    <div class="page-actions">
+      <% if (!fixed && !tooLarge) { %>
+        <form action="/admin/nginx/sites/<%= site._id %>/<%= site.enabled ? 'disable' : 'enable' %>" method="POST" class="inline-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="btn" id="toggle-site"><%= site.enabled ? 'Disable' : 'Enable' %></button>
+        </form>
+      <% } %>
+      <% if (!tooLarge) { %>
+        <button type="button" class="btn btn-danger-outline" data-dialog-open="#deleteSiteModal"><%- include('../../partials/icon', { name: 'trash', size: 14 }) %>Delete</button>
+      <% } %>
+    </div>
+  </header>
+
+  <%- include('_result', { result: result }) %>
+
+  <div class="cols cols-main">
+    <div class="stack">
+      <% if (tooLarge) { %>
+        <section class="panel">
+          <div class="panel-body">
+            <div class="callout is-info"><%- include('../../partials/icon', { name: 'info' }) %><div class="callout-body">This file is <%= Math.round(site.size / 1024) %> KB, too large to read or edit here. Change it on the server.</div></div>
+          </div>
+        </section>
+      <% } else { %>
+        <form action="/admin/nginx/sites/<%= site._id %>" method="POST" class="panel" id="site-editor">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="panel-head"><h2>File</h2><span class="xs muted mono">sha256 <%= site.sha256.slice(0, 12) %></span></div>
+          <div class="panel-body form">
+            <label for="content" class="visually-hidden">File content</label>
+            <textarea class="textarea mono code-editor" id="content" name="content" rows="26" spellcheck="false" autocomplete="off"><%= content %></textarea>
+            <div class="form-actions">
+              <span class="help">Saving backs the file up to <code>/var/backups/devpulse-nginx</code>, runs <code>nginx -t</code>, and reloads. A failed test puts the old file back. If the file changed on the server since the scan, the save is refused.</span>
+              <button type="submit" class="btn btn-primary">Save and test</button>
+            </div>
+          </div>
+        </form>
+      <% } %>
+    </div>
+
+    <aside class="stack">
+      <section class="panel">
+        <div class="panel-head"><h2>Site</h2></div>
+        <div class="panel-body">
+          <dl class="kv kv-1">
+            <div><dt>Server</dt><dd><% if (server) { %><a href="/admin/servers/<%= server._id %>"><%= server.name %></a><% } else { %>Removed<% } %></dd></div>
+            <div><dt>Domains</dt><dd class="sm" id="site-domains"><%= site.serverNames.length ? site.serverNames.join(', ') : 'None' %></dd></div>
+            <div><dt>Listens on</dt><dd class="mono sm"><%= site.listen.length ? site.listen.join(', ') : '—' %></dd></div>
+            <div><dt>Serves</dt><dd class="mono sm"><%= site.proxyPass.join(', ') || (site.redirect ? '→ ' + site.redirect : '') || site.root || '—' %></dd></div>
+            <div><dt>Service</dt><dd><% if (service) { %><a href="/admin/services/<%= service._id %>"><%= service.name %></a><% } else { %><span class="muted">None matches its domains</span><% } %></dd></div>
+            <% if (site.enabledBy.length) { %><div><dt>Enabled by</dt><dd class="mono sm"><%= site.enabledBy.join(', ') %></dd></div><% } %>
+            <% if (fixed) { %><div><dt>Note</dt><dd class="sm text-2">Lives in sites-enabled, so nginx always loads it.</dd></div><% } %>
+          </dl>
+        </div>
+      </section>
+
+      <section class="panel" id="site-certificates">
+        <div class="panel-head"><h2>HTTPS</h2></div>
+        <% if (certs.length) { %>
+          <ul class="list">
+            <% certs.forEach(function(c) { %>
+              <li data-cert="<%= c.name %>">
+                <span class="cell-stack"><span class="name"><%= c.name %></span><span class="xs muted"><%= c.domains.join(', ') %></span></span>
+                <%- include('_cert-status', { cert: c }) %>
+              </li>
+            <% }); %>
+          </ul>
+        <% } %>
+        <div class="panel-body">
+          <% if (!scan || !scan.certbot) { %>
+            <p class="sm muted">certbot is not installed on this server<%= scan ? '' : ', or it has not been scanned' %>.</p>
+          <% } else if (issuable.length === 0) { %>
+            <p class="sm muted">Add a <code>server_name</code> with a real domain to get a certificate.</p>
+          <% } else { %>
+            <form action="/admin/nginx/certificates/issue" method="POST" class="form" id="issue-cert">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="serverId" value="<%= site.serverId %>">
+              <input type="hidden" name="siteId" value="<%= site._id %>">
+              <div class="field">
+                <label for="cert-domains" class="label">Domains</label>
+                <input type="text" class="input mono" id="cert-domains" name="domains" value="<%= issuable.join(' ') %>" required>
+                <span class="help">Each must already point at this server: Let's Encrypt checks over HTTP.</span>
+              </div>
+              <div class="field">
+                <label for="cert-email" class="label">Email for expiry notices</label>
+                <input type="email" class="input" id="cert-email" name="email" value="<%= certbotEmail %>" placeholder="ops@example.com" required>
+              </div>
+              <label class="check check-bare"><input type="checkbox" name="redirect" value="1" checked><span>Redirect HTTP to HTTPS</span></label>
+              <div class="form-actions"><button type="submit" class="btn <%= certs.length ? '' : 'btn-primary' %>"><%- include('../../partials/icon', { name: 'lock', size: 14 }) %><%= certs.length ? 'Get certificate again' : 'Get certificate' %></button></div>
+            </form>
+          <% } %>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <% if (!tooLarge) { %>
+    <dialog class="dialog" id="deleteSiteModal" aria-labelledby="deleteSiteTitle">
+      <div class="dialog-head"><h2 id="deleteSiteTitle">Delete <%= site.name %>?</h2></div>
+      <div class="dialog-body">
+        <p>The file<%= site.enabledBy.length ? ' and its link in sites-enabled are' : ' is' %> removed from <%= server ? server.name : 'the server' %> and nginx reloads. A backup stays in <code>/var/backups/devpulse-nginx</code>.</p>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
+        <form action="/admin/nginx/sites/<%= site._id %>/delete" method="POST" class="inline-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="btn btn-danger">Delete file</button>
+        </form>
+      </div>
+    </dialog>
+  <% } %>
+
+  <%- include('../../partials/shell-end') %>
+</body>
+</html>

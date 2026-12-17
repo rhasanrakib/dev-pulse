@@ -12,16 +12,32 @@
     </a>
     <nav class="nav">
       <% [
-           ['dashboard', '/admin/dashboard', 'Dashboard'],
-           ['projects', '/admin/projects', 'Projects'],
-           ['integrations', '/admin/integrations', 'Integrations'],
-           ['routing', '/admin/routing', 'Routing Matrix'],
-           ['queue', '/admin/queue', 'Queue'],
-           ['settings', '/admin/settings', 'Settings'],
-         ].forEach(function(item) { %>
-        <a href="<%= item[1] %>" <%- locals.activeNav === item[0] ? 'aria-current="page"' : '' %>>
-          <%- include('icon', { name: item[0] }) %><span><%= item[2] %></span>
-        </a>
+           [null, [['dashboard', '/admin/dashboard', 'Dashboard']]],
+           ['Notify', [
+             ['projects', '/admin/projects', 'Projects'],
+             ['integrations', '/admin/integrations', 'Integrations'],
+             ['routing', '/admin/routing', 'Routing Matrix'],
+             ['messages', '/admin/messages', 'Messages'],
+           ]],
+           ['Deploy', [
+             ['services', '/admin/services', 'Services'],
+             ['deployments', '/admin/deployments', 'Deployments'],
+             ['servers', '/admin/servers', 'Servers'],
+             ['terminal', '/admin/terminal', 'Terminal'],
+             ['ssh-keys', '/admin/ssh-keys', 'SSH keys'],
+             ['nginx', '/admin/nginx', 'Nginx'],
+           ]],
+           ['System', [
+             ['queue', '/admin/queue', 'Queue'],
+             ['settings', '/admin/settings', 'Settings'],
+           ]],
+         ].forEach(function(group) { %>
+        <% if (group[0]) { %><span class="nav-group"><%= group[0] %></span><% } %>
+        <% group[1].forEach(function(item) { %>
+          <a href="<%= item[1] %>" <%- locals.activeNav === item[0] ? 'aria-current="page"' : '' %>>
+            <%- include('icon', { name: item[0] }) %><span><%= item[2] %></span>
+          </a>
+        <% }); %>
       <% }); %>
     </nav>
     <% if (locals.adminUser) { %>

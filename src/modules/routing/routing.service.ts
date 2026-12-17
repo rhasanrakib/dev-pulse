@@ -7,6 +7,7 @@ import { isValidObjectId } from 'mongoose';
 import { RouteStore } from './route-store.service';
 import { ConfigCacheService } from '../cache/config-cache.service';
 import { IntegrationsService, isAssignedToProject } from '../integrations/integrations.service';
+import { isChatProvider } from '../../common/methods/integration-channel';
 import { NotificationTypesService } from '../notification-types/notification-types.service';
 import { ProjectsService } from '../projects/projects.service';
 import type { CachedIntegration } from '../integrations/interfaces/cached-integration.interface';
@@ -38,7 +39,9 @@ export class RoutingService {
           enabled: t.enabled,
         }))
         .sort((a, b) => a.key.localeCompare(b.key)),
+      // Email / SMS Integrations take recipients per request, so they never have Routes.
       integrations: integrations
+        .filter((i) => isChatProvider(i.provider))
         .map((i) => ({
           id: i._id.toString(),
           name: i.name,
@@ -81,6 +84,9 @@ export class RoutingService {
       throw new NotFoundException('Notification Type not found for this Project');
     }
     if (!integration) throw new NotFoundException('Integration not found');
+    if (!isChatProvider(integration.provider)) {
+      throw new BadRequestException('Email and SMS Integrations have no Routes');
+    }
     if (!integration.projectIds?.some((p) => p.toString() === projectId)) {
       throw new BadRequestException(
         'Integration is not assigned to this Project',
@@ -113,7 +119,10 @@ export class RoutingService {
     );
     const integrations = await this.integrations.findManyCached(ids);
     return integrations.filter(
-      (i) => i.enabled && isAssignedToProject(i, projectId),
+      (i) =>
+        i.enabled &&
+        isChatProvider(i.provider) &&
+        isAssignedToProject(i, projectId),
     );
   }
 

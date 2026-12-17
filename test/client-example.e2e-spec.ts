@@ -129,4 +129,21 @@ describe('README NestJS client example (E2E)', () => {
       await mod.get(DevRelayClient).notify({ type: 'payment.failed', title: 't', message: 'm' }),
     ).toBeNull();
   });
+
+  it('reports email and SMS rejections with the reason instead of throwing', async () => {
+    const client = await clientWith(apiKey);
+    // This Project has no Email or SMS Integration, so there is no default
+    const email = await client.sendEmail({
+      to: ['a@example.com'],
+      subject: 'Hi',
+      text: 'x',
+      attachments: [{ filename: 'a.txt', contentType: 'text/plain', content: Buffer.from('hello') }],
+    });
+    expect(email).toMatchObject({ ok: false, status: 422, error: expect.stringMatching(/No default Email Integration/) });
+
+    const sms = await client.sendSms({ to: ['not-a-number'], message: 'x' });
+    expect(sms).toMatchObject({ ok: false, status: 400 });
+
+    expect(await client.getMessage('6650aaaaaaaaaaaaaaaaaaaa')).toBeNull();
+  });
 });

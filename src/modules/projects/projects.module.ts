@@ -16,6 +16,7 @@ import {
   IntegrationSchema,
 } from '../integrations/schemas/integration.schema';
 import { RouteStoreModule } from '../routing/route-store.module';
+import { Message, MessageSchema } from '../messages/schemas/message.schema';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { RouteStoreModule } from '../routing/route-store.module';
       { name: Project.name, schema: ProjectSchema },
       { name: NotificationType.name, schema: NotificationTypeSchema },
       { name: Integration.name, schema: IntegrationSchema },
+      { name: Message.name, schema: MessageSchema },
     ]),
     AdminAuthModule,
     RouteStoreModule,

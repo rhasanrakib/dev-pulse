@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start') %>
+  <% var d = deployment;
+     var stepMap = { pending: ['', 'Waiting'], running: ['is-warn', 'Running'], succeeded: ['is-live', 'Done'], failed: ['is-error', 'Failed'], skipped: ['is-off', 'Skipped'], cancelled: ['is-off', 'Cancelled'] };
+     var triggers = { manual: 'Deploy of the latest ' + d.branch, webhook: 'Push to ' + d.branch, redeploy: 'Redeploy', rollback: 'Rollback', stop: 'Stop' };
+     function dur(a, b) { if (!a || !b) return ''; var s = Math.round((new Date(b) - new Date(a)) / 1000); return s >= 60 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : s + 's'; } %>
+
+  <header class="page-header">
+    <div>
+      <ol class="crumbs">
+        <li><a href="/admin/deployments">Deployments</a></li>
+        <% if (service) { %><li><a href="/admin/services/<%= service._id %>?tab=deployments"><%= service.name %></a></li><% } %>
+        <li aria-current="page"><%= d.commit && d.commit.sha ? d.commit.sha.slice(0, 7) : d._id.toString().slice(-6) %></li>
+      </ol>
+      <div class="page-title">
+        <h1><%= service ? service.name : 'Deleted Service' %></h1>
+        <%- include('../../partials/deployment-status', { status: d.status, id: 'deployment-status', pill: true, live: active }) %>
+      </div>
+      <p class="page-meta">
+        <span><%= triggers[d.trigger] %> · <%= d.triggeredBy %></span>
+        <% if (project) { %><span><a href="/admin/projects/<%= project._id %>"><%= project.name %></a></span><% } %>
+        <span class="num"><%= new Date(d.queuedAt).toLocaleString() %></span>
+      </p>
+    </div>
+    <div class="page-actions">
+      <% if (active) { %>
+        <form action="/admin/deployments/<%= d._id %>/cancel" method="POST" class="inline-form" id="cancel-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="btn"><%- include('../../partials/icon', { name: 'stop', size: 14 }) %><%= d.status === 'queued' ? 'Remove from queue' : 'Cancel' %></button>
+        </form>
+      <% } else if (service) { %>
+        <form action="/admin/services/<%= service._id %>/deploy" method="POST" class="inline-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'deployments', size: 14 }) %>Deploy again</button>
+        </form>
+      <% } %>
+    </div>
+  </header>
+
+  <% if (d.status === 'queued' && position) { %>
+    <div class="callout" id="queue-position">
+      <%- include('../../partials/icon', { name: 'queue' }) %>
+      <div class="callout-body">Waiting in the queue: <strong><%= ahead === 0 ? 'next to run' : ahead + (ahead === 1 ? ' deployment' : ' deployments') + ' ahead' %></strong>. Deployments run one at a time.</div>
+    </div>
+  <% } %>
+  <div class="callout is-error" <%- d.error ? '' : 'hidden' %> id="deployment-error-box">
+    <%- include('../../partials/icon', { name: 'error' }) %>
+    <div class="callout-body" data-deploy-error id="deployment-error"><%= d.error || '' %></div>
+  </div>
+
+  <div class="cols cols-main">
+    <section class="panel" id="deployment-log">
+      <div class="panel-head"><h2>Log</h2><% if (d.logTruncated) { %><span class="sm muted">The middle was cut to keep the log small</span><% } %></div>
+      <%- include('../../partials/log-viewer', {
+            id: 'log',
+            src: '/admin/deployments/' + d._id + '/stream',
+            follow: active,
+            empty: d.status === 'queued' ? 'Waiting for its turn…' : 'Loading…',
+            download: '/admin/deployments/' + d._id + '/log.txt',
+            reloadOnEnd: active,
+          }) %>
+    </section>
+
+    <aside class="stack">
+      <section class="panel">
+        <div class="panel-head"><h2>Steps</h2></div>
+        <ul class="list" id="deployment-steps">
+          <% d.steps.forEach(function(s) { var st = stepMap[s.status] || ['', s.status]; %>
+            <li data-step-key="<%= s.key %>">
+              <span class="cell-stack"><span class="name"><%= s.label %></span><% if (s.startedAt && s.endedAt) { %><span class="xs muted num"><%= dur(s.startedAt, s.endedAt) %></span><% } %></span>
+              <span class="status <%= st[0] %>"><%= st[1] %></span>
+            </li>
+          <% }); %>
+        </ul>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>Servers</h2></div>
+        <ul class="list" id="deployment-targets">
+          <% d.targets.forEach(function(t) { var st = stepMap[t.status] || ['', t.status]; %>
+            <li data-target-id="<%= t.serverId %>">
+              <span class="cell-stack"><a href="/admin/servers/<%= t.serverId %>" class="name"><%= t.serverName %></a><% if (t.error) { %><span class="xs muted"><%= t.error %></span><% } %></span>
+              <span class="status <%= st[0] %>"><%= st[1] %></span>
+            </li>
+          <% }); %>
+        </ul>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>Build</h2></div>
+        <div class="panel-body">
+          <dl class="kv kv-1">
+            <div><dt>Commit</dt><dd id="deployment-commit"><% if (d.commit && d.commit.sha) { %><span class="ident"><%= d.commit.sha.slice(0, 12) %></span><br><%= d.commit.message || '' %><% if (d.commit.author) { %> <span class="muted">· <%= d.commit.author %></span><% } %><% } else { %><span class="muted"><%= d.status === 'queued' ? 'Latest ' + d.branch + ' when it starts' : '—' %></span><% } %></dd></div>
+            <div><dt>Image</dt><dd class="mono sm" id="deployment-image"><%= d.imageTag || '—' %></dd></div>
+            <div><dt>Started</dt><dd class="num"><%= d.startedAt ? new Date(d.startedAt).toLocaleString() : '—' %></dd></div>
+            <div><dt>Duration</dt><dd class="num"><%= dur(d.startedAt, d.finishedAt) || '—' %></dd></div>
+          </dl>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <%- include('../../partials/shell-end') %>
+  <script src="/js/log-stream.js"></script>
+</body>
+</html>

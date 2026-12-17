@@ -11,5 +11,6 @@ import { RedisAvailableGuard } from './redis-available.guard';
   imports: [ProjectsModule, NotificationTypesModule, RoutingModule, QueueModule],
   controllers: [NotificationsController],
   providers: [NotificationsService, RedisAvailableGuard],
+  exports: [NotificationsService],
 })
 export class NotificationsModule {}

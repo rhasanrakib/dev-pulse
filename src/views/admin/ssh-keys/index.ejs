@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start') %>
+
+  <header class="page-header">
+    <div>
+      <ol class="crumbs"><li><a href="/admin/servers">Servers</a></li><li aria-current="page">SSH keys</li></ol>
+      <h1>SSH keys</h1>
+      <p class="page-desc">Keys Dev Pulse uses to sign in to Servers and to clone repos as a deploy key. Private keys are encrypted at rest and never shown again; only the public key is.</p>
+    </div>
+  </header>
+
+  <div class="cols cols-main">
+    <section class="panel">
+      <% if (keys.length === 0) { %>
+        <div class="empty" id="ssh-keys-empty">
+          <span class="empty-title">No SSH keys yet</span>
+          <p>Generate one here, then add its public key to a server's <code>~/.ssh/authorized_keys</code> or to a repo's deploy keys.</p>
+        </div>
+      <% } else { %>
+        <div class="table-wrap">
+          <table class="table" id="ssh-keys-table">
+            <thead><tr><th>Name</th><th class="hide-sm">Fingerprint</th><th>Used by</th><th class="r hide-sm">Created</th><th class="r"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+              <% keys.forEach(function(k) { var u = usage[k._id.toString()]; var n = u.servers.length + u.services.length; %>
+                <tr>
+                  <td>
+                    <div class="cell-stack">
+                      <a href="/admin/ssh-keys/<%= k._id %>" class="name"><%= k.name %></a>
+                      <span class="xs muted"><%= k.algorithm %> · <%= k.origin === 'generated' ? 'Generated here' : 'Imported' %></span>
+                    </div>
+                  </td>
+                  <td class="hide-sm"><span class="ident"><%= k.fingerprint %></span></td>
+                  <td class="sm"><%= n === 0 ? 'Nothing' : [u.servers.length ? u.servers.length + (u.servers.length === 1 ? ' Server' : ' Servers') : '', u.services.length ? u.services.length + (u.services.length === 1 ? ' Service' : ' Services') : ''].filter(Boolean).join(', ') %></td>
+                  <td class="r sm muted num hide-sm"><%= new Date(k.createdAt).toLocaleDateString() %></td>
+                  <td class="r">
+                    <% if (n === 0) { %>
+                      <button type="button" class="btn btn-ghost btn-ghost-danger btn-sm" data-dialog-open="#delete-key-<%= k._id %>" data-delete-key="<%= k.name %>"><%- include('../../partials/icon', { name: 'trash', size: 14 }) %>Delete</button>
+                    <% } else { %>
+                      <a href="/admin/ssh-keys/<%= k._id %>#key-usage" class="btn btn-ghost btn-sm">In use</a>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </section>
+
+    <% keys.forEach(function(k) { var u = usage[k._id.toString()]; if (u.servers.length + u.services.length) return; %>
+      <dialog class="dialog" id="delete-key-<%= k._id %>" aria-labelledby="delete-key-title-<%= k._id %>">
+        <div class="dialog-head"><h2 id="delete-key-title-<%= k._id %>">Delete <%= k.name %>?</h2></div>
+        <div class="dialog-body"><p>Dev Pulse destroys its copy of the private key. Remove the public key from any server's <code>authorized_keys</code> or repo where you added it. This cannot be undone.</p></div>
+        <div class="dialog-foot">
+          <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
+          <form action="/admin/ssh-keys/<%= k._id %>/delete" method="POST" class="inline-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn btn-danger">Delete key</button>
+          </form>
+        </div>
+      </dialog>
+    <% }); %>
+
+    <aside class="stack">
+      <form action="/admin/ssh-keys" method="POST" class="panel" id="generate-key">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="mode" value="generate">
+        <div class="panel-head"><h2>Generate a key</h2></div>
+        <div class="panel-body form">
+          <div class="field">
+            <label for="gen-name" class="label">Name<span class="req" aria-hidden="true">*</span></label>
+            <input type="text" class="input" id="gen-name" name="name" placeholder="e.g. prod-servers" required maxlength="64">
+            <span class="help">Creates an ed25519 key pair. Recommended: one key for servers, one per git host.</span>
+          </div>
+          <div><button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'key', size: 14 }) %>Generate key</button></div>
+        </div>
+      </form>
+
+      <form action="/admin/ssh-keys" method="POST" class="panel" id="import-key">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="mode" value="import">
+        <div class="panel-head"><h2>Import a key</h2></div>
+        <div class="panel-body form">
+          <div class="field">
+            <label for="imp-name" class="label">Name<span class="req" aria-hidden="true">*</span></label>
+            <input type="text" class="input" id="imp-name" name="name" required maxlength="64">
+          </div>
+          <div class="field">
+            <label for="imp-key" class="label">Private key<span class="req" aria-hidden="true">*</span></label>
+            <textarea class="textarea mono" id="imp-key" name="privateKey" rows="6" required autocomplete="off" spellcheck="false" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea>
+            <span class="help">Without a passphrase. Encrypted with AES-256-GCM and never shown again.</span>
+          </div>
+          <div><button type="submit" class="btn">Import key</button></div>
+        </div>
+      </form>
+    </aside>
+  </div>
+
+  <%- include('../../partials/shell-end') %>
+</body>
+</html>

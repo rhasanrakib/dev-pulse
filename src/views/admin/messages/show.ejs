@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start') %>
+  <% var isEmail = message.channel === 'email';
+     var heading = isEmail ? (message.subject || '(no subject)') : 'SMS to ' + message.phone;
+     var fmt = function(d) { return d ? new Date(d).toLocaleString() : '—'; };
+     var canRetry = message.status === 'failed' && message.attachments.length === 0;
+     var kb = function(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }; %>
+
+  <header class="page-header">
+    <div>
+      <ol class="crumbs"><li><a href="/admin/messages">Messages</a></li><li aria-current="page"><%= isEmail ? 'Email' : 'SMS' %></li></ol>
+      <div class="page-title">
+        <h1><%= heading %></h1>
+        <%- include('../../partials/message-status', { status: message.status, pill: true, id: 'message-status' }) %>
+        <span class="tag"><%= isEmail ? 'Email' : 'SMS' %></span>
+      </div>
+      <p class="page-meta">
+        <span>ID <code id="message-id"><%= message._id %></code></span>
+        <span>via <code><%= message.integrationKey %></code></span>
+        <span><%= message.source === 'admin' ? 'Sent from Compose' : 'Sent by the API' %></span>
+      </p>
+    </div>
+    <div class="page-actions">
+      <% if (canRetry) { %>
+        <form action="/admin/messages/<%= message._id %>/retry" method="POST" class="inline-form" id="retry-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'send', size: 14 }) %>Retry</button>
+        </form>
+      <% } %>
+    </div>
+  </header>
+
+  <% if (message.status === 'failed') { %>
+    <div class="callout is-error" id="message-error" role="alert">
+      <%- include('../../partials/icon', { name: 'error' }) %>
+      <div class="callout-body">
+        <strong>Not sent<%= message.attempts ? ' after ' + message.attempts + (message.attempts === 1 ? ' attempt' : ' attempts') : '' %>.</strong>
+        <p><%= message.error || 'No error was recorded.' %></p>
+        <% if (message.attachments.length > 0) { %>
+          <p>This email had attachments, which Dev Pulse never stores, so it cannot be retried here. Send it again from the calling app.</p>
+        <% } %>
+      </div>
+    </div>
+  <% } else if (message.error) { %>
+    <div class="callout is-warn" id="message-error">
+      <%- include('../../partials/icon', { name: 'warning' }) %>
+      <div class="callout-body"><%= message.error %></div>
+    </div>
+  <% } %>
+
+  <div class="cols cols-main">
+    <div class="stack">
+      <% if (isEmail) { %>
+        <section class="panel">
+          <div class="panel-head"><h2>Headers</h2></div>
+          <div class="panel-body">
+            <dl class="kv">
+              <div class="full"><dt>To</dt><dd class="recipients" id="message-to"><% message.to.forEach(function(a) { %><span class="tag"><%= a %></span><% }); %></dd></div>
+              <% if (message.cc.length) { %><div class="full"><dt>CC</dt><dd class="recipients" id="message-cc"><% message.cc.forEach(function(a) { %><span class="tag"><%= a %></span><% }); %></dd></div><% } %>
+              <% if (message.bcc.length) { %><div class="full"><dt>BCC</dt><dd class="recipients" id="message-bcc"><% message.bcc.forEach(function(a) { %><span class="tag"><%= a %></span><% }); %></dd></div><% } %>
+              <% if (message.replyTo) { %><div><dt>Reply-To</dt><dd><%= message.replyTo %></dd></div><% } %>
+              <div class="full"><dt>Subject</dt><dd><%= message.subject %></dd></div>
+            </dl>
+          </div>
+        </section>
+
+        <% if (message.text) { %>
+          <section class="panel">
+            <div class="panel-head"><h2>Plain text</h2></div>
+            <div class="panel-body"><pre class="body-text" id="message-text"><%= message.text %></pre></div>
+          </section>
+        <% } %>
+
+        <% if (message.html) { %>
+          <section class="panel">
+            <div class="panel-head">
+              <h2>HTML</h2>
+              <span class="xs muted">Shown as source; it is never rendered here</span>
+            </div>
+            <div class="panel-body"><pre class="code body-source" id="message-html"><code><%= message.html %></code></pre></div>
+          </section>
+        <% } %>
+
+        <% if (message.attachments.length) { %>
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Attachments</h2>
+              <span class="xs muted">Names and sizes only; files are not stored</span>
+            </div>
+            <ul class="list" id="message-attachments">
+              <% message.attachments.forEach(function(a) { %>
+                <li>
+                  <span class="cell-stack"><span class="name"><%= a.filename %></span><span class="xs muted"><%= a.contentType %></span></span>
+                  <span class="v"><%= kb(a.size) %></span>
+                </li>
+              <% }); %>
+            </ul>
+          </section>
+        <% } %>
+      <% } else { %>
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Message</h2>
+            <span class="xs muted num"><%= (message.body || '').length %> characters</span>
+          </div>
+          <div class="panel-body">
+            <dl class="kv kv-1">
+              <div><dt>To</dt><dd><code id="message-phone"><%= message.phone %></code></dd></div>
+              <div><dt>Text</dt><dd><pre class="body-text" id="message-body"><%= message.body %></pre></dd></div>
+            </dl>
+          </div>
+        </section>
+      <% } %>
+    </div>
+
+    <aside class="stack">
+      <section class="panel">
+        <div class="panel-head"><h2>Delivery</h2></div>
+        <ul class="list">
+          <li><span class="k">Project</span><span class="v"><% if (project) { %><a href="/admin/projects/<%= project._id %>"><%= project.name %></a><% } else { %>Deleted<% } %></span></li>
+          <li><span class="k">Integration</span><span class="v"><code><%= message.integrationKey %></code></span></li>
+          <li><span class="k">Created</span><span class="v"><%= fmt(message.createdAt) %></span></li>
+          <li><span class="k">Sent</span><span class="v"><%= fmt(message.sentAt) %></span></li>
+          <li><span class="k">Attempts</span><span class="v" id="message-attempts"><%= message.attempts || 0 %></span></li>
+          <% if (message.providerMessageId) { %><li><span class="k">Provider ID</span><span class="v"><code><%= message.providerMessageId %></code></span></li><% } %>
+          <% if (message.rejectedRecipients && message.rejectedRecipients.length) { %>
+            <li><span class="k">Rejected</span><span class="v"><%= message.rejectedRecipients.join(', ') %></span></li>
+          <% } %>
+          <li><span class="k">Deleted from log</span><span class="v"><%= fmt(message.expiresAt) %></span></li>
+        </ul>
+      </section>
+      <% if (message.status === 'queued' || message.status === 'sending') { %>
+        <div class="callout is-info">
+          <%- include('../../partials/icon', { name: 'info' }) %>
+          <div class="callout-body">Still in the queue. Reload to see the latest status; failed attempts are retried with backoff up to 5 times.</div>
+        </div>
+      <% } %>
+    </aside>
+  </div>
+
+  <%- include('../../partials/shell-end') %>
+</body>
+</html>

@@ -6,8 +6,9 @@ A self-hosted notification hub for engineering teams. Your services send **Notif
 - Mute or re-route alert categories from a dashboard, with no deploys and no errors in the calling service.
 - Callers get `202 Accepted` in milliseconds; provider latency, rate limits and outages are absorbed by a BullMQ queue.
 - No payload retention: MongoDB holds configuration only, and finished jobs are deleted from Redis immediately.
+- **Email and SMS too:** any Project can send email with attachments over its own SMTP accounts, and SMS through an HTTP gateway, with one API call. These **Messages** are kept in a 30-day log (without attachment files) so you can answer "did it go out?" ([ADR 0005](docs/adr/0005-message-log-for-email-and-sms.md)).
 
-Vocabulary used throughout (Project, Notification Type, Provider, Integration, Route, Notification, Delivery) is defined in [GLOSSARY.md](GLOSSARY.md).
+Vocabulary used throughout (Project, Notification Type, Provider, Channel, Integration, Integration Key, Route, Notification, Delivery, Message) is defined in [GLOSSARY.md](GLOSSARY.md).
 
 ---
 
@@ -20,6 +21,8 @@ Vocabulary used throughout (Project, Notification Type, Provider, Integration, R
 - [Admin dashboard](#admin-dashboard)
 - [Setting up Discord and Slack Integrations](#setting-up-discord-and-slack-integrations)
 - [REST API](#rest-api)
+- [Email and SMS](#email-and-sms)
+- [Deployments](#deployments)
 - [NestJS client example](#nestjs-client-example)
 - [Routing and the in-flight consistency boundary](#routing-and-the-in-flight-consistency-boundary)
 - [Queue, retries and immediate pruning](#queue-retries-and-immediate-pruning)
@@ -42,14 +45,24 @@ DevRelay is a single NestJS application (a modular monolith) that serves the RES
                                            │  worker re-checks Integration, decrypts webhook
                                            ▼
                                   Discord embed / Slack Block Kit
+
+ your services ──Bearer dr_live_…──▶ POST /api/v1/emails · POST /api/v1/sms
+                                           │  validate · pick Integration (key or Project default)
+                                           │  write Message log entry
+                                           ▼
+                                  BullMQ  devrelay-messages
+                                  (one job per email, one per phone number)
+                                           │  worker re-checks Integration, decrypts secrets
+                                           ▼
+                                  SMTP server / SMS gateway
 ```
 
 | Store   | Holds                                                                                       |
 | ------- | ------------------------------------------------------------------------------------------- |
-| MongoDB | Configuration only — exactly five collections: `projects`, `notification_types`, `integrations`, `notification_routes`, `admin_users` |
+| MongoDB | Configuration — `projects`, `notification_types`, `integrations`, `notification_routes`, `admin_users` — plus `messages`, the email and SMS log, whose entries expire after `MESSAGE_LOG_RETENTION_DAYS` (ADR 0005). Never any Notification content. |
 | Redis   | Ephemeral runtime state in four isolated namespaces: BullMQ (`devrelay:bull`), config cache (`devrelay:config:v1:*`), admin sessions (`devrelay:session:`), rate limits (`devrelay:ratelimit:`) |
 
-Modules under [`src/`](src): `config` (fail-fast env validation), `cache` (cache-aside + singleflight), `admin-auth`, `projects`, `notification-types`, `integrations` (AES-256-GCM, SSRF guard), `providers` (Discord/Slack formatting and HTTP), `routing`, `notifications` (ingestion API), `queue` (producer + worker), `dashboard`, `settings`, `health`.
+Modules under [`src/`](src): `config` (fail-fast env validation), `cache` (cache-aside + singleflight), `admin-auth`, `projects`, `notification-types`, `integrations` (AES-256-GCM, SSRF guard), `providers` (Discord/Slack formatting and HTTP, SMTP, SMS gateway), `routing`, `notifications` (ingestion API), `queue` (producer + worker), `messages` (email/SMS API, log, queue and worker, admin pages), `dashboard`, `settings`, `health`.
 
 ## Quick start (Docker)
 
@@ -110,7 +123,16 @@ DevRelay validates all environment variables at startup and refuses to boot if a
 | `RATE_LIMIT_UNAUTH_PER_MINUTE` | `60` | Per IP on failed/unauthenticated `/api/v1/*`. |
 | `RATE_LIMIT_LOGIN_PER_15MIN` | `10` | Per IP on `POST /admin/login`. |
 | `MAX_NOTIFICATION_TYPES_PER_PROJECT` | `100` | Cap on Notification Types per Project. Sending a new type key past the cap returns `422`. |
-| `ALLOW_CUSTOM_WEBHOOK_HOSTS` | `false` | Testing only: lifts the webhook host allowlist. **Startup fails if `true` with `NODE_ENV=production`.** |
+| `ALLOW_CUSTOM_WEBHOOK_HOSTS` | `false` | Testing only: lifts the webhook host allowlist, and lets SMTP and SMS Integrations use private hosts, any port and plain `http://`. **Startup fails if `true` with `NODE_ENV=production`.** |
+| `MESSAGE_LOG_RETENTION_DAYS` | `30` | How long email and SMS Messages stay in the log. Applies to new Messages. |
+| `EMAIL_MAX_BODY_BYTES` | `15728640` | JSON body cap for `POST /api/v1/emails` only (base64 attachments are about 4/3 of the file size). |
+| `EMAIL_MAX_ATTACHMENT_BYTES` | `10485760` | Total decoded size of one email's attachments, for the API and Compose. |
+| `SMTP_TIMEOUT_MS` | `30000` | SMTP connection and socket timeout. |
+| `DEPLOY_STEP_TIMEOUT_MS` | `1800000` | Longest one Deployment step (clone, build, image transfer, deploy) may run. |
+| `DEPLOY_LOG_MAX_BYTES` | `2097152` | Stored log per Deployment; when longer, the start and the end are kept. |
+| `DEPLOYMENTS_KEEP_PER_SERVICE` | `50` | Older Deployments of a Service are deleted. |
+| `SSH_CONNECT_TIMEOUT_MS` | `15000` | SSH connection timeout to Servers. |
+| `CERTBOT_EMAIL` | — | Default email for Let's Encrypt expiry notices; the certificate form can override it. |
 
 See [`.env.example`](.env.example) for a complete file.
 
@@ -118,11 +140,18 @@ See [`.env.example`](.env.example) for a complete file.
 
 | Page | Purpose |
 | --- | --- |
-| **Dashboard** | Live counts (Projects, Integrations, Notification Types, enabled Routes) and a live queue summary. No Notification history or analytics, by design. |
+| **Dashboard** | Live counts (Projects, Integrations, Notification Types, enabled Routes, Messages in the last 24 h) and a live queue summary. No Notification history or analytics, by design. |
 | **Projects** | Create, search, edit, enable/disable, set an IP/CIDR allowlist, rotate/revoke/regenerate the API key, manage Notification Types, hard-delete (cascades Types and Routes, and unassigns the Project from its Integrations). |
-| **Integrations** | Create Discord/Slack Integrations and assign each to one or more Projects, edit (leave the URL blank to keep the stored credential; unticking a Project deletes its Routes to the Integration), enable/disable, **Test integration**, hard-delete (cascades Routes). |
-| **Routing Matrix** | Pick a Project: its Notification Types are rows, the Integrations assigned to it are columns; every cell is an independent Route toggle. Disabled Integrations are marked. |
-| **Queue Status** | Live BullMQ Waiting / Active / Delayed / Failed / Completed counts and Redis status. |
+| **Integrations** | Create Discord/Slack, Email (SMTP) and SMS gateway Integrations and assign each to one or more Projects, edit (leave the URL blank to keep the stored credential; unticking a Project deletes its Routes to the Integration), enable/disable, **Test integration**, hard-delete (cascades Routes). |
+| **Routing Matrix** | Pick a Project: its Notification Types are rows, the chat Integrations assigned to it are columns; every cell is an independent Route toggle. Disabled Integrations are marked. Email and SMS Integrations have no Routes. |
+| **Messages** | The email and SMS log: filter by Project, channel and status, search by recipient, open a Message to see its headers, bodies (HTML shown as escaped source), attachment names and error, and **Retry** a failed one. **Send email** / **Send SMS** open Compose, which sends through a Project's Integration exactly as the API does. |
+| **Services** | Deployable apps grouped by Project, with tabs for overview, Deployments, container logs, Env Files, repos, compose file, git webhook and settings. **Deploy**, **Redeploy**, **Rollback** and **Stop**. |
+| **Deployments** | The global queue (one running at a time; Cancel or Remove), history with filters, and a page per Deployment with live log, steps and per-server status. |
+| **Servers** | Add a machine over SSH, pin its host key, check its tools (Docker, Compose, git, nginx, certbot), list its containers. SSH Keys are managed from here. |
+| **Terminal** | Open a shell on any connected Server in the browser (xterm.js over a WebSocket, SSH with Dev Pulse's key). Closes after 30 minutes without input, after 12 hours, or when you sign out. |
+| **SSH keys** | Generate or import keys, see what uses each one, delete unused keys. Pasting your own key also works straight from the Add server form. |
+| **Nginx** | Scan servers for nginx site files and certbot certificates, create a site from a template, edit, enable, disable or delete with `nginx -t`, and get, renew or delete certificates. |
+| **Queue Status** | Live BullMQ Waiting / Active / Delayed / Failed / Completed counts for the notifications, messages and deployments queues, and Redis status. |
 | **Settings** | Read-only runtime config, MongoDB/Redis health, change password, **Flush Config Cache**. |
 
 All mutating actions are CSRF-protected `POST`s; destructive ones go through a confirmation modal. If a MongoDB write succeeds but the Redis cache invalidation fails (after 3 retries), the UI shows a partial-failure warning and asks you to retry or flush the config cache. It never reports a clean success in that case.
@@ -224,6 +253,124 @@ Lists the calling Project's types (`id`, `key`, `name`, `description`, `enabled`
 
 `200 {"status":"ok","services":{"mongodb":"up","redis":"up"}}` or `503` with `"status":"degraded"`. It exposes no secrets or counts.
 
+## Email and SMS
+
+A Project sends email and SMS through **Integrations** too, but with no Routes: the caller names the recipients on every request. A Project can have several accounts per channel (for example one SMTP server per school) and picks one per request by its **Integration Key**, or falls back to the Project's **Default Integration**.
+
+### Setting up
+
+1. *Integrations → New Integration*, provider **Email (SMTP)**. Give it a **Key** (`school-a-smtp`), the SMTP host, port and security (TLS on 465, STARTTLS on 587, or none), the username and password, and the From address and name. Tick the Projects that may send through it. SendGrid, Mailgun, SES and Google Workspace all work through their SMTP relays.
+2. On the Integration page, **Test SMTP** connects and logs in; give a recipient to send a real test email. SMS Integrations have **Send test SMS**.
+3. For SMS, choose **SMS (HTTP gateway)** and describe your gateway's request: URL, `GET` or `POST`, JSON or form body, and one `name=value` line per parameter, plus optional headers. Values are templates:
+
+   | Placeholder | Value |
+   | --- | --- |
+   | `{to}` / `{to_digits}` | The number in E.164 (`+8801711000000`) / digits only (`8801711000000`) |
+   | `{message}` | The SMS text |
+   | `{senderId}` | The Integration's Sender ID |
+   | `{secret.NAME}` | A secret from the Secrets box (`NAME=value` lines, encrypted at rest, never shown again) |
+
+   Values are URL- or JSON-encoded to match where they go. Set **Success text** if your gateway answers `200` even when it refuses a message (for example `"status":"SUCCESS"`): a reply without it counts as a failure.
+4. On the Project page, under **Email & SMS**, choose the default Email and SMS Integrations. The page also shows ready-made curl examples.
+
+SMTP and SMS hosts must resolve to public addresses. SMTP ports are limited to 25, 465, 587 and 2525, and SMS gateways must use `https://`. These checks run when the Integration is saved and again before every send, and the connection goes to the address that was checked.
+
+### `POST /api/v1/emails`
+
+```bash
+curl -X POST https://devrelay.internal/api/v1/emails \
+  -H "Authorization: Bearer $DEVRELAY_API_KEY" -H "Content-Type: application/json" \
+  -d '{
+    "integration": "school-a-smtp",
+    "to": ["parent@example.com"], "cc": ["office@example.com"], "bcc": [],
+    "replyTo": "office@example.com",
+    "subject": "Report card",
+    "text": "Hello, the report card is attached.",
+    "html": "<p>Hello, the report card is attached.</p>",
+    "attachments": [{ "filename": "report.pdf", "contentType": "application/pdf", "content": "<base64>" }]
+  }'
+# 202 {"status":"accepted","messageId":"6650…","integration":"school-a-smtp"}
+```
+
+- `integration` is optional; without it the Project's default Email Integration is used.
+- At most 50 recipients across `to`, `cc` and `bcc`. `subject` is one line of at most 998 characters. Give `text`, `html` or both.
+- At most 10 attachments and `EMAIL_MAX_ATTACHMENT_BYTES` in total. Filenames are cleaned (no paths), and executable types (`.exe`, `.bat`, `.cmd`, `.js`, `.vbs`, `.scr`, `.msi`, `.ps1`, `.jar` and similar) are refused.
+
+### `POST /api/v1/sms`
+
+```bash
+curl -X POST https://devrelay.internal/api/v1/sms \
+  -H "Authorization: Bearer $DEVRELAY_API_KEY" -H "Content-Type: application/json" \
+  -d '{ "to": ["+8801711000000", "+8801811000000"], "message": "Your OTP is 4821" }'
+# 202 {"status":"accepted","integration":"ssl-sms","messages":[{"messageId":"…","to":"+8801711000000"},…]}
+```
+
+- Numbers must be E.164 (spaces and dashes are removed first). At most 100 numbers; each becomes its own Message with its own status.
+- `message` is at most 1,600 characters. `integration` works as for email.
+
+### `GET /api/v1/messages/:id`
+
+`200 {"id","channel","status","attempts","createdAt","sentAt"?,"error"?}` for the calling Project's own Messages; `404` otherwise. `status` is `queued`, `sending`, `sent` or `failed`. Recipients and content are never returned here, so a leaked key cannot read the log.
+
+### Errors
+
+| Status | When |
+| --- | --- |
+| `400` | Validation failed (addresses, numbers, subject, attachment type or count). |
+| `401` | Missing, malformed, revoked or rotated API key. |
+| `404` | `integration` names no Integration. |
+| `413` | Body over `EMAIL_MAX_BODY_BYTES` (email) or `NOTIFICATION_MAX_BODY_BYTES` (SMS). |
+| `422` | No default and no `integration`; or the Integration is disabled, of the other channel, or not assigned to the Project. |
+| `429` / `503` | Rate limited / Redis unavailable, as for Notifications. If a Message cannot be queued it is logged as `failed` and the API answers `503`. |
+
+### Delivery and retries
+
+Queue `devrelay-messages`, separate from Notifications so large emails never hold up chat alerts. Up to 5 attempts with backoff (30 s, 1 min, 2 min, 4 min). SMTP `4xx` replies and connection errors are retried; `5xx` replies and failed logins fail at once. SMS gateways are classified like webhooks (`5xx`, `429` and timeouts retried; other `4xx` and redirects fail at once), and a reply without the Success text fails at once. Each attempt re-reads the Integration, so disabling or unassigning it stops queued Messages.
+
+## Deployments
+
+Dev Pulse also builds and deploys a Project's apps, Coolify-style, to your own servers over SSH. There is no agent and no registry: a **Server** only needs Docker with the Compose plugin (and git on build servers, nginx and certbot where you want them).
+
+```
+git push ─▶ webhook ─┐
+Deploy button ───────┴▶ queue (one at a time) ─▶ build Server: git clone + docker build
+                                                 │  docker save | gzip ─▶ Dev Pulse ─▶ docker load
+                                                 └▶ each run Server: compose.yaml + .env, docker compose up, health check
+```
+
+### Setting up
+
+1. **Servers → Add server.** Enter the address and user, then choose the SSH key. Either let Dev Pulse generate one and run the shown command on the server to authorise it, or choose **Paste an existing private key** and paste the key you already sign in with (no passphrase); it is stored encrypted and that step is skipped. Then **Read host key**. Compare the fingerprint with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server and pin it. The server is checked for Docker, Compose, git, nginx and certbot. A non-root user needs passwordless sudo, with **sudo** turned on for the Server.
+2. **Services → New Service.** Pick the Project, the repo's SSH URL and branch, a deploy key (add its public key to GitHub or GitLab as a read-only deploy key), the build Server, the Dockerfile and context, and one or more run Servers. For an Nx or other monorepo, make one Service per app, each with its own Dockerfile. Extra repos (each with its own branch and key) are cloned into a folder of the main one.
+3. **Compose tab.** The starting file runs the image as `app` on `127.0.0.1:<host port>`. The built image is passed as `${DEVPULSE_IMAGE}`. You can add Redis, workers and so on; `build:` is not allowed.
+4. **Env Files tab.** Each file is stored encrypted and can be used at runtime (the compose `env_file`), written into the build context at a path such as `apps/web/.env.production` (for Next.js `NEXT_PUBLIC_*`), or both. Values are never shown again, and they are masked in logs.
+5. **Deploy.** Follow the live log. A Deployment passes through clone → build → transfer → deploy → cleanup. It succeeds when every container is running (and healthy, if it has a healthcheck) within the health timeout. The newest `keepImages` images stay on each server for **Rollback**.
+
+### Git push webhook
+
+Turn it on in the Service's **Webhook** tab. The secret is shown once.
+
+- **GitHub:** Payload URL `https://<dev-pulse>/api/v1/deploy-hooks/<id>`, content type `application/json`, the secret, and "Just the push event".
+- **GitLab:** the same URL, the secret as the **Secret token**, and the "Push events" trigger.
+
+A push to the Service's branch queues a Deployment of that exact commit. If a Deployment of the Service is already waiting, the push updates it instead of adding another. Pushes to other branches, tags and branch deletions are skipped (`202 {"status":"skipped","reason":…}`). Optional **watch paths** (`apps/api/**`, `libs/**`, `!**/*.md`) deploy only when the push changed a matching file, which is useful for monorepos. A bad signature gets `401`.
+
+### Nginx and certbot
+
+**Nginx → Scan** reads `/etc/nginx/sites-available`, `sites-enabled` and `conf.d` and runs `certbot certificates`. It changes nothing. Sites are listed by server with their domains, upstream, enabled state and certificate expiry, and linked to the Service whose domains they serve.
+
+- **New site:** pick the server and a template (reverse proxy with WebSocket headers, static site, redirect or blank), preview it, edit it if you like, then save.
+- **Saving any change:**
+  - The file is first checked against its last scan. If it changed on the server since, the save is refused.
+  - The file is backed up to `/var/backups/devpulse-nginx`.
+  - `nginx -t` runs. If it fails, the change is undone and the error is shown. If it passes, nginx reloads.
+- **Enable or disable:** sites-available files are linked from or unlinked from sites-enabled; conf.d files are renamed to and from `*.conf.disabled`.
+- **Certificates:** **Get certificate** runs `certbot --nginx` for the site's domains (with an optional HTTP→HTTPS redirect). Renew, test renewal (`--dry-run`) and delete are on the Nginx page. certbot runs in the background with live output. Only one nginx or certbot change runs per server at a time.
+
+### What is stored
+
+SSH private keys, deploy keys, env files and webhook secrets are encrypted with `ENCRYPTION_KEY` and never shown again. Deployment logs are kept, masked, for the last `DEPLOYMENTS_KEEP_PER_SERVICE` Deployments of each Service. See [ADR 0006](docs/adr/0006-deployments-over-ssh-with-one-global-queue.md).
+
 ## NestJS client example
 
 [`examples/nestjs-client/devrelay.client.ts`](examples/nestjs-client/devrelay.client.ts) is a dependency-free client you can copy into any NestJS service. `test/client-example.e2e-spec.ts` runs it against a live DevRelay.
@@ -271,6 +418,22 @@ export class PaymentsService implements OnModuleInit {
 }
 ```
 
+Email and SMS go through the same client. They never throw either; check `ok`:
+
+```ts
+const result = await this.devrelay.sendEmail({
+  integration: 'school-a-smtp', // omit to use the Project's default
+  to: [parent.email],
+  subject: 'Report card',
+  text: 'The report card is attached.',
+  attachments: [{ filename: 'report.pdf', contentType: 'application/pdf', content: pdfBuffer }],
+});
+if (!result.ok) this.logger.warn(`Email not queued: ${result.error}`);
+
+await this.devrelay.sendSms({ to: ['+8801711000000'], message: `Your OTP is ${otp}` });
+const status = await this.devrelay.getMessage(result.ok ? result.messageId : ''); // queued | sending | sent | failed
+```
+
 ## Routing and the in-flight consistency boundary
 
 A **Route** is one `(Project, Notification Type, Integration)` triple with its own `enabled` flag, unique per triple. A Route can only point at an Integration assigned to that Project. A Notification is delivered to an Integration only if all three are enabled (the Type, the Route, and the Integration) and the Integration still belongs to the Project.
@@ -301,8 +464,11 @@ Queue `devrelay-notifications`, job `deliver-notification`, one job per Delivery
 - **API keys (ADR 0003):** `dr_live_<keyId>.<secret>`. Only `keyId` and an HMAC-SHA256 (peppered) digest of the secret are stored, and verification is constant-time. Rotation and revocation take effect immediately in MongoDB and Redis. Project keys can never access `/admin/*`.
 - **Network:** optional per-Project IPv4/IPv6 and CIDR allowlists, evaluated against `req.ip` under an explicit `TRUST_PROXY`.
 - **Webhooks:** encrypted at rest, never rendered, protected by the SSRF allowlist above, and called with no redirects.
-- **Browser:** Helmet with a strict CSP (`default-src 'self'`, `script-src 'self'`, `object-src 'none'`), and no inline scripts or handlers. Bootstrap 5 is served locally, so the UI works air-gapped.
-- **Logging:** DevRelay never logs webhook URLs, raw API keys, passwords, or Notification content. Delivery logs carry only the job id, Integration id, attempt and a sanitized reason.
+- **Browser:** Helmet with a strict CSP (`default-src 'self'`, `script-src 'self'`, `object-src 'none'`), and no inline scripts, handlers or style attributes. CSS, JavaScript and fonts are all served locally, so the UI works air-gapped.
+- **Email and SMS:** SMTP passwords and gateway secrets are encrypted like webhooks and never shown again. Hosts are checked against private ranges on save and at send time. HTML bodies are only ever shown as escaped source in the admin UI.
+- **Deployments (ADR 0006):** anyone with the admin login can run commands on your Servers, so guard it like root access. SSH host keys are pinned after you confirm them, and a mismatch is always refused. Remote commands are built from quoted argument lists. Secrets (keys, env files, file contents) go over stdin, never on a command line, and env values are masked in deploy logs.
+- **Terminal:** the WebSocket (`/admin/terminal/ws`) is accepted only from this site's own pages (Origin check), with a one-time ticket that expires in a minute and that the page gets with its CSRF token, and only while the admin session is signed in. Keystrokes and output are never stored or logged; the log records who opened a terminal on which Server and for how long. Only the terminal page allows inline styles (xterm.js needs them); scripts stay `'self'` everywhere.
+- **Logging:** DevRelay never logs webhook URLs, raw API keys, passwords, Notification content, or email and SMS addresses or bodies. Delivery logs carry only the job id, Integration id, attempt and a sanitized reason.
 
 ## Testing
 
@@ -319,11 +485,14 @@ To run everything in Docker against throwaway backends instead:
 docker compose --profile test run --rm --build e2e
 ```
 
-Notable suites: `no-storage.e2e-spec.ts` is the mandatory ADR 0001 audit. It checks that only the five collections exist, that no payload text appears in MongoDB, and that no job data remains in Redis after success, retry exhaustion and unrecoverable failures. `security.e2e-spec.ts` covers CSP, secret exposure and log contents.
+Notable suites: `no-storage.e2e-spec.ts` is the mandatory ADR 0001 audit. It checks that only the expected collections exist, that no Notification text appears in MongoDB (including the `messages` log), and that no job data remains in Redis after success, retry exhaustion and unrecoverable failures. `security.e2e-spec.ts` covers CSP, secret exposure and log contents. `messages.e2e-spec.ts` sends real email to an in-process SMTP server (`smtp-server`) and SMS to a local gateway. `servers`, `deployments`, `nginx` and `terminal` e2e suites run against in-process SSH servers (`ssh2`) that record every command and its stdin. `nginx-scripts.spec.ts` runs the real nginx scripts against a temporary directory with a stand-in `nginx`.
 
 ## Architecture decisions
 
 - [ADR 0001 — No Notification storage and immediate job pruning](docs/adr/0001-no-notification-storage-and-immediate-job-pruning.md)
 - [ADR 0002 — Redis for runtime state, MongoDB for configuration](docs/adr/0002-redis-for-runtime-state-and-mongodb-for-config.md)
 - [ADR 0003 — Structured API keys with HMAC-SHA256](docs/adr/0003-structured-api-keys-with-hmac-sha256.md)
+- [ADR 0004 — Auto-register Notification Types on first Notification](docs/adr/0004-auto-register-notification-types.md)
+- [ADR 0005 — A 30-day Message log for email and SMS](docs/adr/0005-message-log-for-email-and-sms.md)
+- [ADR 0006 — Deploy over SSH with stored keys, keep deployment logs, one deployment at a time](docs/adr/0006-deployments-over-ssh-with-one-global-queue.md)
 - [Glossary](GLOSSARY.md)

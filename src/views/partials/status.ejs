@@ -1,0 +1,2 @@
+<%# A status as a dot plus a word. Locals: tone ('' | 'is-live' | 'is-warn' | 'is-error' | 'is-off'), text, pill (optional), id (optional) %>
+<span class="status <%= locals.tone || '' %> <%= locals.pill ? 'pill' : '' %>" <% if (locals.id) { %>id="<%= id %>"<% } %>><%= text %></span>

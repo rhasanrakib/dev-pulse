@@ -8,7 +8,7 @@ web
 
 ## Users
 
-Internal engineers and ops people who set up and run the notification hub for their team (confirmed). They work at a desk, in short focused sessions. They register Projects and issue API keys, wire up Discord and Slack Integrations, turn Routes on and off in the routing matrix, mute noisy Notification Types, and check queue health. They are technical, they know the domain vocabulary, and they read status at a glance.
+Internal engineers and ops people who set up and run the notification hub for their team (confirmed). They work at a desk, in short focused sessions. They register Projects and issue API keys, wire up Discord and Slack Integrations and the SMTP and SMS gateway accounts each Project sends through, turn Routes on and off in the routing matrix, mute noisy Notification Types, check queue health, and look up whether an email or SMS went out. They also deploy the organisation's apps: they add Servers over SSH, define Services under Projects, deploy and roll back, follow live build logs, and manage nginx sites and certbot certificates on those Servers. They are technical, they know the domain vocabulary, and they read status at a glance.
 
 ## Product Purpose
 
@@ -16,30 +16,35 @@ A self-hosted notification hub. Services send Notifications to one REST API usin
 
 - webhook URLs live in one encrypted vault instead of every repo's env;
 - an alert category can be muted or re-routed from the admin with no deploy;
-- callers get a `202` in milliseconds while provider outages are absorbed by the queue.
+- callers get a `202` in milliseconds while provider outages are absorbed by the queue;
+- any Project in the organisation sends email (with attachments, to/cc/bcc) and SMS with one API call, through its own SMTP accounts and gateways, picked per request by Integration Key;
+- a Project's apps (Nest, Next.js, Nx monorepos, multi-repo) deploy from a button or a git push. Each is built from its own Dockerfile on a build Server, copied to its run Servers, and started with Docker Compose. Deployments go one at a time, with live logs and rollback;
+- the nginx sites and certificates on every Server can be read and changed from one page, with every change tested by `nginx -t` before it stays.
 
 ## Positioning
 
-**It never stores Notification content.** MongoDB holds configuration only, and finished Delivery jobs are removed from Redis immediately. There is no message history, analytics or inbox, by design. Routing is an explicit matrix of independent `(Project, Notification Type, Integration)` toggles.
+**It never stores Notification content.** For Notifications, MongoDB holds configuration only, and finished Delivery jobs are removed from Redis immediately; there is no Notification history, analytics or inbox, by design. **Email and SMS are the exception:** each Message is kept for 30 days (never its attachment files) so "did it go out?" can be answered (ADR 0005). Routing is an explicit matrix of independent `(Project, Notification Type, Integration)` toggles. **Deployment logs** are the second exception: they are kept, masked, for the last 50 Deployments of each Service (ADR 0006).
 
 ## Operating Context
 
-- **Admin UI:** server-rendered (NestJS + EJS, Bootstrap 5 JS for modals), behind session login with CSRF on every form.
-- **Pages:** Dashboard (live counts and queue summary), Projects (CRUD, API key rotate/revoke, Notification Types grouped by key prefix, curl examples), Integrations (Discord/Slack, encrypted webhook, per-Provider bot identity, synchronous "Test integration"), Routing Matrix, Queue, Settings (runtime config, flush config cache).
+- **Admin UI:** server-rendered (NestJS + EJS, one hand-written stylesheet, native `<dialog>` for confirmations, small static scripts because the CSP forbids inline JS), behind session login with CSRF on every form.
+- **Pages:** Dashboard (live counts and queue summary), Projects (CRUD, API key rotate/revoke, Notification Types grouped by key prefix, curl examples), Integrations (Discord/Slack with encrypted webhook and per-Provider bot identity; Email (SMTP) and SMS gateway accounts with an Integration Key and encrypted secrets; synchronous test), Routing Matrix (chat Integrations only), Messages (email/SMS log with filters, detail and retry; Compose to send by hand), Queue (both queues), Settings (runtime config, flush config cache). The Project page also sets the default Email and SMS Integrations and lists its Services. Under **Deploy**: Services (tabs for overview, deployments, logs, env files, repos, compose, webhook and settings), Deployments (the global queue and history, with a live log page), Servers (connect, pin the host key, check tools, containers), Nginx (scan, sites grouped by server, new site from a template, edit with `nginx -t`, certbot), and SSH Keys.
 - **Security:** the Content-Security-Policy forbids inline scripts, so all JS is served from `/public/js`.
 
 ## Capabilities and Constraints
 
-- **Vocabulary:** Project, Notification Type, Notification Type Group, Provider, Integration, Route, Notification, Delivery (see GLOSSARY.md). UI copy must use these terms.
+- **Vocabulary:** Project, Notification Type, Notification Type Group, Provider, Channel, Integration, Integration Key, Default Integration, Route, Notification, Delivery, Message, SSH Key, Server, Service, Env File, Deployment, Nginx Site, Certificate (see GLOSSARY.md). UI copy must use these terms.
 - **Raw API keys** (`dr_live_<keyId>.<secret>`) are shown exactly once (on create or rotate). Afterwards only the key ID is displayable.
 - **Partial failures:** a Redis cache-invalidation failure surfaces as a warning flash ("Flush config cache in Settings"), never a silent success.
 - **Destructive actions:** hard deletes, key rotation and revocation go through confirmation modals.
-- **No content to show:** there is no Notification history, so empty and summary states must not imply one.
+- **No content to show:** there is no Notification history, so empty and summary states must not imply one. Only Messages (email and SMS) have a history.
+- **Untrusted HTML:** email HTML bodies are shown only as escaped source, never rendered.
+- **Production power:** Dev Pulse runs commands on production Servers. SSH private keys and webhook secrets are never shown again after creation, env file values are never shown back (only their keys), and deploy logs mask env values.
 
 ## Brand Commitments
 
 - **Name:** the product is shown as **Dev Pulse** in the UI (renamed from "DevRelay").
-- **Not renamed:** internal identifiers stay as they are. That covers Redis prefixes (`devrelay:*`), the queue name (`devrelay-notifications`), the API key prefix (`dr_live_`) and env vars, because changing them would break running deployments.
+- **Not renamed:** internal identifiers stay as they are. That covers Redis prefixes (`devrelay:*`), the queue names (`devrelay-notifications`, `devrelay-messages`, `devrelay-deployments`), the API key prefix (`dr_live_`) and env vars, because changing them would break running deployments.
 - **No other assets:** there is no logo, palette or typeface to honour.
 - **Look (chosen 2026-12-17):** the category standard, a clean, modern admin, executed at full craft and without irony. The quality bar is the Vercel dashboard, Linear, the Stripe Dashboard and GitHub settings.
 
@@ -50,7 +55,7 @@ A self-hosted notification hub. Services send Notifications to one REST API usin
 
 ## Product Principles
 
-1. **Configuration is the product.** Show exactly what is wired and what is muted; never imply stored message content.
+1. **Configuration is the product.** Show exactly what is wired and what is muted; never imply stored Notification content. The Message log is the one place content is shown.
 2. **Safety over speed for destructive changes.** Key rotation, deletes and Route changes must be explicit and confirmable.
 3. **Status at a glance.** Enabled, disabled and failing states must be distinguishable without reading.
 4. **Same words everywhere.** The UI, API and docs share one domain vocabulary.

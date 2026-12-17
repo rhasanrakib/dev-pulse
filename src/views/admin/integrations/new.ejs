@@ -10,7 +10,7 @@
     <div>
       <ol class="crumbs"><li><a href="/admin/integrations">Integrations</a></li><li aria-current="page">New</li></ol>
       <h1>New Integration</h1>
-      <p class="page-desc">A Discord or Slack webhook that Routes can deliver to. The URL is encrypted at rest and never shown again.</p>
+      <p class="page-desc">A Discord or Slack webhook that Routes deliver Notifications to, or an Email (SMTP) or SMS gateway account that Projects send Messages through. Secrets are encrypted at rest and never shown again.</p>
     </div>
   </header>
 
@@ -21,8 +21,14 @@
         <div class="field">
           <label for="provider" class="label">Provider<span class="req" aria-hidden="true">*</span></label>
           <select class="select" id="provider" name="provider" data-provider-select required>
-            <option value="discord">Discord (Webhook)</option>
-            <option value="slack">Slack (Incoming Webhook)</option>
+            <optgroup label="Chat Notifications">
+              <option value="discord">Discord (Webhook)</option>
+              <option value="slack">Slack (Incoming Webhook)</option>
+            </optgroup>
+            <optgroup label="Messages">
+              <option value="smtp">Email (SMTP)</option>
+              <option value="sms_http">SMS (HTTP gateway)</option>
+            </optgroup>
           </select>
         </div>
         <div class="field">
@@ -31,13 +37,15 @@
         </div>
       </div>
 
-      <div class="field">
+      <div class="field" data-provider-fields="discord slack">
         <label for="webhookUrl" class="label">Webhook URL<span class="req" aria-hidden="true">*</span></label>
-        <input type="url" class="input mono" id="webhookUrl" name="webhookUrl" placeholder="https://discord.com/api/webhooks/…" required>
+        <input type="url" class="input mono" id="webhookUrl" name="webhookUrl" placeholder="https://discord.com/api/webhooks/…">
         <span class="help">Must use HTTPS on an approved host (<code>discord.com</code> or <code>hooks.slack.com</code>). Encrypted at rest with AES-256-GCM.</span>
       </div>
 
       <%- include('_project-picker', { projects: projects, selected: [] }) %>
+
+      <%- include('_messaging-fields', { providers: ['smtp', 'sms_http'], config: {}, editing: false, keyValue: '' }) %>
 
       <%- include('_bot-fields', { providers: ['discord', 'slack'], config: {} }) %>
 

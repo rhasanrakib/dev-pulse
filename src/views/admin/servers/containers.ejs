@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start') %>
+
+  <header class="page-header">
+    <div>
+      <ol class="crumbs"><li><a href="/admin/servers">Servers</a></li><li><a href="/admin/servers/<%= server._id %>"><%= server.name %></a></li><li aria-current="page">Containers</li></ol>
+      <h1>Containers</h1>
+      <p class="page-desc">Live from <code>docker ps -a</code> on <%= server.name %>. Containers of Dev Pulse Services are named <code>devpulse-&lt;project&gt;-&lt;service&gt;-…</code>.</p>
+    </div>
+    <div class="page-actions"><a href="/admin/servers/<%= server._id %>/containers" class="btn"><%- include('../../partials/icon', { name: 'refresh', size: 14 }) %>Refresh</a></div>
+  </header>
+
+  <section class="panel">
+    <% if (error) { %>
+      <div class="panel-body">
+        <div class="callout is-error" id="containers-error"><%- include('../../partials/icon', { name: 'error' }) %><div class="callout-body"><%= error %></div></div>
+      </div>
+    <% } else if (containers.length === 0) { %>
+      <div class="empty"><span class="empty-title">No containers</span><p>Nothing has run on this server yet.</p></div>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="table" id="containers-table">
+          <thead><tr><th>Container</th><th>State</th><th>Image</th><th>Ports</th></tr></thead>
+          <tbody>
+            <% containers.forEach(function(ct) { var st = (ct.State || '').toLowerCase(); %>
+              <tr>
+                <td><div class="cell-stack"><span class="name"><%= ct.Names %></span><span class="xs muted"><%= ct.Status %></span></div></td>
+                <td><%- include('../../partials/status', { tone: st === 'running' ? (/unhealthy/.test(ct.Status) ? 'is-error' : 'is-live') : st === 'restarting' ? 'is-warn' : st === 'exited' || st === 'dead' ? 'is-off' : '', text: st ? st.charAt(0).toUpperCase() + st.slice(1) : 'Unknown' }) %></td>
+                <td><span class="ident"><%= ct.Image %></span></td>
+                <td class="mono xs"><%= ct.Ports || '—' %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+
+  <%- include('../../partials/shell-end') %>
+</body>
+</html>

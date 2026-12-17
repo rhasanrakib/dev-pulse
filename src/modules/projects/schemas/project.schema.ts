@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document } from 'mongoose';
+import { Document, SchemaTypes, Types } from 'mongoose';
 
 export type ProjectDocument = Project & Document;
 
@@ -37,6 +37,17 @@ export class Project {
 
   @Prop({ type: [String], default: [] })
   allowedIps!: string[];
+
+  /**
+   * Email / SMS Integration used when an API request names none. Must be an
+   * assigned Integration of that channel; cleared when it is unassigned or
+   * deleted.
+   */
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Integration', default: null })
+  defaultEmailIntegrationId!: Types.ObjectId | null;
+
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Integration', default: null })
+  defaultSmsIntegrationId!: Types.ObjectId | null;
 
   createdAt!: Date;
   updatedAt!: Date;

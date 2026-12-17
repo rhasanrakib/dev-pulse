@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start') %>
+
+  <header class="page-header">
+    <div>
+      <ol class="crumbs"><li><a href="/admin/servers">Servers</a></li><li><a href="/admin/ssh-keys">SSH keys</a></li><li aria-current="page"><%= key.name %></li></ol>
+      <div class="page-title"><h1><%= key.name %></h1><span class="tag"><%= key.algorithm %></span></div>
+      <p class="page-meta"><span>Fingerprint <code id="key-fingerprint"><%= key.fingerprint %></code></span></p>
+    </div>
+  </header>
+
+  <div class="cols cols-main">
+    <div class="stack">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Public key</h2>
+          <button type="button" class="btn btn-sm" data-copy-target="#public-key"><%- include('../../partials/icon', { name: 'copy', size: 14 }) %><span>Copy</span></button>
+        </div>
+        <div class="panel-body stack">
+          <pre class="code body-source"><code id="public-key"><%= key.publicKey %></code></pre>
+          <div class="sm text-2">
+            <p><strong>To sign in to a server:</strong> append it to <code>~/.ssh/authorized_keys</code> of the SSH user on that server.</p>
+            <p><strong>As a deploy key:</strong> add it under the repo's Settings → Deploy keys (GitHub) or Settings → Repository → Deploy keys (GitLab), read-only.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="stack">
+      <section class="panel">
+        <div class="panel-head"><h2>Used by</h2></div>
+        <% if (usage.servers.length + usage.services.length === 0) { %>
+          <div class="panel-body"><p class="sm muted" id="key-usage">Not used yet.</p></div>
+        <% } else { %>
+          <ul class="list" id="key-usage">
+            <% usage.servers.forEach(function(s) { %><li><a href="/admin/servers/<%= s.id %>"><%= s.name %></a><span class="tag">Server</span></li><% }); %>
+            <% usage.services.forEach(function(s) { %><li><a href="/admin/services/<%= s.id %>"><%= s.name %></a><span class="tag">Deploy key</span></li><% }); %>
+          </ul>
+        <% } %>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>Private key</h2><span class="status is-live">Encrypted</span></div>
+        <div class="panel-body">
+          <dl class="kv">
+            <div><dt>Origin</dt><dd><%= key.origin === 'generated' ? 'Generated here' : 'Imported' %></dd></div>
+            <div><dt>Created</dt><dd class="num"><%= new Date(key.createdAt).toLocaleString() %></dd></div>
+          </dl>
+        </div>
+      </section>
+      <section class="panel panel-danger">
+        <div class="panel-head"><h2>Danger Zone</h2></div>
+        <div class="action-row">
+          <% if (usage.servers.length + usage.services.length === 0) { %>
+            <div>
+              <h3>Delete this key</h3>
+              <p>Dev Pulse destroys its copy of the private key.</p>
+            </div>
+            <button type="button" class="btn btn-danger-outline btn-sm" data-dialog-open="#deleteKeyModal" id="delete-key">Delete key</button>
+          <% } else { %>
+            <div id="delete-key-blocked">
+              <h3>Delete this key</h3>
+              <p>Still used by <%= [usage.servers.length ? usage.servers.length + (usage.servers.length === 1 ? ' Server' : ' Servers') : '', usage.services.length ? usage.services.length + (usage.services.length === 1 ? ' Service' : ' Services') : ''].filter(Boolean).join(' and ') %> (listed above). Switch each one to another key (a Server's <strong>Edit</strong>, a Service's <strong>Repos</strong> tab) or remove it, then delete the key.</p>
+            </div>
+          <% } %>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <dialog class="dialog" id="deleteKeyModal" aria-labelledby="deleteKeyTitle">
+    <div class="dialog-head"><h2 id="deleteKeyTitle">Delete <%= key.name %>?</h2></div>
+    <div class="dialog-body"><p>The private key is destroyed. Remove the public key from any server or repo where you added it. This cannot be undone.</p></div>
+    <div class="dialog-foot">
+      <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
+      <form action="/admin/ssh-keys/<%= key._id %>/delete" method="POST" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn btn-danger">Delete permanently</button>
+      </form>
+    </div>
+  </dialog>
+
+  <%- include('../../partials/shell-end') %>
+</body>
+</html>

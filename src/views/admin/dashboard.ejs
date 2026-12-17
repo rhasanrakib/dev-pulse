@@ -43,6 +43,36 @@
       <span class="stat-value" id="metric-routes"><%= locals.enabledRouteCount ?? 0 %></span>
       <span class="stat-sub">enabled delivery paths</span>
     </a>
+    <% var m24 = locals.messages24h || { sent: 0, failed: 0, pending: 0 }; %>
+    <a class="panel stat" href="/admin/messages<%= m24.failed > 0 ? '?status=failed' : '' %>">
+      <span class="stat-label">Messages (24h)</span>
+      <span class="stat-value" id="metric-messages"><%= m24.sent + m24.failed + m24.pending %></span>
+      <span class="stat-sub">
+        <% if (m24.failed > 0) { %>
+          <span class="status is-error" id="metric-messages-failed"><%= m24.failed %>&nbsp;failed</span>
+        <% } else if (m24.sent + m24.pending > 0) { %>
+          <span class="status is-live"><span id="metric-messages-sent"><%= m24.sent %></span>&nbsp;sent</span>
+        <% } else { %>
+          email and SMS sent
+        <% } %>
+      </span>
+    </a>
+    <% var d24 = locals.deployments24h || { succeeded: 0, failed: 0, active: 0 }; %>
+    <a class="panel stat" href="/admin/deployments<%= d24.failed > 0 ? '?status=failed' : '' %>">
+      <span class="stat-label">Deployments (24h)</span>
+      <span class="stat-value" id="metric-deployments"><%= d24.succeeded + d24.failed %></span>
+      <span class="stat-sub">
+        <% if (d24.active > 0) { %>
+          <span class="status is-warn" id="metric-deployments-active"><%= d24.active %>&nbsp;running or waiting</span>
+        <% } else if (d24.failed > 0) { %>
+          <span class="status is-error" id="metric-deployments-failed"><%= d24.failed %>&nbsp;failed</span>
+        <% } else if (d24.succeeded > 0) { %>
+          <span class="status is-live"><%= d24.succeeded %>&nbsp;succeeded</span>
+        <% } else { %>
+          builds and rollouts
+        <% } %>
+      </span>
+    </a>
   </section>
 
   <div class="cols cols-2">
@@ -102,7 +132,7 @@
         <div class="table-wrap">
           <table class="table">
             <thead>
-              <tr><th>Project</th><th class="r">Types</th><th class="r" title="Enabled Routes">Routes</th><th>Status</th></tr>
+              <tr><th>Project</th><th class="r hide-sm">Types</th><th class="r" title="Enabled Routes">Routes</th><th>Status</th></tr>
             </thead>
             <tbody>
               <% projectRows.forEach(function(p) { %>
@@ -113,7 +143,7 @@
                       <span class="ident"><%= p.slug %></span>
                     </div>
                   </td>
-                  <td class="r num"><%= p.typeCount %></td>
+                  <td class="r num hide-sm"><%= p.typeCount %></td>
                   <td class="r num"><%= p.routeCount %></td>
                   <td>
                     <% if (!p.enabled) { %>
@@ -137,7 +167,8 @@
   </div>
 
   <p class="xs muted">
-    Dev Pulse keeps configuration only. Notification content and delivery logs are never stored; in-flight Delivery jobs exist briefly in Redis.
+    Notification content and delivery logs are never stored; in-flight Delivery jobs exist briefly in Redis.
+    Email and SMS are kept in the Message log for <%= locals.messageRetentionDays || 30 %> days, without attachment files.
   </p>
 
   <%- include('../partials/shell-end') %>

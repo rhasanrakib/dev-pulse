@@ -5,6 +5,8 @@ import { IntegrationsModule } from '../integrations/integrations.module';
 import { NotificationTypesModule } from '../notification-types/notification-types.module';
 import { RoutingModule } from '../routing/routing.module';
 import { QueueModule } from '../queue/queue.module';
+import { MessagesModule } from '../messages/messages.module';
+import { DeploymentsModule } from '../deployments/deployments.module';
 import { DashboardController } from './dashboard.controller';
 
 @Module({
@@ -15,6 +17,8 @@ import { DashboardController } from './dashboard.controller';
     NotificationTypesModule,
     RoutingModule,
     QueueModule,
+    MessagesModule,
+    DeploymentsModule,
   ],
   controllers: [DashboardController],
 })

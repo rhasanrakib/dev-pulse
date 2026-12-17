@@ -10,7 +10,7 @@
   <header class="page-header">
     <div>
       <h1>Queue Status</h1>
-      <p class="page-desc">Live BullMQ state for <code>devrelay-notifications</code>. Refreshes every 10 seconds.</p>
+      <p class="page-desc">Live BullMQ state for chat Notifications, email and SMS, and deployments. Refreshes every 10 seconds.</p>
     </div>
     <% if (redisUp) { %>
       <span class="pill status is-live" id="redis-status">Redis connected</span>
@@ -19,41 +19,50 @@
     <% } %>
   </header>
 
-  <% if (!queue.available) { %>
-    <div class="callout is-error" id="queue-unavailable" role="alert">
-      <%- include('../partials/icon', { name: 'error' }) %>
-      <div class="callout-body">
-        <strong>Redis is temporarily unreachable, so live queue counts cannot be read.</strong>
-        <p>The API is rejecting new Notifications with <code>503</code> until the connection recovers; jobs already in Redis are not lost.</p>
-      </div>
-    </div>
-  <% } else { %>
-    <section class="queue-grid" aria-label="Queue counts">
-      <% [
-           ['Waiting', 'waiting', '', 'Accepted, not yet picked up by a worker.'],
-           ['Active', 'active', 'is-live', 'Being sent to a provider now.'],
-           ['Delayed', 'delayed', 'is-warn', 'Waiting on a retry backoff or Retry-After.'],
-           ['Failed', 'failed', 'is-error', 'Ended without delivery; pruned at once.'],
-           ['Completed', 'completed', 'is-live', 'Delivered; pruned at once.'],
-         ].forEach(function(m) { var n = queue.counts[m[1]]; %>
-        <div class="panel stat">
-          <span class="stat-label"><%= m[0] %></span>
-          <span class="stat-value" id="queue-<%= m[1] %>"><%= n %></span>
-          <span class="stat-sub">
-            <% if (n > 0 && m[2]) { %><span class="status <%= m[2] %>"><%= m[3] %></span><% } else { %><%= m[3] %><% } %>
-          </span>
+  <% [
+       { q: queue, name: 'devrelay-notifications', title: 'Notifications', idp: 'queue-', what: 'Notifications', retry: 'Deliveries waiting for a retry backoff or a provider Retry-After.' },
+       { q: locals.messageQueue || { available: false, counts: null }, name: 'devrelay-messages', title: 'Email & SMS', idp: 'message-queue-', what: 'email and SMS', retry: 'Messages waiting for a retry backoff.' },
+       { q: locals.deployQueue || { available: false, counts: null }, name: 'devrelay-deployments', title: 'Deployments', idp: 'deploy-queue-', what: 'deployments', retry: 'Not used: deployments are never retried automatically.', active: 'Running now. At most one at a time.' },
+     ].forEach(function(section) { %>
+    <section class="stack queue-section" aria-labelledby="<%= section.idp %>title">
+      <h2 class="section-title" id="<%= section.idp %>title"><%= section.title %> <span class="ident"><%= section.name %></span></h2>
+      <% if (!section.q.available) { %>
+        <div class="callout is-error" id="<%= section.idp %>unavailable" role="alert">
+          <%- include('../partials/icon', { name: 'error' }) %>
+          <div class="callout-body">
+            <strong>Redis is temporarily unreachable, so live queue counts cannot be read.</strong>
+            <p>The API is rejecting new <%= section.what %> with <code>503</code> until the connection recovers; jobs already in Redis are not lost.</p>
+          </div>
         </div>
-      <% }); %>
+      <% } else { %>
+        <div class="queue-grid" aria-label="<%= section.title %> queue counts">
+          <% [
+               ['Waiting', 'waiting', '', 'Accepted, not yet picked up by a worker.'],
+               ['Active', 'active', 'is-live', section.active || 'Being sent to a provider now.'],
+               ['Delayed', 'delayed', 'is-warn', section.retry],
+               ['Failed', 'failed', 'is-error', 'Ended without delivery; pruned at once.'],
+               ['Completed', 'completed', 'is-live', 'Delivered; pruned at once.'],
+             ].forEach(function(m) { var n = section.q.counts[m[1]]; %>
+            <div class="panel stat">
+              <span class="stat-label"><%= m[0] %></span>
+              <span class="stat-value" id="<%= section.idp %><%= m[1] %>"><%= n %></span>
+              <span class="stat-sub">
+                <% if (n > 0 && m[2]) { %><span class="status <%= m[2] %>"><%= m[3] %></span><% } else { %><%= m[3] %><% } %>
+              </span>
+            </div>
+          <% }); %>
+        </div>
+      <% } %>
     </section>
-  <% } %>
+  <% }); %>
 
   <div class="callout is-info" id="pruning-notice">
     <%- include('../partials/icon', { name: 'info' }) %>
     <div class="callout-body">
       <strong>Why Completed and Failed normally read 0:</strong>
       Dev Pulse prunes every job the moment it finishes (<code>removeOnComplete</code> and <code>removeOnFail</code>, per ADR 0001),
-      so Notification payloads never linger in Redis. A non-zero value means a job is in the brief window between finishing and being removed.
-      Delayed jobs are Deliveries waiting for a retry backoff or a provider <code>Retry-After</code>.
+      so payloads and attachments never linger in Redis. A non-zero value means a job is in the brief window between finishing and being removed.
+      What happened to each email and SMS is on the <a href="/admin/messages">Messages</a> page, and every deployment is on the <a href="/admin/deployments">Deployments</a> page.
     </div>
   </div>
 

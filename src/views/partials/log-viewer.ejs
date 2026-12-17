@@ -1,0 +1,15 @@
+<%#
+  A live log fed by Server-Sent Events (public/js/log-stream.js).
+  Locals: id, src (event stream URL), follow (bool), empty (text before the first line),
+          download (optional URL), reloadOnEnd (optional: reload the page when the stream ends)
+%>
+<div class="log-viewer" data-log-viewer data-src="<%= src %>" <%- locals.reloadOnEnd ? 'data-reload-on-end' : '' %>>
+  <div class="log-toolbar">
+    <span class="sm muted" data-log-state>Connecting…</span>
+    <span class="row">
+      <label class="check log-follow"><input type="checkbox" data-log-follow <%= follow ? 'checked' : '' %>><span>Follow</span></label>
+      <% if (locals.download) { %><a class="btn btn-ghost btn-sm" href="<%= download %>" download>Download</a><% } %>
+    </span>
+  </div>
+  <pre class="log" id="<%= id %>" tabindex="0"><code data-log-output data-empty="<%= empty %>"><%= empty %></code></pre>
+</div>

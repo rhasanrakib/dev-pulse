@@ -1,0 +1,21 @@
+<div class="cols cols-main">
+  <form action="/admin/services/<%= service._id %>/compose" method="POST" class="panel" id="compose-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="panel-head"><h2>compose.yaml</h2><span class="sm muted">Project <code>devpulse-<%= project ? project.slug : '' %>-<%= service.slug %></code></span></div>
+    <div class="panel-body form">
+      <label for="compose" class="visually-hidden">compose.yaml</label>
+      <textarea class="textarea mono code-editor" id="compose" name="compose" rows="22" spellcheck="false" autocomplete="off"><%= composeText %></textarea>
+      <div class="form-actions"><button type="submit" class="btn btn-primary">Save compose file</button></div>
+    </div>
+  </form>
+  <aside class="stack">
+    <section class="panel">
+      <div class="panel-body sm text-2 stack">
+        <p>The built image is passed as <code>${DEVPULSE_IMAGE}</code>; at least one service must use it. Other services (Redis, a worker…) can use public images.</p>
+        <p><code>build:</code> is not allowed: images are built on the build server and copied here.</p>
+        <p>Bind app ports to <code>127.0.0.1</code> and let nginx serve the domain.</p>
+        <p>Before each deployment Docker checks the file with <code>docker compose config</code> on every run server.</p>
+      </div>
+    </section>
+  </aside>
+</div>

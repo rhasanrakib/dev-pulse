@@ -5,6 +5,8 @@
 //   <button data-toggle-row="#id">      shows/hides an inline edit row
 //   <button data-dismiss>               removes the enclosing [data-dismissible]
 //   <nav data-snippet-tabs>             marks the tab whose #hash is shown (CSS does the showing)
+//   <select data-auto-submit>           submits its form when the choice changes
+//   <textarea data-count="#id">         writes its length into #id
 (function () {
   document.addEventListener('click', function (event) {
     var opener = event.target.closest('[data-dialog-open]');
@@ -68,4 +70,19 @@
   }
   window.addEventListener('hashchange', syncSnippetTabs);
   syncSnippetTabs();
+
+  document.addEventListener('change', function (event) {
+    var select = event.target.closest('[data-auto-submit]');
+    if (select && select.form) select.form.requestSubmit ? select.form.requestSubmit() : select.form.submit();
+  });
+
+  function syncCount(field) {
+    var out = document.querySelector(field.getAttribute('data-count'));
+    if (out) out.textContent = String(field.value.length);
+  }
+  document.addEventListener('input', function (event) {
+    var field = event.target.closest('[data-count]');
+    if (field) syncCount(field);
+  });
+  document.querySelectorAll('[data-count]').forEach(syncCount);
 })();

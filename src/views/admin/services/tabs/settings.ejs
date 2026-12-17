@@ -1,0 +1,91 @@
+<% var buildServers = servers.filter(function(s) { return s.roles.indexOf('build') !== -1; });
+   var runServers = servers.filter(function(s) { return s.roles.indexOf('run') !== -1; });
+   var runIds = service.runServerIds.map(String); %>
+<div class="cols cols-main">
+  <form action="/admin/services/<%= service._id %>/settings" method="POST" class="panel" id="settings-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="panel-head"><h2>Settings</h2></div>
+    <div class="panel-body form">
+      <div class="field">
+        <label for="name" class="label">Name</label>
+        <input type="text" class="input" id="name" name="name" value="<%= service.name %>" required maxlength="80">
+        <span class="help">The slug <code><%= service.slug %></code> can't change: it names the image, the compose project and the server folder.</span>
+      </div>
+      <fieldset class="fieldset">
+        <legend>Build</legend>
+        <div class="field">
+          <label for="buildServerId" class="label">Build server</label>
+          <select class="select" id="buildServerId" name="buildServerId">
+            <% buildServers.forEach(function(sv) { %><option value="<%= sv._id %>" <%= sv._id.toString() === service.build.serverId.toString() ? 'selected' : '' %>><%= sv.name %></option><% }); %>
+          </select>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="dockerfile" class="label">Dockerfile</label>
+            <input type="text" class="input mono" id="dockerfile" name="dockerfile" value="<%= service.build.dockerfile %>">
+          </div>
+          <div class="field">
+            <label for="context" class="label">Build context</label>
+            <input type="text" class="input mono" id="context" name="context" value="<%= service.build.context %>">
+          </div>
+        </div>
+      </fieldset>
+      <fieldset class="fieldset">
+        <legend>Run</legend>
+        <div class="check-list" id="run-server-choices">
+          <% runServers.forEach(function(sv) { %>
+            <label class="check"><input type="checkbox" name="runServerIds" value="<%= sv._id %>" <%= runIds.indexOf(sv._id.toString()) !== -1 ? 'checked' : '' %>><span><%= sv.name %> <span class="ident"><%= sv.host %></span></span></label>
+          <% }); %>
+        </div>
+        <span class="help">A server you untick keeps running the old containers; stop them there first if needed.</span>
+        <div class="field-row">
+          <div class="field">
+            <label for="appPort" class="label">Host port</label>
+            <input type="number" class="input" id="appPort" name="appPort" value="<%= service.appPort || '' %>" min="1" max="65535">
+          </div>
+          <div class="field">
+            <label for="healthTimeoutSec" class="label">Health timeout (s)</label>
+            <input type="number" class="input" id="healthTimeoutSec" name="healthTimeoutSec" value="<%= service.healthTimeoutSec %>" min="5" max="900">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="domains" class="label">Domains</label>
+            <input type="text" class="input mono" id="domains" name="domains" value="<%= service.domains.join(', ') %>">
+          </div>
+          <div class="field">
+            <label for="keepImages" class="label">Images kept per server</label>
+            <input type="number" class="input" id="keepImages" name="keepImages" value="<%= service.keepImages %>" min="1" max="20">
+          </div>
+        </div>
+        <span class="help">A deployment fails if its containers are not running (or not healthy, when they have a healthcheck) within the health timeout.</span>
+      </fieldset>
+      <div class="form-actions"><button type="submit" class="btn btn-primary">Save settings</button></div>
+    </div>
+  </form>
+
+  <aside class="stack">
+    <section class="panel panel-danger">
+      <div class="panel-head"><h2>Danger Zone</h2></div>
+      <div class="action-row">
+        <div>
+          <h3>Delete this Service</h3>
+          <p>Removes it and its deployment history from Dev Pulse. Containers keep running: use Stop first to take the app down.</p>
+        </div>
+        <button type="button" class="btn btn-danger btn-sm" data-dialog-open="#deleteServiceModal">Delete Service</button>
+      </div>
+    </section>
+  </aside>
+</div>
+
+<dialog class="dialog" id="deleteServiceModal" aria-labelledby="deleteServiceTitle">
+  <div class="dialog-head"><h2 id="deleteServiceTitle">Delete <%= service.name %>?</h2></div>
+  <div class="dialog-body"><p>Its settings, env files and deployment history are deleted. Nothing on the servers is changed. This cannot be undone.</p></div>
+  <div class="dialog-foot">
+    <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
+    <form action="/admin/services/<%= service._id %>/delete" method="POST" class="inline-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button type="submit" class="btn btn-danger">Delete permanently</button>
+    </form>
+  </div>
+</dialog>

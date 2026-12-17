@@ -8,6 +8,13 @@ import { NotificationTypesService } from '../notification-types/notification-typ
 import { RoutingService } from '../routing/routing.service';
 import { DeliveryQueue } from '../queue/delivery-queue.service';
 import { RedisService } from '../redis/redis.service';
+import { MessagesService } from '../messages/messages.service';
+import { MessageQueue } from '../messages/message-queue.service';
+import { AppConfigService } from '../config/app-config.service';
+import { DeploymentsService } from '../deployments/deployments.service';
+import { DeployQueue } from '../deployments/deploy-queue.service';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function takeFlash(req: Request) {
   const session = (req as any).session;
@@ -16,13 +23,14 @@ function takeFlash(req: Request) {
   return flash;
 }
 
-/**
- * Live configuration counts and live queue state only. There is deliberately
- * no Notification or Delivery history to show (ADR 0001).
- */
 /** Projects listed on the dashboard before linking to the full list. */
 const DASHBOARD_PROJECT_ROWS = 6;
 
+/**
+ * Live configuration counts and live queue state. There is deliberately no
+ * Notification or Delivery history to show (ADR 0001); email and SMS have
+ * the Message log (ADR 0005).
+ */
 @Controller('admin')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class DashboardController {
@@ -33,6 +41,11 @@ export class DashboardController {
     private readonly routing: RoutingService,
     private readonly queue: DeliveryQueue,
     private readonly redis: RedisService,
+    private readonly messages: MessagesService,
+    private readonly messageQueue: MessageQueue,
+    private readonly config: AppConfigService,
+    private readonly deployments: DeploymentsService,
+    private readonly deployQueue: DeployQueue,
   ) {}
 
   @Get()
@@ -52,6 +65,8 @@ export class DashboardController {
       projectList,
       typesByProject,
       routesByProject,
+      messages24h,
+      deployments24h,
     ] = await Promise.all([
       this.projects.countAll(),
       this.integrations.countAll(),
@@ -61,6 +76,8 @@ export class DashboardController {
       this.projects.findAll(),
       this.notificationTypes.countByProject(),
       this.routing.countEnabledRoutesByProject(),
+      this.messages.countSince(new Date(Date.now() - DAY_MS)),
+      this.deployments.countSince(new Date(Date.now() - DAY_MS)),
     ]);
 
     // Configuration only: no Notification content or history exists to show
@@ -91,14 +108,19 @@ export class DashboardController {
       queue,
       projectRows,
       moreProjects: Math.max(0, projectList.length - DASHBOARD_PROJECT_ROWS),
+      messages24h,
+      deployments24h,
+      messageRetentionDays: this.config.messageLogRetentionDays,
     });
   }
 
   @Get('queue')
   async getQueue(@Req() req: Request, @Res() res: Response) {
     const session = (req as any).session;
-    const [queue, redisUp] = await Promise.all([
+    const [queue, messageQueue, deployQueue, redisUp] = await Promise.all([
       this.queue.status(),
+      this.messageQueue.status(),
+      this.deployQueue.status(),
       this.redis.isHealthy(),
     ]);
 
@@ -109,6 +131,8 @@ export class DashboardController {
       csrfToken: session?.csrfToken,
       flash: takeFlash(req),
       queue,
+      messageQueue,
+      deployQueue,
       redisUp: redisUp && queue.available,
     });
   }

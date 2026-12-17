@@ -3,4 +3,5 @@
 <meta name="color-scheme" content="light">
 <title><%= locals.title || 'Dev Pulse' %></title>
 <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/app.css">
+<% (locals.extraCss || []).forEach(function(href) { %><link rel="stylesheet" href="<%= href %>">
+<% }); %><link rel="stylesheet" href="/css/app.css">
