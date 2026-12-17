@@ -3,31 +3,42 @@
 <head>
   <%- include('../partials/head') %>
 </head>
-<body class="login-page">
-  <div class="login-card">
-    <div class="text-center mb-4">
-      <h3 class="fw-bold"><span class="text-primary">Dev</span>Relay</h3>
-      <p class="text-muted small">Admin Dashboard Sign In</p>
+<body>
+  <main class="auth">
+    <div class="auth-card">
+      <span class="brand">
+        <span class="brand-mark"><%- include('../partials/icon', { name: 'send', size: 14 }) %></span>
+        <span>Dev Pulse</span>
+      </span>
+
+      <div class="panel">
+        <div class="panel-body">
+          <div class="auth-title">
+            <h1>Sign in to Dev Pulse</h1>
+            <p>Admin access to Projects, Integrations and Routes.</p>
+          </div>
+
+          <%- include('../partials/flash') %>
+
+          <form method="POST" action="/admin/login" class="form">
+            <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+
+            <div class="field">
+              <label for="username" class="label">Username</label>
+              <input type="text" class="input" id="username" name="username" required autofocus autocomplete="username">
+            </div>
+
+            <div class="field">
+              <label for="password" class="label">Password</label>
+              <input type="password" class="input" id="password" name="password" required autocomplete="current-password">
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+          </form>
+        </div>
+      </div>
     </div>
-
-    <%- include('../partials/flash') %>
-
-    <form method="POST" action="/admin/login">
-      <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
-
-      <div class="mb-3">
-        <label for="username" class="form-label">Username</label>
-        <input type="text" class="form-control" id="username" name="username" required autofocus autocomplete="username">
-      </div>
-
-      <div class="mb-3">
-        <label for="password" class="form-label">Password</label>
-        <input type="password" class="form-control" id="password" name="password" required autocomplete="current-password">
-      </div>
-
-      <button type="submit" class="btn btn-primary w-100 py-2">Sign In</button>
-    </form>
-  </div>
-  <script src="/js/bootstrap.bundle.min.js"></script>
+  </main>
+  <%- include('../partials/footer') %>
 </body>
 </html>

@@ -12,6 +12,10 @@ _Avoid_: App, client, service, tenant
 A named category of **Notification** scoped to a single **Project**, used to classify events and control routing independently.
 _Avoid_: Event type, alert type, category, topic
 
+**Notification Type Group**:
+The prefix of a **Notification Type** key before its first `.` (`deploy` for `deploy.success`), or `other` when the key has no dot. Display-only: it never affects routing.
+_Avoid_: Category, namespace, folder
+
 **Provider**:
 A supported external messaging platform (such as Discord or Slack) that defines how **Deliveries** are formatted and transmitted.
 _Avoid_: Platform, vendor, integration type

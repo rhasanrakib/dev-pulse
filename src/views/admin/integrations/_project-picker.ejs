@@ -2,28 +2,27 @@
   Project checkboxes for the Integration forms.
   Locals: projects (ProjectDocument[]), selected (string[] of Project ids), hint (string, optional)
 %>
-<div class="mb-3">
-  <label class="form-label fw-bold">Projects *</label>
+<div class="field">
+  <span class="label" id="project-picker-label">Projects<span class="req" aria-hidden="true">*</span></span>
   <% if (projects.length === 0) { %>
-    <div class="alert alert-warning small mb-0">
-      No Projects yet. Every Integration belongs to at least one Project —
-      <a href="/admin/projects/new">create a Project</a> first.
+    <div class="callout is-warn">
+      <%- include('../../partials/icon', { name: 'warning' }) %>
+      <div class="callout-body">No Projects yet. Every Integration belongs to at least one Project — <a href="/admin/projects/new">create a Project</a> first.</div>
     </div>
   <% } else { %>
-    <div class="border rounded p-2" id="project-picker">
+    <div class="check-list" id="project-picker" role="group" aria-labelledby="project-picker-label">
       <% projects.forEach(function(p) { var id = p._id.toString(); %>
-        <div class="form-check">
-          <input class="form-check-input" type="checkbox" name="projectIds" value="<%= id %>" id="project-<%= id %>" <%= selected.includes(id) ? 'checked' : '' %>>
-          <label class="form-check-label" for="project-<%= id %>">
-            <%= p.name %> <span class="text-muted small">(<%= p.slug %>)</span>
-            <% if (!p.enabled) { %><span class="badge bg-secondary">disabled</span><% } %>
-          </label>
-        </div>
+        <label class="check" for="project-<%= id %>">
+          <input type="checkbox" name="projectIds" value="<%= id %>" id="project-<%= id %>" <%= selected.includes(id) ? 'checked' : '' %>>
+          <span><%= p.name %></span>
+          <span class="ident"><%= p.slug %></span>
+          <% if (!p.enabled) { %><span class="status is-off">disabled</span><% } %>
+        </label>
       <% }); %>
     </div>
-    <div class="form-text">
-      Select one or more. Only these Projects can route Notifications to this Integration.
+    <span class="help">
+      Only these Projects can route Notifications to this Integration.
       <% if (typeof hint !== 'undefined' && hint) { %><%= hint %><% } %>
-    </div>
+    </span>
   <% } %>
 </div>

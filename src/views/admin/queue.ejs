@@ -5,63 +5,58 @@
   <meta http-equiv="refresh" content="10">
 </head>
 <body>
-  <%- include('../partials/navbar') %>
+  <%- include('../partials/shell-start') %>
 
-  <div class="main-wrapper">
-    <%- include('../partials/sidebar') %>
+  <header class="page-header">
+    <div>
+      <h1>Queue Status</h1>
+      <p class="page-desc">Live BullMQ state for <code>devrelay-notifications</code>. Refreshes every 10 seconds.</p>
+    </div>
+    <% if (redisUp) { %>
+      <span class="pill status is-live" id="redis-status">Redis connected</span>
+    <% } else { %>
+      <span class="pill status is-error" id="redis-status">Redis unreachable</span>
+    <% } %>
+  </header>
 
-    <main class="content-area">
-      <%- include('../partials/flash') %>
-
-      <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
-        <div>
-          <h2 class="h3 fw-bold mb-0">Queue Status</h2>
-          <p class="text-muted small mb-0">Live BullMQ state for <code>devrelay-notifications</code>. Refreshes every 10 seconds.</p>
-        </div>
-        <div>
-          <% if (redisUp) { %>
-            <span class="badge bg-success fs-6" id="redis-status">Redis connected</span>
-          <% } else { %>
-            <span class="badge bg-danger fs-6" id="redis-status">Redis unreachable</span>
-          <% } %>
-        </div>
+  <% if (!queue.available) { %>
+    <div class="callout is-error" id="queue-unavailable" role="alert">
+      <%- include('../partials/icon', { name: 'error' }) %>
+      <div class="callout-body">
+        <strong>Redis is temporarily unreachable, so live queue counts cannot be read.</strong>
+        <p>The API is rejecting new Notifications with <code>503</code> until the connection recovers; jobs already in Redis are not lost.</p>
       </div>
-
-      <% if (!queue.available) { %>
-        <div class="alert alert-warning" id="queue-unavailable">
-          Redis is temporarily unreachable, so live queue counts cannot be read. The API is rejecting new Notifications with
-          <code>503</code> until the connection recovers; jobs already in Redis are not lost.
+    </div>
+  <% } else { %>
+    <section class="queue-grid" aria-label="Queue counts">
+      <% [
+           ['Waiting', 'waiting', '', 'Accepted, not yet picked up by a worker.'],
+           ['Active', 'active', 'is-live', 'Being sent to a provider now.'],
+           ['Delayed', 'delayed', 'is-warn', 'Waiting on a retry backoff or Retry-After.'],
+           ['Failed', 'failed', 'is-error', 'Ended without delivery; pruned at once.'],
+           ['Completed', 'completed', 'is-live', 'Delivered; pruned at once.'],
+         ].forEach(function(m) { var n = queue.counts[m[1]]; %>
+        <div class="panel stat">
+          <span class="stat-label"><%= m[0] %></span>
+          <span class="stat-value" id="queue-<%= m[1] %>"><%= n %></span>
+          <span class="stat-sub">
+            <% if (n > 0 && m[2]) { %><span class="status <%= m[2] %>"><%= m[3] %></span><% } else { %><%= m[3] %><% } %>
+          </span>
         </div>
-      <% } else { %>
-        <div class="row g-3 mb-4">
-          <% [
-               ['Waiting', 'waiting', 'primary'],
-               ['Active', 'active', 'info'],
-               ['Delayed', 'delayed', 'warning'],
-               ['Failed', 'failed', 'danger'],
-               ['Completed', 'completed', 'success'],
-             ].forEach(function(m) { %>
-            <div class="col">
-              <div class="card shadow-sm border-0 border-start border-<%= m[2] %> border-4">
-                <div class="card-body">
-                  <div class="text-muted small text-uppercase fw-semibold"><%= m[0] %></div>
-                  <h3 class="fw-bold my-1" id="queue-<%= m[1] %>"><%= queue.counts[m[1]] %></h3>
-                </div>
-              </div>
-            </div>
-          <% }); %>
-        </div>
-      <% } %>
+      <% }); %>
+    </section>
+  <% } %>
 
-      <div class="alert alert-info small" id="pruning-notice">
-        <strong>Why Completed and Failed normally read 0:</strong>
-        DevRelay prunes every job the moment it finishes (<code>removeOnComplete</code> and <code>removeOnFail</code>, per ADR 0001),
-        so Notification payloads never linger in Redis. A non-zero value means a job is in the brief window between finishing and being removed.
-        Delayed jobs are Deliveries waiting for a retry backoff or a provider <code>Retry-After</code>.
-      </div>
-    </main>
+  <div class="callout is-info" id="pruning-notice">
+    <%- include('../partials/icon', { name: 'info' }) %>
+    <div class="callout-body">
+      <strong>Why Completed and Failed normally read 0:</strong>
+      Dev Pulse prunes every job the moment it finishes (<code>removeOnComplete</code> and <code>removeOnFail</code>, per ADR 0001),
+      so Notification payloads never linger in Redis. A non-zero value means a job is in the brief window between finishing and being removed.
+      Delayed jobs are Deliveries waiting for a retry backoff or a provider <code>Retry-After</code>.
+    </div>
   </div>
 
-  <%- include('../partials/footer') %>
+  <%- include('../partials/shell-end') %>
 </body>
 </html>

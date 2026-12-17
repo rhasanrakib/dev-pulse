@@ -120,4 +120,8 @@ export class RoutingService {
   countEnabledRoutes(): Promise<number> {
     return this.routeStore.countEnabled();
   }
+
+  countEnabledRoutesByProject(): Promise<Map<string, number>> {
+    return this.routeStore.countEnabledByProject();
+  }
 }

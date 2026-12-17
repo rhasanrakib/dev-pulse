@@ -92,7 +92,7 @@ describe('Admin Authentication & Session (e2e)', () => {
   it('GET /admin/login returns 200 with HTML, CSRF token and sets session cookie', async () => {
     const res = await request(app.getHttpServer()).get('/admin/login');
     expect(res.status).toBe(200);
-    expect(res.text).toContain('Admin Dashboard Sign In');
+    expect(res.text).toContain('Sign in to Dev Pulse');
     expect(res.text).toContain('name="_csrf"');
     expect(res.headers['set-cookie']).toBeDefined();
   });

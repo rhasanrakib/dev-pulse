@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  IntegrationProviderConfig,
   NotificationPayload,
   NotificationProvider,
   ProviderSendResult,
@@ -17,10 +18,11 @@ export class SlackProvider implements NotificationProvider {
   send(
     webhookUrl: string,
     payload: NotificationPayload,
+    config: IntegrationProviderConfig = {},
   ): Promise<ProviderSendResult> {
     return sendJsonWebhook(
       webhookUrl,
-      formatSlackPayload(payload),
+      formatSlackPayload(payload, config),
       this.config.providerTimeoutMs,
     );
   }

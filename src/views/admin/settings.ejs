@@ -4,132 +4,80 @@
   <%- include('../partials/head') %>
 </head>
 <body>
-  <%- include('../partials/navbar') %>
+  <%- include('../partials/shell-start') %>
 
-  <div class="main-wrapper">
-    <%- include('../partials/sidebar') %>
+  <header class="page-header">
+    <div>
+      <h1>Settings</h1>
+      <p class="page-desc">Runtime configuration, cache recovery and your admin password.</p>
+    </div>
+  </header>
 
-    <main class="content-area">
-      <%- include('../partials/flash') %>
-
-      <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
-        <div>
-          <h2 class="h3 fw-bold mb-0">Settings &amp; Operations</h2>
-          <p class="text-muted small mb-0">System configuration overview, cache recovery, and admin credentials.</p>
-        </div>
+  <div class="cols cols-2">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Runtime Configuration</h2>
+        <span class="sm muted">Read-only · from environment</span>
       </div>
+      <ul class="list">
+        <li><span class="k">MongoDB</span><span class="status <%= health.mongodb === 'up' ? 'is-live' : 'is-error' %>"><%= health.mongodb === 'up' ? 'Connected' : 'Down' %></span></li>
+        <li><span class="k">Redis</span><span class="status <%= health.redis === 'up' ? 'is-live' : 'is-error' %>"><%= health.redis === 'up' ? 'Connected' : 'Down' %></span></li>
+        <li><span class="k">Config cache prefix</span><code class="v"><%= runtimeConfig.redisCachePrefix %></code></li>
+        <li><span class="k">Cache TTL, sensitive</span><span class="v"><%= runtimeConfig.cacheTtlSensitiveSeconds %>s</span></li>
+        <li><span class="k">Cache TTL, standard</span><span class="v"><%= runtimeConfig.cacheTtlStandardSeconds %>s</span></li>
+        <li><span class="k">Queue worker concurrency</span><span class="v"><%= runtimeConfig.queueConcurrency %></span></li>
+        <li><span class="k">Provider request timeout</span><span class="v"><%= runtimeConfig.providerTimeoutMs %> ms</span></li>
+        <li><span class="k">Max payload size</span><span class="v"><%= runtimeConfig.notificationMaxBodyBytes %> bytes</span></li>
+        <li><span class="k">Project API rate limit</span><span class="v"><%= runtimeConfig.rateLimitProjectPerMinute %> req / min</span></li>
+        <li><span class="k">Unauthenticated API rate limit</span><span class="v"><%= runtimeConfig.rateLimitUnauthPerMinute %> req / min</span></li>
+        <li><span class="k">Admin login rate limit</span><span class="v"><%= runtimeConfig.rateLimitLoginPer15Min %> attempts / 15 min</span></li>
+      </ul>
+      <div class="panel-foot">No settings are stored in MongoDB (ADR 0001); change these in the environment and restart.</div>
+    </section>
 
-      <div class="row g-4">
-        <!-- Runtime Configuration -->
-        <div class="col-lg-6">
-          <div class="card shadow-sm border-0 h-100">
-            <div class="card-header bg-white border-bottom py-3">
-              <h5 class="card-title mb-0">Runtime Configuration</h5>
-            </div>
-            <div class="card-body">
-              <p class="small text-muted mb-3">
-                Read-only runtime parameters loaded from environment variables. DevRelay persists no settings collection in MongoDB (ADR 0001).
-              </p>
-              <ul class="list-group list-group-flush small">
-                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                  <span>MongoDB Connection</span>
-                  <span class="badge <%= health.mongodb === 'up' ? 'bg-success' : 'bg-danger' %>"><%= health.mongodb.toUpperCase() %></span>
-                </li>
-                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                  <span>Redis Connection</span>
-                  <span class="badge <%= health.redis === 'up' ? 'bg-success' : 'bg-danger' %>"><%= health.redis.toUpperCase() %></span>
-                </li>
-                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                  <span>Config Cache Prefix</span>
-                  <code><%= runtimeConfig.redisCachePrefix %></code>
-                </li>
-                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                  <span>Config Cache Sensitive TTL</span>
-                  <strong><%= runtimeConfig.cacheTtlSensitiveSeconds %>s</strong>
-                </li>
-                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                  <span>Config Cache Standard TTL</span>
-                  <strong><%= runtimeConfig.cacheTtlStandardSeconds %>s</strong>
-                </li>
-                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                  <span>Queue Worker Concurrency</span>
-                  <strong><%= runtimeConfig.queueConcurrency %></strong>
-                </li>
-                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                  <span>Provider Request Timeout</span>
-                  <strong><%= runtimeConfig.providerTimeoutMs %>ms</strong>
-                </li>
-                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                  <span>Max Payload Size</span>
-                  <strong><%= runtimeConfig.notificationMaxBodyBytes %> bytes (16 KB)</strong>
-                </li>
-                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                  <span>Project API Rate Limit</span>
-                  <strong><%= runtimeConfig.rateLimitProjectPerMinute %> req / min</strong>
-                </li>
-                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                  <span>Unauth API Rate Limit</span>
-                  <strong><%= runtimeConfig.rateLimitUnauthPerMinute %> req / min</strong>
-                </li>
-                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                  <span>Admin Login Rate Limit</span>
-                  <strong><%= runtimeConfig.rateLimitLoginPer15Min %> attempts / 15 min</strong>
-                </li>
-              </ul>
-            </div>
+    <div class="stack">
+      <section class="panel">
+        <div class="panel-head"><h2>Configuration Cache</h2></div>
+        <div class="panel-body">
+          <p class="sm text-2">Projects, Integrations, Notification Types and Routes are cached in Redis under <code>devrelay:config:v1:*</code>. Flushing forces a clean reload from MongoDB. Use it after a "cache invalidation failed" warning.</p>
+          <div class="callout is-info">
+            <%- include('../partials/icon', { name: 'info' }) %>
+            <div class="callout-body"><strong>Safe by design:</strong> only keys matching <code>devrelay:config:v1:*</code> are scanned and deleted. <code>FLUSHDB</code> and <code>FLUSHALL</code> are never issued, so sessions, rate limits and the BullMQ queue are untouched.</div>
           </div>
+          <form action="/admin/settings/flush-cache" method="POST">
+            <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+            <button type="submit" class="btn">Flush Config Cache</button>
+          </form>
         </div>
+      </section>
 
-        <!-- Cache Recovery & Password -->
-        <div class="col-lg-6">
-          <div class="card shadow-sm border-0 mb-4">
-            <div class="card-header bg-white border-bottom py-3">
-              <h5 class="card-title mb-0">Configuration Cache</h5>
+      <section class="panel">
+        <div class="panel-head"><h2>Change Admin Password</h2></div>
+        <form action="/admin/settings/password" method="POST" class="panel-body form">
+          <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+          <div class="field">
+            <label for="currentPassword" class="label">Current password</label>
+            <input type="password" class="input" id="currentPassword" name="currentPassword" autocomplete="current-password" required>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="newPassword" class="label">New password</label>
+              <input type="password" class="input" id="newPassword" name="newPassword" minlength="8" autocomplete="new-password" required>
+              <span class="help">At least 8 characters.</span>
             </div>
-            <div class="card-body">
-              <p class="small text-muted mb-3">
-                DevRelay caches projects, integrations, and routing matrices in Redis under prefix <code>devrelay:config:v1:*</code>. Flushing the configuration cache forces a clean reload from MongoDB.
-              </p>
-              <div class="alert alert-info py-2 px-3 small mb-3">
-                <strong>Safety Guarantee:</strong> Strictly scans and deletes keys matching <code>devrelay:config:v1:*</code>. Never issues <code>FLUSHDB</code> or <code>FLUSHALL</code>; sessions, rate limits, and BullMQ queues remain untouched.
-              </div>
-              <form action="/admin/settings/flush-cache" method="POST">
-                <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
-                <button type="submit" class="btn btn-outline-warning">
-                  Flush Config Cache
-                </button>
-              </form>
+            <div class="field">
+              <label for="confirmPassword" class="label">Confirm new password</label>
+              <input type="password" class="input" id="confirmPassword" name="confirmPassword" minlength="8" autocomplete="new-password" required>
             </div>
           </div>
-
-          <div class="card shadow-sm border-0">
-            <div class="card-header bg-white border-bottom py-3">
-              <h5 class="card-title mb-0">Change Admin Password</h5>
-            </div>
-            <div class="card-body">
-              <form action="/admin/settings/password" method="POST">
-                <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
-                <div class="mb-3">
-                  <label for="currentPassword" class="form-label small fw-bold">Current Password</label>
-                  <input type="password" class="form-control form-control-sm" id="currentPassword" name="currentPassword" required>
-                </div>
-                <div class="mb-3">
-                  <label for="newPassword" class="form-label small fw-bold">New Password (min 8 chars)</label>
-                  <input type="password" class="form-control form-control-sm" id="newPassword" name="newPassword" minlength="8" required>
-                </div>
-                <div class="mb-3">
-                  <label for="confirmPassword" class="form-label small fw-bold">Confirm New Password</label>
-                  <input type="password" class="form-control form-control-sm" id="confirmPassword" name="confirmPassword" minlength="8" required>
-                </div>
-                <button type="submit" class="btn btn-primary btn-sm">Update Password</button>
-              </form>
-            </div>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Update Password</button>
           </div>
-        </div>
-      </div>
-    </main>
+        </form>
+      </section>
+    </div>
   </div>
 
-  <%- include('../partials/footer') %>
+  <%- include('../partials/shell-end') %>
 </body>
 </html>

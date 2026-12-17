@@ -40,7 +40,7 @@ export class SettingsController {
     const isRedisUp = await this.redisService.isHealthy();
 
     return res.render('admin/settings', {
-      title: 'Settings — DevRelay',
+      title: 'Settings — Dev Pulse',
       activeNav: 'settings',
       adminUser: session?.adminUser,
       flash,

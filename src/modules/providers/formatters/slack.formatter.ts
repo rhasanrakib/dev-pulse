@@ -1,4 +1,5 @@
 import {
+  IntegrationProviderConfig,
   NotificationPayload,
   NotificationPriority,
 } from '../interfaces/notification-provider.interface';
@@ -19,6 +20,7 @@ export const SLACK_LIMITS = {
   sectionFieldText: 2000,
   fieldsPerSection: 10,
   fallbackText: 300,
+  username: 80,
 } as const;
 
 /** The API caps `message` at 4,000 chars; the formatter enforces it too. */
@@ -72,6 +74,7 @@ export function chunkSlackText(
  */
 export function formatSlackPayload(
   payload: NotificationPayload,
+  config: IntegrationProviderConfig = {},
 ): SlackWebhookBody {
   const priority: NotificationPriority = payload.priority ?? 'normal';
   const title = payload.title || 'Notification';
@@ -117,13 +120,25 @@ export function formatSlackPayload(
     });
   }
 
-  return {
+  const body: SlackWebhookBody = {
     text: truncate(
       `[${priority.toUpperCase()}] ${escapeSlackMrkdwn(title)}`,
       SLACK_LIMITS.fallbackText,
     ),
     blocks,
   };
+
+  if (config.username) {
+    body.username = truncate(String(config.username), SLACK_LIMITS.username);
+  }
+  // Slack accepts one icon; the admin form enforces at most one
+  if (config.iconUrl) {
+    body.icon_url = String(config.iconUrl);
+  } else if (config.iconEmoji) {
+    body.icon_emoji = String(config.iconEmoji);
+  }
+
+  return body;
 }
 
 function mrkdwn(text: string) {

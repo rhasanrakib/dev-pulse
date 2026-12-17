@@ -10,7 +10,11 @@ import { IntegrationsService } from '../src/modules/integrations/integrations.se
 import { RoutingService } from '../src/modules/routing/routing.service';
 import { DeliveryQueue } from '../src/modules/queue/delivery-queue.service';
 import { DeliveryWorker } from '../src/modules/queue/delivery.worker';
-import { ConfigCacheService } from '../src/modules/cache/config-cache.service';
+import {
+  ConfigCacheInvalidationError,
+  ConfigCacheService,
+} from '../src/modules/cache/config-cache.service';
+import { AppConfigService } from '../src/modules/config/app-config.service';
 import { Project, ProjectDocument } from '../src/modules/projects/schemas/project.schema';
 import {
   NotificationType,
@@ -190,12 +194,6 @@ describe('Notification Ingestion API & async BullMQ delivery (E2E)', () => {
       expect(res.status).toBe(413);
     });
 
-    it('returns 404 for an unregistered Notification Type', async () => {
-      const res = await send({ type: 'never.registered', title: 't', message: 'm' });
-      expect(res.status).toBe(404);
-      expect(res.body.message).toContain('never.registered');
-    });
-
     it('returns 202 queued: 0 when the type has no Routes', async () => {
       const res = await send({ type: 'valid.type', title: 't', message: 'm' });
       expect(res.status).toBe(202);
@@ -237,6 +235,112 @@ describe('Notification Ingestion API & async BullMQ delivery (E2E)', () => {
       expect(res.body.message).toContain('temporarily unavailable');
       await new Promise((r) => setTimeout(r, 200));
       expect(webhook.receivedAt('/outage-target')).toHaveLength(0);
+    });
+  });
+
+  describe('Notification Type auto-registration', () => {
+    const listTypes = () =>
+      request(app.getHttpServer())
+        .get('/api/v1/notification-types')
+        .set('Authorization', `Bearer ${apiKey}`);
+
+    it('auto-registers an unknown type as enabled with zero Routes (202, queued: 0)', async () => {
+      const res = await send({ type: 'auto.deploy_success', title: 't', message: 'm' });
+      expect(res.status).toBe(202);
+      expect(res.body).toEqual({
+        status: 'accepted',
+        queued: 0,
+        typeRegistered: true,
+        message:
+          'Notification Type "auto.deploy_success" was auto-registered; enable a Route to deliver it',
+      });
+
+      const listed = (await listTypes()).body.find(
+        (t: any) => t.key === 'auto.deploy_success',
+      );
+      expect(listed).toMatchObject({
+        name: 'Auto Deploy Success',
+        enabled: true,
+        autoRegistered: true,
+      });
+      expect(await routeModel.countDocuments({ notificationTypeId: listed.id })).toBe(0);
+    });
+
+    it('reuses the type on later sends without creating a duplicate', async () => {
+      await send({ type: 'auto.repeat', title: 't', message: 'm' });
+      const res = await send({ type: 'auto.repeat', title: 't', message: 'm' });
+
+      expect(res.status).toBe(202);
+      expect(res.body).toEqual({
+        status: 'accepted',
+        queued: 0,
+        message: 'No enabled delivery routes',
+      });
+      expect(await typeModel.countDocuments({ key: 'auto.repeat' })).toBe(1);
+    });
+
+    it('creates exactly one type when concurrent sends race on a new key', async () => {
+      const results = await Promise.all(
+        Array.from({ length: 5 }, () =>
+          send({ type: 'auto.race', title: 't', message: 'm' }),
+        ),
+      );
+      expect(results.every((r) => r.status === 202)).toBe(true);
+      expect(results.filter((r) => r.body.typeRegistered)).toHaveLength(1);
+      expect(await typeModel.countDocuments({ key: 'auto.race' })).toBe(1);
+    });
+
+    it('delivers once an admin enables a Route for the auto-registered type', async () => {
+      await send({ type: 'auto.routed', title: 't', message: 'm' });
+      const typeDoc = await typeModel.findOne({ key: 'auto.routed' });
+      const id = await makeIntegration('Auto Routed', 'auto-routed');
+      await routing.setRoute(projectId, typeDoc!._id.toString(), id, true);
+
+      const res = await send({ type: 'auto.routed', title: 't', message: 'm' });
+      expect(res.body).toEqual({ status: 'accepted', queued: 1 });
+      await waitFor(() => webhook.receivedAt('/auto-routed').length === 1);
+    }, LONG);
+
+    it('returns 422 once the Project reaches the Notification Type cap', async () => {
+      const config = app.get(AppConfigService);
+      const count = await typeModel.countDocuments({ projectId });
+      Object.defineProperty(config, 'maxNotificationTypesPerProject', {
+        configurable: true,
+        get: () => count,
+      });
+      try {
+        const res = await send({ type: 'auto.over_cap', title: 't', message: 'm' });
+        expect(res.status).toBe(422);
+        expect(res.body.message).toContain('maximum');
+        expect(await typeModel.countDocuments({ key: 'auto.over_cap' })).toBe(0);
+
+        // Already-registered keys keep working at the cap
+        const ok = await send({ type: 'auto.repeat', title: 't', message: 'm' });
+        expect(ok.status).toBe(202);
+      } finally {
+        delete (config as any).maxNotificationTypesPerProject;
+      }
+    });
+
+    it('still accepts when cache invalidation fails after auto-registering', async () => {
+      const cache = app.get(ConfigCacheService);
+      const original = cache.invalidate.bind(cache);
+      cache.invalidate = async (key: string) => {
+        throw new ConfigCacheInvalidationError(key, new Error('boom'));
+      };
+      try {
+        const res = await send({ type: 'auto.stale_cache', title: 't', message: 'm' });
+        expect(res.status).toBe(202);
+        expect(res.body.typeRegistered).toBe(true);
+      } finally {
+        cache.invalidate = original;
+      }
+
+      // Cache still lacks the key: the second send finds it in MongoDB
+      const again = await send({ type: 'auto.stale_cache', title: 't', message: 'm' });
+      expect(again.status).toBe(202);
+      expect(again.body.typeRegistered).toBeUndefined();
+      expect(await typeModel.countDocuments({ key: 'auto.stale_cache' })).toBe(1);
     });
   });
 
@@ -282,7 +386,7 @@ describe('Notification Ingestion API & async BullMQ delivery (E2E)', () => {
       expect(counts).toEqual({ completed: 0, failed: 0 });
     }, LONG);
 
-    it("uses the Project's Discord bot identity over the Integration default", async () => {
+    it("uses the Integration's Discord bot identity", async () => {
       const discord = (
         await integrations.create({
           name: `${PREFIX}Bot Discord`,
@@ -295,9 +399,7 @@ describe('Notification Ingestion API & async BullMQ delivery (E2E)', () => {
       )._id.toString();
       const slack = await makeIntegration('Bot Slack', 'bot-slack', 'slack');
       await makeType('bot.identity', discord, slack);
-      const projects = app.get(ProjectsService);
 
-      // No Project identity: the Integration default is used
       await send({ type: 'bot.identity', title: 't', message: 'm' });
       await waitFor(() => webhook.receivedAt('/bot-discord').length === 1);
       expect(webhook.receivedAt('/bot-discord')[0].body).toMatchObject({
@@ -305,28 +407,11 @@ describe('Notification Ingestion API & async BullMQ delivery (E2E)', () => {
         avatar_url: 'https://cdn.example.com/integration.png',
       });
 
-      // Project username set, avatar blank: username overridden, avatar kept
-      await projects.update(projectId, {
-        discordUsername: 'Payments Bot',
-        discordAvatarUrl: '',
-      });
-      try {
-        await send({ type: 'bot.identity', title: 't', message: 'm' });
-        await waitFor(() => webhook.receivedAt('/bot-discord').length === 2);
-        expect(webhook.receivedAt('/bot-discord')[1].body).toMatchObject({
-          username: 'Payments Bot',
-          avatar_url: 'https://cdn.example.com/integration.png',
-        });
-
-        // Slack payloads never carry Discord fields
-        await waitFor(() => webhook.receivedAt('/bot-slack').length === 2);
-        for (const { body } of webhook.receivedAt('/bot-slack')) {
-          expect(body).not.toHaveProperty('username');
-          expect(body).not.toHaveProperty('avatar_url');
-        }
-      } finally {
-        await projects.update(projectId, { discordUsername: '' });
-      }
+      // Slack payloads never carry Discord fields
+      await waitFor(() => webhook.receivedAt('/bot-slack').length === 1);
+      const slackBody = webhook.receivedAt('/bot-slack')[0].body;
+      expect(slackBody).not.toHaveProperty('username');
+      expect(slackBody).not.toHaveProperty('avatar_url');
     }, LONG);
 
     it('enqueues deliver-notification jobs with priority, attempts, backoff and pruning options', async () => {

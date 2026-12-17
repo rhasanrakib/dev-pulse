@@ -39,9 +39,16 @@ export interface ProviderSendResult {
   error?: string;
 }
 
+/**
+ * Per-Integration bot identity. Which keys apply depends on the Provider:
+ * Discord uses `username` + `avatarUrl`; Slack uses `username` + one of
+ * `iconUrl` / `iconEmoji`.
+ */
 export interface IntegrationProviderConfig {
   username?: string;
   avatarUrl?: string;
+  iconUrl?: string;
+  iconEmoji?: string;
 }
 
 export interface NotificationProvider {

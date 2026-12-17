@@ -1,0 +1,42 @@
+<%#
+  Project create/edit form.
+  Locals: project (ProjectDocument or null), action, submitLabel, cancelHref, csrfToken
+%>
+<% var p = project || {}; var editing = !!project; %>
+<form action="<%= action %>" method="POST" class="panel">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="panel-body form">
+    <div class="field">
+      <label for="name" class="label">Name<span class="req" aria-hidden="true">*</span></label>
+      <input type="text" class="input" id="name" name="name" value="<%= p.name || '' %>" placeholder="e.g. Core Payment Service" required>
+    </div>
+
+    <div class="field">
+      <label for="slug" class="label">Slug<% if (!editing) { %><span class="opt">optional</span><% } %></label>
+      <% if (editing) { %>
+        <input type="text" class="input mono" id="slug" value="<%= p.slug %>" disabled readonly>
+        <span class="help">Project slugs are immutable once created.</span>
+      <% } else { %>
+        <input type="text" class="input mono" id="slug" name="slug" placeholder="core-payment-service">
+        <span class="help">Unique kebab-case identifier. Leave empty to generate one from the name.</span>
+      <% } %>
+    </div>
+
+    <div class="field">
+      <label for="description" class="label">Description<span class="opt">optional</span></label>
+      <textarea class="textarea" id="description" name="description" rows="2" placeholder="What this service is and who owns it"><%= p.description || '' %></textarea>
+    </div>
+
+    <div class="field">
+      <label for="allowedIps" class="label">Allowed client IPs / CIDRs<span class="opt">optional</span></label>
+      <textarea class="textarea mono" id="allowedIps" name="allowedIps" rows="3" placeholder="127.0.0.1&#10;192.168.1.0/24&#10;::1"><%= (p.allowedIps || []).join('\n') %></textarea>
+      <span class="help">Leave blank to accept requests from any IP. One IPv4, IPv6 or CIDR range per line, or comma-separated.</span>
+    </div>
+
+
+    <div class="form-actions">
+      <a href="<%= cancelHref %>" class="btn btn-ghost">Cancel</a>
+      <button type="submit" class="btn btn-primary"><%= submitLabel %></button>
+    </div>
+  </div>
+</form>

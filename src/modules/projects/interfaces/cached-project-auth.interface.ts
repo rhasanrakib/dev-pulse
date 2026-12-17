@@ -6,6 +6,4 @@ export interface CachedProjectAuth {
   apiKeyHash: string | null;
   enabled: boolean;
   allowedIps: string[];
-  discordUsername: string;
-  discordAvatarUrl: string;
 }

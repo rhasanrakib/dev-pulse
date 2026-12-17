@@ -57,7 +57,7 @@ export class RoutingController {
       : null;
 
     return res.render('admin/routing', {
-      title: 'Routing Matrix — DevRelay',
+      title: 'Routing Matrix — Dev Pulse',
       activeNav: 'routing',
       adminUser: session?.adminUser,
       csrfToken: session?.csrfToken,

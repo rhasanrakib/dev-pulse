@@ -1,0 +1,44 @@
+<%#
+  Opens the admin shell: sidebar navigation, then the page column with flash
+  messages. Close it with partials/shell-end.
+  Locals: activeNav, adminUser, csrfToken, flash, pageClass (optional)
+%>
+<a class="visually-hidden" href="#main">Skip to content</a>
+<div class="app">
+  <aside class="sidebar" aria-label="Primary">
+    <a class="brand" href="/admin/dashboard">
+      <span class="brand-mark"><%- include('icon', { name: 'send', size: 14 }) %></span>
+      <span class="brand-name">Dev Pulse</span>
+    </a>
+    <nav class="nav">
+      <% [
+           ['dashboard', '/admin/dashboard', 'Dashboard'],
+           ['projects', '/admin/projects', 'Projects'],
+           ['integrations', '/admin/integrations', 'Integrations'],
+           ['routing', '/admin/routing', 'Routing Matrix'],
+           ['queue', '/admin/queue', 'Queue'],
+           ['settings', '/admin/settings', 'Settings'],
+         ].forEach(function(item) { %>
+        <a href="<%= item[1] %>" <%- locals.activeNav === item[0] ? 'aria-current="page"' : '' %>>
+          <%- include('icon', { name: item[0] }) %><span><%= item[2] %></span>
+        </a>
+      <% }); %>
+    </nav>
+    <% if (locals.adminUser) { %>
+      <div class="sidebar-foot">
+        <div class="who">
+          <span class="avatar"><%= (adminUser.username || '?').slice(0, 1) %></span>
+          <span class="who-name"><%= adminUser.username %></span>
+        </div>
+        <form method="POST" action="/admin/logout" class="inline-form">
+          <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+          <button type="submit" class="btn btn-ghost btn-sm" title="Sign out">
+            <%- include('icon', { name: 'logout', size: 14 }) %><span>Sign out</span>
+          </button>
+        </form>
+      </div>
+    <% } %>
+  </aside>
+  <main class="main" id="main">
+    <div class="page <%= locals.pageClass || '' %>">
+      <%- include('flash') %>

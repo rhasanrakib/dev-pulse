@@ -35,7 +35,7 @@ export class AdminAuthController {
     }
 
     return res.render('admin/login', {
-      title: 'Admin Login — DevRelay',
+      title: 'Sign in — Dev Pulse',
       flash,
       csrfToken: session?.csrfToken,
     });
@@ -55,7 +55,7 @@ export class AdminAuthController {
     const isLimited = await this.rateLimiter.isRateLimited(ip);
     if (isLimited) {
       return res.status(HttpStatus.TOO_MANY_REQUESTS).render('admin/login', {
-        title: 'Admin Login — DevRelay',
+        title: 'Sign in — Dev Pulse',
         flash: {
           error: 'Too many login attempts. Please try again after 15 minutes.',
         },

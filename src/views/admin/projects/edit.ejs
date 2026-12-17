@@ -4,83 +4,26 @@
   <%- include('../../partials/head') %>
 </head>
 <body>
-  <%- include('../../partials/navbar') %>
+  <%- include('../../partials/shell-start', { pageClass: 'page-narrow' }) %>
 
-  <div class="main-wrapper">
-    <%- include('../../partials/sidebar') %>
+  <header class="page-header">
+    <div>
+      <ol class="crumbs">
+        <li><a href="/admin/projects">Projects</a></li>
+        <li><a href="/admin/projects/<%= project._id %>"><%= project.name %></a></li>
+        <li aria-current="page">Edit</li>
+      </ol>
+      <h1>Edit Project</h1>
+    </div>
+  </header>
 
-    <main class="content-area">
-      <%- include('../../partials/flash') %>
+  <%- include('_form', {
+    project: project,
+    action: '/admin/projects/' + project._id,
+    submitLabel: 'Save Changes',
+    cancelHref: '/admin/projects/' + project._id,
+  }) %>
 
-      <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
-        <div>
-          <nav aria-label="breadcrumb">
-            <ol class="breadcrumb mb-1 small">
-              <li class="breadcrumb-item"><a href="/admin/projects" class="text-decoration-none">Projects</a></li>
-              <li class="breadcrumb-item"><a href="/admin/projects/<%= project._id %>" class="text-decoration-none"><%= project.name %></a></li>
-              <li class="breadcrumb-item active" aria-current="page">Edit</li>
-            </ol>
-          </nav>
-          <h2 class="h3 fw-bold mb-0">Edit Project</h2>
-        </div>
-      </div>
-
-      <div class="row">
-        <div class="col-lg-8">
-          <div class="card shadow-sm border-0">
-            <div class="card-body p-4">
-              <form action="/admin/projects/<%= project._id %>" method="POST">
-                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-
-                <div class="mb-3">
-                  <label for="name" class="form-label fw-bold">Project Name *</label>
-                  <input type="text" class="form-control" id="name" name="name" value="<%= project.name %>" required>
-                </div>
-
-                <div class="mb-3">
-                  <label for="slug" class="form-label fw-bold">Slug</label>
-                  <input type="text" class="form-control font-monospace" id="slug" value="<%= project.slug %>" disabled readonly>
-                  <div class="form-text">Project slugs are immutable once created.</div>
-                </div>
-
-                <div class="mb-3">
-                  <label for="description" class="form-label fw-bold">Description</label>
-                  <textarea class="form-control" id="description" name="description" rows="2"><%= project.description %></textarea>
-                </div>
-
-                <div class="mb-4">
-                  <label for="allowedIps" class="form-label fw-bold">Allowed Client IPs / CIDRs</label>
-                  <textarea class="form-control font-monospace" id="allowedIps" name="allowedIps" rows="3"><%= (project.allowedIps || []).join('\n') %></textarea>
-                  <div class="form-text">
-                    Leave blank for unrestricted access. One IPv4, IPv6, or CIDR range per line.
-                  </div>
-                </div>
-
-                <div class="border rounded p-3 bg-light mb-4" id="discord-bot-fields">
-                  <h6 class="fw-bold mb-1 small text-uppercase text-secondary">Discord Bot Identity</h6>
-                  <p class="small text-muted mb-2">Name and avatar shown on this Project's Discord messages. Leave blank to use each Integration's default.</p>
-                  <div class="mb-2">
-                    <label for="discordUsername" class="form-label small">Bot Username</label>
-                    <input type="text" class="form-control form-control-sm" id="discordUsername" name="discordUsername" maxlength="80" placeholder="e.g. Payments Bot" value="<%= project.discordUsername || '' %>">
-                  </div>
-                  <div>
-                    <label for="discordAvatarUrl" class="form-label small">Bot Avatar URL</label>
-                    <input type="url" class="form-control form-control-sm" id="discordAvatarUrl" name="discordAvatarUrl" placeholder="https://..." value="<%= project.discordAvatarUrl || '' %>">
-                  </div>
-                </div>
-
-                <div class="d-flex justify-content-between align-items-center border-top pt-3">
-                  <a href="/admin/projects/<%= project._id %>" class="btn btn-outline-secondary">Cancel</a>
-                  <button type="submit" class="btn btn-primary">Save Changes</button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      </div>
-    </main>
-  </div>
-
-  <%- include('../../partials/footer') %>
+  <%- include('../../partials/shell-end') %>
 </body>
 </html>

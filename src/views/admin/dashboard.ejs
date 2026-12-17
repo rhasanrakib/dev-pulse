@@ -4,95 +4,142 @@
   <%- include('../partials/head') %>
 </head>
 <body>
-  <%- include('../partials/navbar') %>
+  <%- include('../partials/shell-start') %>
 
-  <div class="main-wrapper">
-    <%- include('../partials/sidebar') %>
+  <header class="page-header">
+    <div>
+      <h1>Overview</h1>
+      <p class="page-desc">What is wired, and what is in flight right now.</p>
+    </div>
+    <% if (queue.available) { %>
+      <span class="pill status is-live" id="queue-redis-status">Redis connected</span>
+    <% } else { %>
+      <span class="pill status is-error" id="queue-redis-status">Redis unreachable</span>
+    <% } %>
+  </header>
 
-    <main class="content-area">
-      <%- include('../partials/flash') %>
+  <section class="stats" aria-label="Configuration">
+    <a class="panel stat" href="/admin/projects">
+      <span class="stat-label">Projects</span>
+      <span class="stat-value" id="metric-projects"><%= locals.projectCount ?? 0 %></span>
+      <span class="stat-sub">
+        <span class="status <%= (locals.enabledProjectCount ?? 0) > 0 ? 'is-live' : 'is-off' %>"><span><span id="metric-projects-enabled"><%= locals.enabledProjectCount ?? 0 %></span> enabled</span></span>
+      </span>
+    </a>
+    <a class="panel stat" href="/admin/integrations">
+      <span class="stat-label">Integrations</span>
+      <span class="stat-value" id="metric-integrations"><%= locals.integrationCount ?? 0 %></span>
+      <span class="stat-sub">
+        <span class="status <%= (locals.enabledIntegrationCount ?? 0) > 0 ? 'is-live' : 'is-off' %>"><span><span id="metric-integrations-enabled"><%= locals.enabledIntegrationCount ?? 0 %></span> enabled</span></span>
+      </span>
+    </a>
+    <a class="panel stat" href="/admin/projects">
+      <span class="stat-label">Notification Types</span>
+      <span class="stat-value" id="metric-types"><%= locals.typeCount ?? 0 %></span>
+      <span class="stat-sub">across all Projects</span>
+    </a>
+    <a class="panel stat" href="/admin/routing">
+      <span class="stat-label">Active Routes</span>
+      <span class="stat-value" id="metric-routes"><%= locals.enabledRouteCount ?? 0 %></span>
+      <span class="stat-sub">enabled delivery paths</span>
+    </a>
+  </section>
 
-      <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
-        <div>
-          <h2 class="h3 fw-bold mb-0">Overview</h2>
-          <p class="text-muted small mb-0">System status and live active configuration metrics.</p>
-        </div>
+  <div class="cols cols-2">
+    <section class="panel" id="queue-summary">
+      <div class="panel-head">
+        <h2>Live queue <span class="ident">devrelay-notifications</span></h2>
+        <a class="link" href="/admin/queue">Queue status</a>
       </div>
-
-      <div class="row g-3 mb-4">
-        <div class="col-md-3">
-          <div class="card shadow-sm border-0 border-start border-primary border-4">
-            <div class="card-body">
-              <div class="text-muted small text-uppercase fw-semibold">Projects</div>
-              <h3 class="fw-bold my-1" id="metric-projects"><%= locals.projectCount ?? 0 %></h3>
-              <div class="text-success small fw-medium"><span id="metric-projects-enabled"><%= locals.enabledProjectCount ?? 0 %></span> enabled</div>
+      <% if (queue.available) { %>
+        <% var c = queue.counts;
+           var max = Math.max(1, c.waiting, c.active, c.delayed, c.failed, c.completed);
+           var bucket = function(n) { return n <= 0 ? 0 : Math.max(5, Math.round((n / max) * 10) * 10); }; %>
+        <div class="lanes">
+          <% [
+               ['Waiting', 'waiting', ''],
+               ['Active', 'active', 'is-live'],
+               ['Delayed', 'delayed', 'is-warn'],
+               ['Failed', 'failed', 'is-error'],
+               ['Completed', 'completed', 'is-live'],
+             ].forEach(function(l) { %>
+            <div class="lane <%= l[2] %>">
+              <span class="lane-name"><%= l[0] %></span>
+              <span class="lane-track"><span class="lane-fill w-<%= bucket(c[l[1]]) %>"></span></span>
+              <span class="lane-count" id="queue-<%= l[1] %>"><%= c[l[1]] %></span>
+            </div>
+          <% }); %>
+        </div>
+        <div class="panel-foot">
+          Finished jobs are pruned the moment they end, so Failed and Completed normally read 0.
+          <% if (c.delayed > 0) { %>Delayed Deliveries are waiting on a retry backoff or a provider <code>Retry-After</code>.<% } %>
+        </div>
+      <% } else { %>
+        <div class="panel-body">
+          <div class="callout is-error" id="queue-unavailable">
+            <%- include('../partials/icon', { name: 'error' }) %>
+            <div class="callout-body">
+              <strong>Live queue counts are temporarily unavailable.</strong>
+              <p>New Notifications are rejected with <code>503</code> until Redis recovers. Jobs already in Redis are not lost.</p>
             </div>
           </div>
         </div>
-        <div class="col-md-3">
-          <div class="card shadow-sm border-0 border-start border-info border-4">
-            <div class="card-body">
-              <div class="text-muted small text-uppercase fw-semibold">Integrations</div>
-              <h3 class="fw-bold my-1" id="metric-integrations"><%= locals.integrationCount ?? 0 %></h3>
-              <div class="text-success small fw-medium"><span id="metric-integrations-enabled"><%= locals.enabledIntegrationCount ?? 0 %></span> enabled</div>
-            </div>
-          </div>
-        </div>
-        <div class="col-md-3">
-          <div class="card shadow-sm border-0 border-start border-warning border-4">
-            <div class="card-body">
-              <div class="text-muted small text-uppercase fw-semibold">Notification Types</div>
-              <h3 class="fw-bold my-1" id="metric-types"><%= locals.typeCount ?? 0 %></h3>
-              <div class="text-muted small">Registered categories</div>
-            </div>
-          </div>
-        </div>
-        <div class="col-md-3">
-          <div class="card shadow-sm border-0 border-start border-success border-4">
-            <div class="card-body">
-              <div class="text-muted small text-uppercase fw-semibold">Active Routes</div>
-              <h3 class="fw-bold my-1" id="metric-routes"><%= locals.enabledRouteCount ?? 0 %></h3>
-              <div class="text-muted small">Configured routing paths</div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <% } %>
+    </section>
 
-      <div class="card shadow-sm border-0 mb-4" id="queue-summary">
-        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-          <h5 class="card-title fw-bold mb-0">Live Queue</h5>
-          <a href="/admin/queue" class="small text-decoration-none">Queue Status &rarr;</a>
-        </div>
-        <div class="card-body">
-          <% if (queue.available) { %>
-            <div class="d-flex flex-wrap gap-4">
-              <div><span class="text-muted small">Waiting</span> <strong id="queue-waiting"><%= queue.counts.waiting %></strong></div>
-              <div><span class="text-muted small">Active</span> <strong id="queue-active"><%= queue.counts.active %></strong></div>
-              <div><span class="text-muted small">Delayed</span> <strong id="queue-delayed"><%= queue.counts.delayed %></strong></div>
-              <div><span class="badge bg-success" id="queue-redis-status">Redis connected</span></div>
-            </div>
-          <% } else { %>
-            <div class="alert alert-warning mb-0" id="queue-unavailable">
-              <span class="badge bg-danger" id="queue-redis-status">Redis unreachable</span>
-              Live queue counts are temporarily unavailable. New Notifications are rejected with 503 until Redis recovers.
-            </div>
-          <% } %>
-        </div>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Projects</h2>
+        <a class="link" href="/admin/projects">All projects</a>
       </div>
-
-      <div class="card shadow-sm border-0">
-        <div class="card-header bg-white py-3">
-          <h5 class="card-title fw-bold mb-0">Architecture Policy</h5>
+      <% if (projectRows.length === 0) { %>
+        <div class="empty">
+          <span class="empty-title">No Projects yet</span>
+          <p>A Project is a service that sends Notifications with its own API key. Create one to get a key and a curl example.</p>
+          <a class="btn btn-primary" href="/admin/projects/new"><%- include('../partials/icon', { name: 'plus', size: 14 }) %>New Project</a>
         </div>
-        <div class="card-body">
-          <p class="text-muted mb-0">
-            DevRelay operates under a <strong>strict no-notification-storage architecture</strong>. Notification content, payloads, and individual delivery logs are never persisted in MongoDB. Only live in-flight queue jobs exist temporarily in Redis.
-          </p>
+      <% } else { %>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr><th>Project</th><th class="r">Types</th><th class="r" title="Enabled Routes">Routes</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              <% projectRows.forEach(function(p) { %>
+                <tr class="<%= p.enabled ? '' : 'is-disabled' %>">
+                  <td>
+                    <div class="cell-stack">
+                      <a class="name" href="/admin/projects/<%= p.id %>"><%= p.name %></a>
+                      <span class="ident"><%= p.slug %></span>
+                    </div>
+                  </td>
+                  <td class="r num"><%= p.typeCount %></td>
+                  <td class="r num"><%= p.routeCount %></td>
+                  <td>
+                    <% if (!p.enabled) { %>
+                      <span class="status is-off">Disabled</span>
+                    <% } else if (p.routeCount === 0) { %>
+                      <span class="status is-warn">No Routes</span>
+                    <% } else { %>
+                      <span class="status is-live">Enabled</span>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
         </div>
-      </div>
-    </main>
+        <% if (moreProjects > 0) { %>
+          <div class="panel-foot"><a href="/admin/projects">and <%= moreProjects %> more</a></div>
+        <% } %>
+      <% } %>
+    </section>
   </div>
 
-  <%- include('../partials/footer') %>
+  <p class="xs muted">
+    Dev Pulse keeps configuration only. Notification content and delivery logs are never stored; in-flight Delivery jobs exist briefly in Redis.
+  </p>
+
+  <%- include('../partials/shell-end') %>
 </body>
 </html>

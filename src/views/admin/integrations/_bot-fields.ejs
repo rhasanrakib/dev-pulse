@@ -1,0 +1,42 @@
+<%#
+  Bot identity fieldsets per Provider.
+  Locals: providers (array of 'discord' | 'slack' to render), config (object, optional)
+%>
+<% var cfg = (typeof config !== 'undefined' && config) || {}; %>
+<% if (providers.includes('discord')) { %>
+  <fieldset class="fieldset" id="discord-fields" data-provider-fields="discord">
+    <legend>Discord bot identity</legend>
+    <p class="help">Optional. Name and avatar shown on every Discord message this Integration delivers. Blank uses the webhook's own settings.</p>
+    <div class="field-row">
+      <div class="field">
+        <label for="discordUsername" class="label">Bot username</label>
+        <input type="text" class="input" id="discordUsername" name="username" maxlength="80" placeholder="e.g. Dev Pulse Bot" value="<%= cfg.username || '' %>">
+      </div>
+      <div class="field">
+        <label for="discordAvatarUrl" class="label">Bot avatar URL</label>
+        <input type="url" class="input" id="discordAvatarUrl" name="avatarUrl" placeholder="https://…" value="<%= cfg.avatarUrl || '' %>">
+      </div>
+    </div>
+  </fieldset>
+<% } %>
+<% if (providers.includes('slack')) { %>
+  <fieldset class="fieldset" id="slack-fields" data-provider-fields="slack">
+    <legend>Slack bot identity</legend>
+    <p class="help">Optional. Sender name and icon on this Integration's Slack messages. Slack applies them only for legacy incoming webhooks or Slack apps with the <code>chat:write.customize</code> scope; other webhooks post as the app.</p>
+    <div class="field">
+      <label for="slackUsername" class="label">Bot username</label>
+      <input type="text" class="input" id="slackUsername" name="slackUsername" maxlength="80" placeholder="e.g. Dev Pulse Bot" value="<%= cfg.username || '' %>">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="slackIconUrl" class="label">Icon URL</label>
+        <input type="url" class="input" id="slackIconUrl" name="slackIconUrl" placeholder="https://…" value="<%= cfg.iconUrl || '' %>">
+      </div>
+      <div class="field">
+        <label for="slackIconEmoji" class="label">or icon emoji</label>
+        <input type="text" class="input mono" id="slackIconEmoji" name="slackIconEmoji" placeholder=":rocket:" value="<%= cfg.iconEmoji || '' %>">
+      </div>
+    </div>
+    <p class="help">Set an icon URL or an emoji, not both.</p>
+  </fieldset>
+<% } %>

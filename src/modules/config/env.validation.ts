@@ -154,6 +154,12 @@ export class EnvironmentVariables {
   @IsOptional()
   RATE_LIMIT_LOGIN_PER_15MIN: number = 10;
 
+  @IsInt()
+  @Min(1)
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsOptional()
+  MAX_NOTIFICATION_TYPES_PER_PROJECT: number = 100;
+
   @IsBoolean()
   @Transform(({ value }) => value === 'true' || value === true)
   @IsOptional()

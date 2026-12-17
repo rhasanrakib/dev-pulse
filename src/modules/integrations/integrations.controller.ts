@@ -17,6 +17,7 @@ import { ProjectsService } from '../projects/projects.service';
 import type { ProjectDocument } from '../projects/schemas/project.schema';
 import { ConfigCacheInvalidationError } from '../cache/config-cache.service';
 import type { ProviderSendResult } from '../providers/interfaces/notification-provider.interface';
+import type { BotIdentityInput } from './interfaces/bot-identity-input.interface';
 
 function redirectWithSession(req: Request, res: Response, url: string) {
   const session = (req as any).session;
@@ -27,6 +28,18 @@ function redirectWithSession(req: Request, res: Response, url: string) {
   } else {
     res.redirect(url);
   }
+}
+
+/** Bot identity form fields; the service keeps only the Provider's own. */
+function pickBotIdentity(body: any): BotIdentityInput {
+  const pick = (v: unknown) => (typeof v === 'string' ? v : undefined);
+  return {
+    username: pick(body.username),
+    avatarUrl: pick(body.avatarUrl),
+    slackUsername: pick(body.slackUsername),
+    slackIconUrl: pick(body.slackIconUrl),
+    slackIconEmoji: pick(body.slackIconEmoji),
+  };
 }
 
 @Controller('admin/integrations')
@@ -63,7 +76,7 @@ export class IntegrationsController {
     ]);
 
     return res.render('admin/integrations/index', {
-      title: 'Integrations - DevRelay',
+      title: 'Integrations — Dev Pulse',
       activeNav: 'integrations',
       adminUser: session?.adminUser,
       csrfToken: session?.csrfToken,
@@ -84,7 +97,7 @@ export class IntegrationsController {
     const { projects } = await this.projectLookup();
 
     return res.render('admin/integrations/new', {
-      title: 'New Integration - DevRelay',
+      title: 'New Integration — Dev Pulse',
       activeNav: 'integrations',
       adminUser: session?.adminUser,
       csrfToken: session?.csrfToken,
@@ -100,17 +113,15 @@ export class IntegrationsController {
     @Res() res: Response,
   ) {
     const session = (req as any).session;
-    const { name, provider, webhookUrl, username, avatarUrl, projectIds } =
-      body;
+    const { name, provider, webhookUrl, projectIds } = body;
 
     try {
       const integration = await this.integrationsService.create({
         name,
         provider,
         webhookUrl,
-        username,
-        avatarUrl,
         projectIds,
+        ...pickBotIdentity(body),
       });
 
       session.flash = {
@@ -149,7 +160,7 @@ export class IntegrationsController {
     const { projectsById } = await this.projectLookup();
 
     return res.render('admin/integrations/show', {
-      title: `${integration.name} - DevRelay`,
+      title: `${integration.name} — Dev Pulse`,
       activeNav: 'integrations',
       adminUser: session?.adminUser,
       csrfToken: session?.csrfToken,
@@ -183,7 +194,7 @@ export class IntegrationsController {
     const { projects } = await this.projectLookup();
 
     return res.render('admin/integrations/edit', {
-      title: `Edit ${integration.name} - DevRelay`,
+      title: `Edit ${integration.name} — Dev Pulse`,
       activeNav: 'integrations',
       adminUser: session?.adminUser,
       csrfToken: session?.csrfToken,
@@ -204,15 +215,14 @@ export class IntegrationsController {
     @Res() res: Response,
   ) {
     const session = (req as any).session;
-    const { name, webhookUrl, username, avatarUrl, projectIds } = body;
+    const { name, webhookUrl, projectIds } = body;
 
     try {
       await this.integrationsService.update(id, {
         name,
         webhookUrl,
-        username,
-        avatarUrl,
         projectIds,
+        ...pickBotIdentity(body),
       });
       session.flash = {
         success: 'Integration updated successfully.',

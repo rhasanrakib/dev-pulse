@@ -76,7 +76,7 @@ export class DeliveryWorker implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   async process(job: Job<DeliveryJobData>): Promise<DeliveryResult> {
-    const { projectId, integrationId, notification, discordBot } = job.data;
+    const { projectId, integrationId, notification } = job.data;
 
     const integration = await this.integrations.findByIdCached(integrationId);
     if (!integration) {
@@ -101,9 +101,7 @@ export class DeliveryWorker implements OnApplicationBootstrap, OnModuleDestroy {
       .send(
         webhookUrl,
         notification,
-        integration.provider === 'discord' && discordBot
-          ? { ...integration.config, ...discordBot }
-          : integration.config,
+        integration.config,
       );
 
     switch (result.outcome) {

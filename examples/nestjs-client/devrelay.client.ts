@@ -24,7 +24,7 @@ import {
 export type DevRelayPriority = 'low' | 'normal' | 'high' | 'critical';
 
 export interface DevRelayNotification {
-  /** A Notification Type key registered for your Project, e.g. `payment.failed` */
+  /** Notification Type key, e.g. `payment.failed`; an unknown key is auto-registered */
   type: string;
   /** ≤ 200 characters */
   title: string;
@@ -40,6 +40,8 @@ export interface DevRelayAccepted {
   /** Number of Deliveries queued (0 when the type is muted or unrouted) */
   queued: number;
   message?: string;
+  /** True when this Notification auto-registered its Notification Type */
+  typeRegistered?: boolean;
 }
 
 export interface DevRelayClientOptions {
@@ -71,7 +73,7 @@ export class DevRelayClient {
       if (res.status === 202) {
         return (await res.json()) as DevRelayAccepted;
       }
-      // 400/413 bad payload · 401/403 key/IP · 404 unregistered type · 429 rate limit · 503 Redis down
+      // 400/413 bad payload · 401/403 key/IP · 422 type cap reached · 429 rate limit · 503 Redis down
       this.logger.warn(
         `DevRelay rejected "${notification.type}" with HTTP ${res.status}`,
       );

@@ -29,6 +29,10 @@ export class NotificationType {
   @Prop({ default: true, index: true })
   enabled!: boolean;
 
+  /** True when created by the first Notification sent with this key. */
+  @Prop({ default: false })
+  autoRegistered!: boolean;
+
   createdAt!: Date;
   updatedAt!: Date;
 }

@@ -154,4 +154,15 @@ export class RouteStore {
   async countEnabled(): Promise<number> {
     return this.routeModel.countDocuments({ enabled: true }).exec();
   }
+
+  /** Enabled Route count per Project id. */
+  async countEnabledByProject(): Promise<Map<string, number>> {
+    const rows = await this.routeModel
+      .aggregate<{ _id: Types.ObjectId; count: number }>([
+        { $match: { enabled: true } },
+        { $group: { _id: '$projectId', count: { $sum: 1 } } },
+      ])
+      .exec();
+    return new Map(rows.map((r) => [r._id.toString(), r.count]));
+  }
 }

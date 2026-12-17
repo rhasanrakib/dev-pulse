@@ -4,107 +4,82 @@
   <%- include('../../partials/head') %>
 </head>
 <body>
-  <%- include('../../partials/navbar') %>
+  <%- include('../../partials/shell-start') %>
 
-  <div class="main-wrapper">
-    <%- include('../../partials/sidebar') %>
+  <header class="page-header">
+    <div>
+      <h1>Integrations</h1>
+      <p class="page-desc">Discord webhooks and Slack incoming webhooks that Routes deliver to. Each belongs to one or more Projects.</p>
+    </div>
+    <div class="page-actions">
+      <a href="/admin/integrations/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>New Integration</a>
+    </div>
+  </header>
 
-    <main class="content-area">
-      <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-          <h1 class="h3 mb-0">Integrations</h1>
-          <p class="text-muted mb-0">Notification destinations (Discord webhooks, Slack incoming webhooks). Each one belongs to one or more Projects.</p>
-        </div>
-        <div>
-          <a href="/admin/integrations/new" class="btn btn-primary">
-            + New Integration
-          </a>
-        </div>
+  <section class="panel">
+    <% if (integrations.length === 0) { %>
+      <div class="empty">
+        <span class="empty-title">No Integrations yet</span>
+        <p>Add a Discord webhook or Slack incoming webhook, assign it to a Project, then turn on Routes in the Routing Matrix.</p>
+        <a href="/admin/integrations/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add Discord or Slack</a>
       </div>
-
-      <%- include('../../partials/flash') %>
-
-      <div class="card shadow-sm border-0">
-        <div class="table-responsive">
-          <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-              <tr>
-                <th>Name</th>
-                <th>Provider</th>
-                <th>Projects</th>
-                <th>Credentials</th>
-                <th>Status</th>
-                <th>Created</th>
-                <th class="text-end">Actions</th>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Integration</th>
+              <th>Provider</th>
+              <th>Projects</th>
+              <th>Status</th>
+              <th>Created</th>
+              <th class="r"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% integrations.forEach(function(i) { %>
+              <tr class="<%= i.enabled ? '' : 'is-disabled' %>">
+                <td>
+                  <div class="cell-stack">
+                    <a href="/admin/integrations/<%= i._id %>" class="name"><%= i.name %></a>
+                    <span class="row xs muted"><%- include('../../partials/icon', { name: 'lock', size: 12 }) %>Webhook encrypted (AES-256-GCM)</span>
+                  </div>
+                </td>
+                <td><span class="provider"><%= i.provider === 'discord' ? 'Discord' : i.provider === 'slack' ? 'Slack' : i.provider %></span></td>
+                <td class="integration-projects">
+                  <% var assigned = (i.projectIds || []).map(function(id) { return projectsById[id.toString()]; }).filter(Boolean); %>
+                  <% if (assigned.length === 0) { %>
+                    <span class="status is-warn" title="No Project can route to this Integration">No Projects</span>
+                  <% } else { %>
+                    <span class="row">
+                      <% assigned.forEach(function(p) { %><a href="/admin/projects/<%= p._id %>" class="tag"><%= p.name %></a><% }); %>
+                    </span>
+                  <% } %>
+                </td>
+                <td>
+                  <% if (i.enabled) { %>
+                    <span class="status is-live">Active</span>
+                  <% } else { %>
+                    <span class="status is-off">Disabled</span>
+                  <% } %>
+                </td>
+                <td class="sm muted num"><%= new Date(i.createdAt).toLocaleDateString() %></td>
+                <td class="actions">
+                  <form action="/admin/integrations/<%= i._id %>/test" method="POST" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit" class="btn btn-ghost btn-sm">Test</button>
+                  </form>
+                  <a href="/admin/integrations/<%= i._id %>/edit" class="btn btn-ghost btn-sm">Edit</a>
+                  <a href="/admin/integrations/<%= i._id %>" class="btn btn-sm">View</a>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              <% if (integrations.length === 0) { %>
-                <tr>
-                  <td colspan="7" class="text-center py-4 text-muted">
-                    No integrations configured. <a href="/admin/integrations/new">Add Discord or Slack</a>.
-                  </td>
-                </tr>
-              <% } else { %>
-                <% integrations.forEach(function(i) { %>
-                  <tr>
-                    <td>
-                      <a href="/admin/integrations/<%= i._id %>" class="fw-bold text-decoration-none text-dark">
-                        <%= i.name %>
-                      </a>
-                    </td>
-                    <td>
-                      <% if (i.provider === 'discord') { %>
-                        <span class="badge bg-primary">Discord</span>
-                      <% } else if (i.provider === 'slack') { %>
-                        <span class="badge bg-success">Slack</span>
-                      <% } else { %>
-                        <span class="badge bg-secondary"><%= i.provider %></span>
-                      <% } %>
-                    </td>
-                    <td class="integration-projects">
-                      <% var assigned = (i.projectIds || []).map(function(id) { return projectsById[id.toString()]; }).filter(Boolean); %>
-                      <% if (assigned.length === 0) { %>
-                        <span class="badge bg-warning text-dark" title="No Project can route to this Integration">No Projects</span>
-                      <% } else { %>
-                        <% assigned.forEach(function(p) { %>
-                          <a href="/admin/projects/<%= p._id %>" class="badge bg-light text-dark border text-decoration-none"><%= p.name %></a>
-                        <% }); %>
-                      <% } %>
-                    </td>
-                    <td>
-                      <span class="badge bg-light text-dark border">
-                        <span class="text-success">●</span> AES-256-GCM Encrypted
-                      </span>
-                    </td>
-                    <td>
-                      <% if (i.enabled) { %>
-                        <span class="badge bg-success">Active</span>
-                      <% } else { %>
-                        <span class="badge bg-secondary">Disabled</span>
-                      <% } %>
-                    </td>
-                    <td class="small text-muted">
-                      <%= new Date(i.createdAt).toLocaleDateString() %>
-                    </td>
-                    <td class="text-end">
-                      <form action="/admin/integrations/<%= i._id %>/test" method="POST" class="d-inline">
-                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                        <button type="submit" class="btn btn-sm btn-outline-success me-1">Test</button>
-                      </form>
-                      <a href="/admin/integrations/<%= i._id %>" class="btn btn-sm btn-outline-primary me-1">View</a>
-                      <a href="/admin/integrations/<%= i._id %>/edit" class="btn btn-sm btn-outline-secondary">Edit</a>
-                    </td>
-                  </tr>
-                <% }); %>
-              <% } %>
-            </tbody>
-          </table>
-        </div>
+            <% }); %>
+          </tbody>
+        </table>
       </div>
-    </main>
-  </div>
+    <% } %>
+  </section>
 
-  <%- include('../../partials/footer') %>
+  <%- include('../../partials/shell-end') %>
 </body>
 </html>

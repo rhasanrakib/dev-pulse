@@ -4,409 +4,335 @@
   <%- include('../../partials/head') %>
 </head>
 <body>
-  <%- include('../../partials/navbar') %>
+  <%- include('../../partials/shell-start') %>
 
-  <div class="main-wrapper">
-    <%- include('../../partials/sidebar') %>
-
-    <main class="content-area">
-      <%- include('../../partials/flash') %>
-
-      <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
-        <div>
-          <nav aria-label="breadcrumb">
-            <ol class="breadcrumb mb-1 small">
-              <li class="breadcrumb-item"><a href="/admin/projects" class="text-decoration-none">Projects</a></li>
-              <li class="breadcrumb-item active" aria-current="page"><%= project.name %></li>
-            </ol>
-          </nav>
-          <div class="d-flex align-items-center gap-2">
-            <h2 class="h3 fw-bold mb-0"><%= project.name %></h2>
-            <% if (project.enabled) { %>
-              <span class="badge bg-success">Active</span>
-            <% } else { %>
-              <span class="badge bg-secondary">Disabled</span>
-            <% } %>
-          </div>
-          <div class="font-monospace text-muted small mt-1">slug: <%= project.slug %></div>
-        </div>
-        <div class="d-flex gap-2">
-          <form action="/admin/projects/<%= project._id %>/toggle" method="POST" class="d-inline">
-            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <button type="submit" class="btn btn-outline-<%= project.enabled ? 'warning' : 'success' %>">
-              <%= project.enabled ? 'Disable Project' : 'Enable Project' %>
-            </button>
-          </form>
-          <a href="/admin/projects/<%= project._id %>/edit" class="btn btn-outline-secondary">Edit Details</a>
-        </div>
+  <header class="page-header">
+    <div>
+      <ol class="crumbs"><li><a href="/admin/projects">Projects</a></li><li aria-current="page"><%= project.name %></li></ol>
+      <div class="page-title">
+        <h1><%= project.name %></h1>
+        <% if (project.enabled) { %>
+          <span class="pill status is-live">Active</span>
+        <% } else { %>
+          <span class="pill status is-off">Disabled</span>
+        <% } %>
       </div>
+      <div class="page-meta"><span class="ident">slug: <%= project.slug %></span></div>
+    </div>
+    <div class="page-actions">
+      <form action="/admin/projects/<%= project._id %>/toggle" method="POST" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn"><%= project.enabled ? 'Disable Project' : 'Enable Project' %></button>
+      </form>
+      <a href="/admin/projects/<%= project._id %>/edit" class="btn">Edit Details</a>
+    </div>
+  </header>
 
-      <div class="row g-4">
-        <!-- Project Metadata & Overview -->
-        <div class="col-lg-7">
-          <div class="card shadow-sm border-0 mb-4">
-            <div class="card-header bg-white border-bottom py-3">
-              <h5 class="card-title mb-0">Project Overview</h5>
-            </div>
-            <div class="card-body">
-              <div class="mb-3">
-                <label class="text-muted small fw-bold">Description</label>
-                <p class="mb-0"><%= project.description || 'No description provided.' %></p>
-              </div>
-              <div class="row g-3">
-                <div class="col-sm-6">
-                  <label class="text-muted small fw-bold">Project ID</label>
-                  <div class="font-monospace small"><%= project._id %></div>
-                </div>
-                <div class="col-sm-6">
-                  <label class="text-muted small fw-bold">Created</label>
-                  <div class="small"><%= new Date(project.createdAt).toLocaleString() %></div>
-                </div>
-                <div class="col-sm-6">
-                  <label class="text-muted small fw-bold">Discord Bot Username</label>
-                  <div class="small" id="project-discord-username"><%= project.discordUsername || 'Integration default' %></div>
-                </div>
-                <div class="col-sm-6">
-                  <label class="text-muted small fw-bold">Discord Bot Avatar</label>
-                  <div class="small text-break"><%= project.discordAvatarUrl || 'Integration default' %></div>
-                </div>
-              </div>
-            </div>
+  <div class="cols cols-main">
+    <div class="stack">
+      <!-- Notification Types -->
+      <section class="panel" id="notification-types">
+        <div class="panel-head">
+          <h2>Notification Types</h2>
+          <span class="sm muted num">
+            <%= (locals.notificationTypes || []).length %> types · <%= (locals.notificationTypeGroups || []).length %> groups
+          </span>
+        </div>
+
+        <% if (!locals.notificationTypes || locals.notificationTypes.length === 0) { %>
+          <div class="empty">
+            <span class="empty-title">No Notification Types yet</span>
+            <p>Send a Notification with any new <code>type</code> key and it registers itself, or add one below with a chosen name.</p>
           </div>
-
-          <!-- IP Allowlist -->
-          <div class="card shadow-sm border-0">
-            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
-              <h5 class="card-title mb-0">IP / CIDR Allowlist</h5>
-              <span class="badge bg-<%= project.allowedIps.length > 0 ? 'info text-dark' : 'light text-secondary border' %>">
-                <%= project.allowedIps.length > 0 ? `${project.allowedIps.length} entries` : 'Unrestricted' %>
-              </span>
-            </div>
-            <div class="card-body">
-              <% if (project.allowedIps.length === 0) { %>
-                <p class="text-muted small mb-0">
-                  No IP restrictions configured. Requests with a valid API key will be accepted from any client IP address.
-                </p>
-              <% } else { %>
-                <ul class="list-group list-group-flush font-monospace small">
-                  <% project.allowedIps.forEach(function(ip) { %>
-                    <li class="list-group-item px-0 py-2"><%= ip %></li>
-                  <% }); %>
-                </ul>
-              <% } %>
-            </div>
-          </div>
-
-          <!-- Notification Types -->
-          <div class="card shadow-sm border-0 mt-4">
-            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
-              <h5 class="card-title mb-0">Notification Types</h5>
-              <span class="badge bg-primary"><%= (locals.notificationTypes || []).length %> registered</span>
-            </div>
-            <div class="card-body">
-              <div class="table-responsive mb-3">
-                <table class="table table-sm table-hover align-middle mb-0">
-                  <thead class="table-light">
-                    <tr>
-                      <th>Key / Slug</th>
-                      <th>Name</th>
-                      <th>Status</th>
-                      <th class="text-end">Actions</th>
+        <% } else { %>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr><th>Key</th><th>Name</th><th>Status</th><th class="r"><span class="visually-hidden">Actions</span></th></tr>
+              </thead>
+              <tbody>
+                <% notificationTypeGroups.forEach(function(g) { %>
+                  <tr class="group-row" data-type-group="<%= g.group %>">
+                    <td colspan="4"><%= g.group %> <span class="muted num">· <%= g.types.length %></span></td>
+                  </tr>
+                  <% g.types.forEach(function(t) { %>
+                    <tr class="<%= t.enabled ? '' : 'is-disabled' %>">
+                      <td>
+                        <span class="row">
+                          <code><%= t.key %></code>
+                          <% if (t.autoRegistered) { %>
+                            <span class="tag is-accent" title="Registered automatically by the first Notification sent with this key">auto</span>
+                          <% } %>
+                        </span>
+                      </td>
+                      <td><%= t.name %></td>
+                      <td>
+                        <% if (t.enabled) { %>
+                          <span class="status is-live">Active</span>
+                        <% } else { %>
+                          <span class="status is-off">Disabled</span>
+                        <% } %>
+                      </td>
+                      <td class="actions">
+                        <a href="#curl-<%= t._id %>" class="btn btn-ghost btn-sm" title="Jump to the curl example">curl</a>
+                        <button type="button" class="btn btn-ghost btn-sm" data-toggle-row="#edit-type-<%= t._id %>" aria-expanded="false" aria-controls="edit-type-<%= t._id %>">Edit</button>
+                        <form action="/admin/projects/<%= project._id %>/notification-types/<%= t._id %>/toggle" method="POST" class="inline-form">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                          <button type="submit" class="btn btn-sm"><%= t.enabled ? 'Disable' : 'Enable' %></button>
+                        </form>
+                        <button type="button" class="btn btn-ghost btn-ghost-danger btn-sm" data-dialog-open="#deleteTypeModal-<%= t._id %>">Delete</button>
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    <% if (!locals.notificationTypes || locals.notificationTypes.length === 0) { %>
-                      <tr>
-                        <td colspan="4" class="text-center py-3 text-muted small">
-                          No notification types registered yet for this project.
-                        </td>
-                      </tr>
-                    <% } else { %>
-                      <% notificationTypes.forEach(function(t) { %>
-                        <tr>
-                          <td><code class="text-dark bg-light px-2 py-1 rounded"><%= t.key %></code></td>
-                          <td><%= t.name %></td>
-                          <td>
-                            <% if (t.enabled) { %>
-                              <span class="badge bg-success">Active</span>
-                            <% } else { %>
-                              <span class="badge bg-secondary">Disabled</span>
-                            <% } %>
-                          </td>
-                          <td class="text-end">
-                            <form action="/admin/projects/<%= project._id %>/notification-types/<%= t._id %>/toggle" method="POST" class="d-inline">
-                              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                              <button type="submit" class="btn btn-sm btn-outline-<%= t.enabled ? 'secondary' : 'success' %>">
-                                <%= t.enabled ? 'Disable' : 'Enable' %>
-                              </button>
-                            </form>
-                            <a href="#curl-<%= t._id %>" class="btn btn-sm btn-outline-dark ms-1" title="Jump to the curl example">curl</a>
-                            <button type="button" class="btn btn-sm btn-outline-primary ms-1" data-bs-toggle="modal" data-bs-target="#editTypeModal-<%= t._id %>">
-                              Edit
-                            </button>
-                            <button type="button" class="btn btn-sm btn-outline-danger ms-1" data-bs-toggle="modal" data-bs-target="#deleteTypeModal-<%= t._id %>">
-                              Delete
-                            </button>
-                          </td>
-                        </tr>
-                      <% }); %>
-                    <% } %>
-                  </tbody>
-                </table>
-              </div>
-
-              <!-- Add Notification Type Form -->
-              <div class="border rounded p-3 bg-light">
-                <h6 class="fw-bold mb-2 small text-uppercase text-secondary">Register Notification Type</h6>
-                <form action="/admin/projects/<%= project._id %>/notification-types" method="POST">
-                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                  <div class="row g-2 mb-2">
-                    <div class="col-sm-5">
-                      <input type="text" class="form-control form-control-sm font-monospace" name="key" placeholder="Key (e.g. deploy.success)" pattern="^[a-z0-9][a-z0-9._-]{0,63}$" required>
-                    </div>
-                    <div class="col-sm-7">
-                      <input type="text" class="form-control form-control-sm" name="name" placeholder="Friendly Name (e.g. Deploy Success)" required>
-                    </div>
-                  </div>
-                  <div class="row g-2">
-                    <div class="col-sm-9">
-                      <input type="text" class="form-control form-control-sm" name="description" placeholder="Optional description...">
-                    </div>
-                    <div class="col-sm-3 text-end">
-                      <button type="submit" class="btn btn-sm btn-primary w-100">+ Add Type</button>
-                    </div>
-                  </div>
-                </form>
-              </div>
-            </div>
-          </div>
-
-          <!-- curl examples -->
-          <div class="card shadow-sm border-0 mt-4" id="curl-examples">
-            <div class="card-header bg-white border-bottom py-3">
-              <h5 class="card-title mb-0">Send Notifications (curl)</h5>
-            </div>
-            <div class="card-body">
-              <p class="small text-muted">
-                Set <code>DEVRELAY_API_KEY</code> to this Project's API key first
-                <% if (project.apiKeyId) { %>
-                  (<code>dr_live_<%= project.apiKeyId %>.…</code>; the full key is shown only when the Project is created or the key is rotated).
-                <% } else { %>
-                  — <span class="text-danger">the key is revoked, so these return 401 until you regenerate one.</span>
-                <% } %>
-                A Notification is only delivered once its type has an enabled Route in the
-                <a href="/admin/routing?projectId=<%= project._id %>">Routing Matrix</a>.
-              </p>
-
-              <% if (notificationTypes.length === 0) { %>
-                <div class="d-flex justify-content-between align-items-center mb-1">
-                  <span class="small fw-bold text-secondary">No types yet: register one first</span>
-                  <button type="button" class="btn btn-sm btn-outline-secondary" data-copy-target="#curl-code-register">Copy</button>
-                </div>
-                <pre class="bg-dark text-light rounded p-2 small mb-0"><code id="curl-code-register"><%= registerTypeCurl %></code></pre>
-              <% } else { %>
-                <% notificationTypes.forEach(function(t, index) { %>
-                  <div id="curl-<%= t._id %>" class="<%= index > 0 ? 'mt-3' : '' %>">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                      <span class="small fw-bold text-secondary">
-                        <code><%= t.key %></code> — <%= t.name %>
-                        <% if (!t.enabled) { %><span class="badge bg-secondary">disabled: returns queued 0</span><% } %>
-                      </span>
-                      <button type="button" class="btn btn-sm btn-outline-secondary" data-copy-target="#curl-code-<%= t._id %>">Copy</button>
-                    </div>
-                    <pre class="bg-dark text-light rounded p-2 small mb-0"><code id="curl-code-<%= t._id %>" data-curl-type="<%= t.key %>"><%= curlExamples[t._id.toString()] %></code></pre>
-                  </div>
+                    <tr class="edit-row" id="edit-type-<%= t._id %>" hidden>
+                      <td colspan="4">
+                        <form action="/admin/projects/<%= project._id %>/notification-types/<%= t._id %>" method="POST" class="inline-edit">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                          <div class="field">
+                            <label class="label" for="type-name-<%= t._id %>">Name</label>
+                            <input type="text" class="input" id="type-name-<%= t._id %>" name="name" value="<%= t.name %>" required>
+                          </div>
+                          <div class="field">
+                            <label class="label" for="type-desc-<%= t._id %>">Description</label>
+                            <input type="text" class="input" id="type-desc-<%= t._id %>" name="description" value="<%= t.description || '' %>">
+                          </div>
+                          <div class="row">
+                            <button type="button" class="btn btn-ghost" data-toggle-row="#edit-type-<%= t._id %>">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Save</button>
+                          </div>
+                        </form>
+                      </td>
+                    </tr>
+                  <% }); %>
                 <% }); %>
-              <% } %>
-            </div>
+              </tbody>
+            </table>
           </div>
-        </div>
+        <% } %>
 
-        <!-- API Key Operations & Danger Zone -->
-        <div class="col-lg-5">
-          <div class="card shadow-sm border-0 mb-4">
-            <div class="card-header bg-white border-bottom py-3">
-              <h5 class="card-title mb-0">API Key Management</h5>
+        <div class="panel-foot">
+          <form action="/admin/projects/<%= project._id %>/notification-types" method="POST" class="inline-add" aria-label="Register a Notification Type">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="field">
+              <label class="label" for="new-type-key">Key</label>
+              <input type="text" class="input mono" id="new-type-key" name="key" placeholder="deploy.success" pattern="^[a-z0-9][a-z0-9._-]{0,63}$" required>
             </div>
-            <div class="card-body">
-              <% if (project.apiKeyId) { %>
-                <div class="mb-3">
-                  <label class="text-muted small fw-bold">Active Key ID</label>
-                  <div><code class="fs-6">dr_live_<%= project.apiKeyId %>...</code></div>
-                  <div class="small text-muted mt-1">Status: <span class="badge bg-success">Active</span></div>
-                </div>
-                <hr>
-                <div class="mb-3">
-                  <h6 class="fw-bold small mb-1">Rotate API Key</h6>
-                  <p class="text-muted small mb-2">
-                    Generates a new key and immediately invalidates the existing key in MongoDB and Redis.
-                  </p>
-                  <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#rotateKeyModal">
-                    Rotate API Key
-                  </button>
-                </div>
-                <hr>
-                <div>
-                  <h6 class="fw-bold small mb-1">Revoke API Key</h6>
-                  <p class="text-muted small mb-2">
-                    Revokes the key without deleting the project. All incoming API calls will be rejected until regenerated.
-                  </p>
-                  <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#revokeKeyModal">
-                    Revoke API Key
-                  </button>
-                </div>
-              <% } else { %>
-                <div class="alert alert-warning py-2 mb-3 small">
-                  <strong>API Key Revoked:</strong> This project currently has no active API key.
-                </div>
-                <form action="/admin/projects/<%= project._id %>/regenerate-key" method="POST">
-                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                  <button type="submit" class="btn btn-sm btn-primary">
-                    Generate New API Key
-                  </button>
-                </form>
-              <% } %>
+            <div class="field">
+              <label class="label" for="new-type-name">Name</label>
+              <input type="text" class="input" id="new-type-name" name="name" placeholder="Deploy Success" required>
             </div>
-          </div>
-
-          <!-- Danger Zone -->
-          <div class="card shadow-sm border-danger">
-            <div class="card-header bg-danger text-white py-3">
-              <h5 class="card-title mb-0 fs-6">Danger Zone</h5>
+            <div class="field">
+              <label class="label" for="new-type-desc">Description<span class="opt">optional</span></label>
+              <input type="text" class="input" id="new-type-desc" name="description" placeholder="When it fires">
             </div>
-            <div class="card-body">
-              <p class="text-muted small mb-3">
-                Hard delete this project. Associated notification types and routes will be removed permanently.
-              </p>
-              <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deleteProjectModal">
-                Delete Project Permanently
-              </button>
+            <div class="row">
+              <button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add Type</button>
             </div>
-          </div>
+          </form>
         </div>
-      </div>
+      </section>
 
-      <!-- Rotate Key Modal -->
-      <div class="modal fade" id="rotateKeyModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog">
-          <div class="modal-content">
-            <div class="modal-header">
-              <h5 class="modal-title">Rotate API Key</h5>
-              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body small">
-              Rotating the API key will immediately invalidate <code>dr_live_<%= project.apiKeyId || '' %>...</code> across MongoDB and Redis. Any clients using it will receive 401 Unauthorized immediately.
-            </div>
-            <div class="modal-footer">
-              <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
-              <form action="/admin/projects/<%= project._id %>/rotate-key" method="POST" class="d-inline">
-                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                <button type="submit" class="btn btn-sm btn-warning">Confirm Rotate</button>
-              </form>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Revoke Key Modal -->
-      <div class="modal fade" id="revokeKeyModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog">
-          <div class="modal-content">
-            <div class="modal-header">
-              <h5 class="modal-title">Revoke API Key</h5>
-              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body small">
-              Revoking this API key clears credentials from the project. Incoming API requests will fail with 401 until a new key is generated.
-            </div>
-            <div class="modal-footer">
-              <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
-              <form action="/admin/projects/<%= project._id %>/revoke-key" method="POST" class="d-inline">
-                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                <button type="submit" class="btn btn-sm btn-danger">Confirm Revoke</button>
-              </form>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Delete Project Modal -->
-      <div class="modal fade" id="deleteProjectModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog">
-          <div class="modal-content">
-            <div class="modal-header bg-danger text-white">
-              <h5 class="modal-title">Delete Project</h5>
-              <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body small">
-              Are you sure you want to permanently delete <strong><%= project.name %></strong>? This action cannot be undone.
-            </div>
-            <div class="modal-footer">
-              <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
-              <form action="/admin/projects/<%= project._id %>/delete" method="POST" class="d-inline">
-                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                <button type="submit" class="btn btn-sm btn-danger">Delete Permanently</button>
-              </form>
-            </div>
-          </div>
-        </div>
-      </div>
-      <!-- Notification Type Edit & Delete Modals -->
-      <% if (locals.notificationTypes && locals.notificationTypes.length > 0) { %>
-        <% notificationTypes.forEach(function(t) { %>
-          <div class="modal fade" id="editTypeModal-<%= t._id %>" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog">
-              <div class="modal-content">
-                <form action="/admin/projects/<%= project._id %>/notification-types/<%= t._id %>" method="POST">
-                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                  <div class="modal-header">
-                    <h5 class="modal-title">Edit Notification Type: <code><%= t.key %></code></h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                  </div>
-                  <div class="modal-body">
-                    <div class="mb-3">
-                      <label class="form-label small fw-bold">Name *</label>
-                      <input type="text" class="form-control form-control-sm" name="name" value="<%= t.name %>" required>
-                    </div>
-                    <div class="mb-3">
-                      <label class="form-label small fw-bold">Description</label>
-                      <input type="text" class="form-control form-control-sm" name="description" value="<%= t.description || '' %>">
-                    </div>
-                  </div>
-                  <div class="modal-footer">
-                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-sm btn-primary">Save Changes</button>
-                  </div>
-                </form>
+      <!-- curl examples -->
+      <section class="panel" id="curl-examples">
+        <div class="panel-head"><h2>Send Notifications (curl)</h2></div>
+        <div class="panel-body">
+          <p class="sm text-2">
+            Set <code>DEVRELAY_API_KEY</code> to this Project's API key first
+            <% if (project.apiKeyId) { %>
+              (<code>dr_live_<%= project.apiKeyId %>.…</code>; the full key is shown only when the Project is created or the key is rotated).
+            <% } else { %>
+              — <strong class="status is-error">the key is revoked, so these return 401 until you regenerate one.</strong>
+            <% } %>
+            A Notification is only delivered once its type has an enabled Route in the
+            <a href="/admin/routing?projectId=<%= project._id %>">Routing Matrix</a>.
+          </p>
+          <% if (notificationTypes.length === 0) { %>
+            <div class="snippet">
+              <div class="snippet-head">
+                <span class="text-2">No types yet: register one first</span>
+                <button type="button" class="btn btn-sm" data-copy-target="#curl-code-register"><%- include('../../partials/icon', { name: 'copy', size: 14 }) %><span>Copy</span></button>
               </div>
+              <pre class="code"><code id="curl-code-register"><%= registerTypeCurl %></code></pre>
             </div>
-          </div>
-
-          <div class="modal fade" id="deleteTypeModal-<%= t._id %>" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog">
-              <div class="modal-content">
-                <div class="modal-header bg-danger text-white">
-                  <h5 class="modal-title">Delete Notification Type</h5>
-                  <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          <% } else { %>
+            <% if (notificationTypes.length > 1) { %>
+              <nav class="snippet-tabs" aria-label="Choose a Notification Type" data-snippet-tabs>
+                <% notificationTypes.forEach(function(t, n) { %>
+                  <a href="#curl-<%= t._id %>" class="snippet-tab"<%- n === 0 ? ' aria-current="true"' : '' %>><%= t.key %></a>
+                <% }); %>
+              </nav>
+            <% } %>
+            <div class="snippets">
+            <% notificationTypes.forEach(function(t) { %>
+              <div id="curl-<%= t._id %>" class="snippet">
+                <div class="snippet-head">
+                  <span class="row">
+                    <code><%= t.key %></code><span class="muted"><%= t.name %></span>
+                    <% if (!t.enabled) { %><span class="tag">disabled: returns queued 0</span><% } %>
+                  </span>
+                  <button type="button" class="btn btn-sm" data-copy-target="#curl-code-<%= t._id %>"><%- include('../../partials/icon', { name: 'copy', size: 14 }) %><span>Copy</span></button>
                 </div>
-                <div class="modal-body small">
-                  Permanently delete notification type <code><%= t.key %></code> and all associated routes?
-                </div>
-                <div class="modal-footer">
-                  <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                  <form action="/admin/projects/<%= project._id %>/notification-types/<%= t._id %>/delete" method="POST" class="d-inline">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <button type="submit" class="btn btn-sm btn-danger">Delete Type</button>
-                  </form>
-                </div>
+                <pre class="code"><code id="curl-code-<%= t._id %>" data-curl-type="<%= t.key %>"><%= curlExamples[t._id.toString()] %></code></pre>
               </div>
+            <% }); %>
+            </div>
+          <% } %>
+        </div>
+      </section>
+    </div>
+
+    <aside class="stack">
+      <!-- API key -->
+      <section class="panel">
+        <div class="panel-head"><h2>API Key</h2>
+          <% if (project.apiKeyId) { %><span class="status is-live">Active</span><% } else { %><span class="status is-warn">Revoked</span><% } %>
+        </div>
+        <% if (project.apiKeyId) { %>
+          <div class="panel-body">
+            <dl class="kv kv-1">
+              <div>
+                <dt>Active Key ID</dt>
+                <dd class="row">
+                  <code class="key"><span id="active-key-id">dr_live_<%= project.apiKeyId %></span>...</code>
+                  <button type="button" class="btn btn-sm" data-copy-target="#active-key-id" title="Copy the full key ID (the secret is never stored)"><%- include('../../partials/icon', { name: 'copy', size: 14 }) %><span>Copy</span></button>
+                </dd>
+              </div>
+            </dl>
+          </div>
+          <div class="panel-section">
+            <div class="action-row">
+              <div>
+                <h3>Rotate API key</h3>
+                <p>Issues a new key and invalidates the current one immediately.</p>
+              </div>
+              <button type="button" class="btn btn-sm" data-dialog-open="#rotateKeyModal">Rotate</button>
+            </div>
+            <div class="action-row">
+              <div>
+                <h3>Revoke API key</h3>
+                <p>Rejects every API call until a new key is generated.</p>
+              </div>
+              <button type="button" class="btn btn-danger-outline btn-sm" data-dialog-open="#revokeKeyModal">Revoke</button>
             </div>
           </div>
-        <% }); %>
-      <% } %>
-    </main>
+        <% } else { %>
+          <div class="panel-body">
+            <div class="callout is-warn">
+              <%- include('../../partials/icon', { name: 'warning' }) %>
+              <div class="callout-body"><strong>API Key Revoked:</strong> this Project has no active key, so its requests return 401.</div>
+            </div>
+            <form action="/admin/projects/<%= project._id %>/regenerate-key" method="POST">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'key', size: 14 }) %>Generate New API Key</button>
+            </form>
+          </div>
+        <% } %>
+      </section>
+
+      <!-- Details -->
+      <section class="panel">
+        <div class="panel-head"><h2>Details</h2><a class="link" href="/admin/projects/<%= project._id %>/edit">Edit</a></div>
+        <div class="panel-body">
+          <dl class="kv">
+            <div class="full"><dt>Description</dt><dd class="<%= project.description ? '' : 'muted' %>"><%= project.description || 'No description provided.' %></dd></div>
+            <div class="full"><dt>Project ID</dt><dd class="mono sm"><%= project._id %></dd></div>
+            <div><dt>Created</dt><dd class="num"><%= new Date(project.createdAt).toLocaleString() %></dd></div>
+            <div><dt>Updated</dt><dd class="num"><%= new Date(project.updatedAt || project.createdAt).toLocaleString() %></dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <!-- IP allowlist -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>IP / CIDR Allowlist</h2>
+          <% if (project.allowedIps.length > 0) { %>
+            <span class="tag"><%= project.allowedIps.length %> <%= project.allowedIps.length === 1 ? 'entry' : 'entries' %></span>
+          <% } else { %>
+            <span class="sm muted">Unrestricted</span>
+          <% } %>
+        </div>
+        <% if (project.allowedIps.length === 0) { %>
+          <div class="panel-body"><p class="sm muted">Requests with a valid API key are accepted from any IP address.</p></div>
+        <% } else { %>
+          <ul class="list mono">
+            <% project.allowedIps.forEach(function(ip) { %><li><span><%= ip %></span></li><% }); %>
+          </ul>
+        <% } %>
+      </section>
+
+      <!-- Danger zone -->
+      <section class="panel panel-danger">
+        <div class="panel-head"><h2>Danger Zone</h2></div>
+        <div class="action-row">
+          <div>
+            <h3>Delete this Project</h3>
+            <p>Removes it with its Notification Types and Routes. This cannot be undone.</p>
+          </div>
+          <button type="button" class="btn btn-danger btn-sm" data-dialog-open="#deleteProjectModal">Delete Project</button>
+        </div>
+      </section>
+    </aside>
   </div>
 
-  <%- include('../../partials/footer') %>
+  <!-- Confirmations -->
+  <dialog class="dialog" id="rotateKeyModal" aria-labelledby="rotateKeyTitle">
+    <div class="dialog-head"><h2 id="rotateKeyTitle">Rotate API key?</h2></div>
+    <div class="dialog-body">
+      <p><code>dr_live_<%= project.apiKeyId || '' %>...</code> stops working immediately in MongoDB and Redis. Any client still using it gets <code>401 Unauthorized</code> until it switches to the new key, which is shown once.</p>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
+      <form action="/admin/projects/<%= project._id %>/rotate-key" method="POST" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn btn-primary">Rotate key</button>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog class="dialog" id="revokeKeyModal" aria-labelledby="revokeKeyTitle">
+    <div class="dialog-head"><h2 id="revokeKeyTitle">Revoke API key?</h2></div>
+    <div class="dialog-body">
+      <p>The key is cleared from this Project. Every API request fails with <code>401</code> until you generate a new key.</p>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
+      <form action="/admin/projects/<%= project._id %>/revoke-key" method="POST" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn btn-danger">Revoke key</button>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog class="dialog" id="deleteProjectModal" aria-labelledby="deleteProjectTitle">
+    <div class="dialog-head"><h2 id="deleteProjectTitle">Delete <%= project.name %>?</h2></div>
+    <div class="dialog-body">
+      <p>This permanently deletes the Project, its Notification Types and its Routes. This action cannot be undone.</p>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
+      <form action="/admin/projects/<%= project._id %>/delete" method="POST" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn btn-danger">Delete permanently</button>
+      </form>
+    </div>
+  </dialog>
+
+  <% (locals.notificationTypes || []).forEach(function(t) { %>
+    <dialog class="dialog" id="deleteTypeModal-<%= t._id %>" aria-labelledby="deleteTypeTitle-<%= t._id %>">
+      <div class="dialog-head"><h2 id="deleteTypeTitle-<%= t._id %>">Delete Notification Type?</h2></div>
+      <div class="dialog-body">
+        <p>Permanently delete <code><%= t.key %></code> and all of its Routes. If a service keeps sending this key it is registered again with no Routes; to silence it, disable it instead.</p>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
+        <form action="/admin/projects/<%= project._id %>/notification-types/<%= t._id %>/delete" method="POST" class="inline-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="btn btn-danger">Delete type</button>
+        </form>
+      </div>
+    </dialog>
+  <% }); %>
+
+  <%- include('../../partials/shell-end') %>
 </body>
 </html>

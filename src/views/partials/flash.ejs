@@ -1,26 +1,27 @@
-<% if (locals.flash && flash.error) { %>
-  <div class="alert alert-danger alert-dismissible fade show" role="alert">
-    <%= flash.error %>
-    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-  </div>
-<% } %>
-<% if (locals.flash && flash.warning) { %>
-  <div class="alert alert-warning alert-dismissible fade show" role="alert">
-    <%= flash.warning %>
-    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-  </div>
-<% } %>
-<% if (locals.flash && flash.success) { %>
-  <div class="alert alert-success alert-dismissible fade show" role="alert">
-    <%= flash.success %>
-    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-  </div>
-<% } %>
-<% if (locals.flash && flash.apiKey) { %>
-  <div class="alert alert-info border-info shadow-sm" role="alert">
-    <div class="fw-bold mb-1">One-Time API Key (copy now — it will never be shown again):</div>
-    <div class="p-2 bg-dark text-light rounded api-key-box">
-      <code class="text-warning" id="one-time-api-key"><%= flash.apiKey %></code>
-    </div>
+<% if (locals.flash && (flash.error || flash.warning || flash.success || flash.apiKey)) { %>
+  <div class="flashes">
+    <% [
+         ['error', 'is-error', 'error', 'alert'],
+         ['warning', 'is-warn', 'warning', 'alert'],
+         ['success', 'is-live', 'check', 'status'],
+       ].forEach(function(kind) { if (flash[kind[0]]) { %>
+      <div class="callout <%= kind[1] %>" role="<%= kind[3] %>" data-dismissible>
+        <%- include('icon', { name: kind[2] }) %>
+        <div class="callout-body"><%= flash[kind[0]] %></div>
+        <button type="button" class="btn btn-ghost btn-sm dismiss" data-dismiss aria-label="Dismiss"><%- include('icon', { name: 'close', size: 14 }) %></button>
+      </div>
+    <% } }); %>
+    <% if (flash.apiKey) { %>
+      <div class="callout is-warn" role="alert">
+        <%- include('icon', { name: 'key' }) %>
+        <div class="callout-body">
+          <strong>One-Time API Key (copy now — it will never be shown again):</strong>
+          <div class="secret">
+            <code id="one-time-api-key"><%= flash.apiKey %></code>
+            <button type="button" class="btn btn-sm" data-copy-target="#one-time-api-key"><%- include('icon', { name: 'copy', size: 14 }) %><span>Copy</span></button>
+          </div>
+        </div>
+      </div>
+    <% } %>
   </div>
 <% } %>

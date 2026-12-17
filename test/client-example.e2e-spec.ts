@@ -117,7 +117,8 @@ describe('README NestJS client example (E2E)', () => {
     ).toBeNull();
 
     const good = await clientWith(apiKey);
-    expect(await good.notify({ type: 'not.registered', title: 't', message: 'm' })).toBeNull();
+    // Unknown keys are auto-registered now; an invalid key is still rejected (400)
+    expect(await good.notify({ type: 'Not A Valid Key!', title: 't', message: 'm' })).toBeNull();
 
     const mod = await Test.createTestingModule({
       imports: [

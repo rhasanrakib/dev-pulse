@@ -4,87 +4,58 @@
   <%- include('../../partials/head') %>
 </head>
 <body>
-  <%- include('../../partials/navbar') %>
+  <%- include('../../partials/shell-start', { pageClass: 'page-narrow' }) %>
 
-  <div class="main-wrapper">
-    <%- include('../../partials/sidebar') %>
+  <header class="page-header">
+    <div>
+      <ol class="crumbs">
+        <li><a href="/admin/integrations">Integrations</a></li>
+        <li><a href="/admin/integrations/<%= integration._id %>"><%= integration.name %></a></li>
+        <li aria-current="page">Edit</li>
+      </ol>
+      <h1>Edit Integration</h1>
+    </div>
+  </header>
 
-    <main class="content-area">
-      <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-          <nav aria-label="breadcrumb">
-            <ol class="breadcrumb mb-1 small">
-              <li class="breadcrumb-item"><a href="/admin/integrations" class="text-decoration-none">Integrations</a></li>
-              <li class="breadcrumb-item"><a href="/admin/integrations/<%= integration._id %>" class="text-decoration-none"><%= integration.name %></a></li>
-              <li class="breadcrumb-item active" aria-current="page">Edit</li>
-            </ol>
-          </nav>
-          <h1 class="h3 mb-0">Edit Integration</h1>
+  <form action="/admin/integrations/<%= integration._id %>" method="POST" class="panel">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="panel-body form">
+      <div class="field-row">
+        <div class="field">
+          <label for="provider" class="label">Provider</label>
+          <input type="text" class="input" id="provider" value="<%= integration.provider === 'slack' ? 'Slack' : 'Discord' %>" disabled readonly>
+          <span class="help">The Provider cannot be changed once created.</span>
+        </div>
+        <div class="field">
+          <label for="name" class="label">Name<span class="req" aria-hidden="true">*</span></label>
+          <input type="text" class="input" id="name" name="name" value="<%= integration.name %>" required>
         </div>
       </div>
 
-      <%- include('../../partials/flash') %>
-
-      <div class="row">
-        <div class="col-lg-8">
-          <div class="card shadow-sm border-0">
-            <div class="card-body p-4">
-              <form action="/admin/integrations/<%= integration._id %>" method="POST">
-                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-
-                <div class="mb-3">
-                  <label class="form-label fw-bold">Provider</label>
-                  <input type="text" class="form-control" value="<%= integration.provider.toUpperCase() %>" disabled readonly>
-                  <div class="form-text">Provider cannot be changed once created.</div>
-                </div>
-
-                <div class="mb-3">
-                  <label for="name" class="form-label fw-bold">Integration Name *</label>
-                  <input type="text" class="form-control" id="name" name="name" value="<%= integration.name %>" required>
-                </div>
-
-                <div class="mb-3">
-                  <label for="webhookUrl" class="form-label fw-bold">Webhook URL</label>
-                  <input type="url" class="form-control font-monospace" id="webhookUrl" name="webhookUrl" placeholder="Configured — leave blank to keep">
-                  <div class="form-text">
-                    <span class="badge bg-light text-success border">Configured — leave blank to keep</span>
-                    For security, the existing webhook URL is never displayed in forms. Enter a new URL only if you wish to change it.
-                  </div>
-                </div>
-
-                <%- include('_project-picker', {
-                  projects: projects,
-                  selected: assignedProjectIds,
-                  hint: 'Unticking a Project also deletes its Routes to this Integration.'
-                }) %>
-
-                <% if (integration.provider === 'discord') { %>
-                  <div id="discord-fields" class="border rounded p-3 bg-light mb-4">
-                    <h6 class="fw-bold mb-2 small text-uppercase text-secondary">Discord Default Bot Identity</h6>
-                  <p class="small text-muted mb-2">Optional. Used when the sending Project has no Discord bot identity of its own (set on the Project).</p>
-                    <div class="mb-2">
-                      <label for="discordUsername" class="form-label small">Bot Username</label>
-                      <input type="text" class="form-control form-control-sm" id="discordUsername" name="username" value="<%= integration.config?.username || '' %>">
-                    </div>
-                    <div>
-                      <label for="discordAvatarUrl" class="form-label small">Bot Avatar URL</label>
-                      <input type="url" class="form-control form-control-sm" id="discordAvatarUrl" name="avatarUrl" value="<%= integration.config?.avatarUrl || '' %>">
-                    </div>
-                  </div>
-                <% } %>
-
-                <div class="d-flex justify-content-between align-items-center border-top pt-3">
-                  <a href="/admin/integrations/<%= integration._id %>" class="btn btn-outline-secondary">Cancel</a>
-                  <button type="submit" class="btn btn-primary">Save Changes</button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
+      <div class="field">
+        <label for="webhookUrl" class="label">Webhook URL</label>
+        <input type="url" class="input mono" id="webhookUrl" name="webhookUrl" placeholder="Configured — leave blank to keep">
+        <span class="help">
+          <span class="status is-live">Configured — leave blank to keep</span>
+          The stored URL is never displayed. Enter a new one only to replace it.
+        </span>
       </div>
-    </main>
-  </div>
 
-  <%- include('../../partials/footer') %>
+      <%- include('_project-picker', {
+        projects: projects,
+        selected: assignedProjectIds,
+        hint: 'Unticking a Project also deletes its Routes to this Integration.'
+      }) %>
+
+      <%- include('_bot-fields', { providers: [integration.provider], config: integration.config || {} }) %>
+
+      <div class="form-actions">
+        <a href="/admin/integrations/<%= integration._id %>" class="btn btn-ghost">Cancel</a>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </div>
+  </form>
+
+  <%- include('../../partials/shell-end') %>
 </body>
 </html>

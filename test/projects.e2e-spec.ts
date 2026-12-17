@@ -119,25 +119,16 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
     expect(newPage.text).toContain('Invalid IP address or CIDR range');
   });
 
-  it('stores a per-Project Discord bot identity and rejects a non-http avatar URL', async () => {
-    const bad = await adminAgent
-      .post('/admin/projects')
-      .type('form')
-      .send({
-        name: 'Discord Bot Service',
-        slug: 'discord-bot-svc',
-        discordAvatarUrl: 'javascript:alert(1)',
-        _csrf: adminCsrf,
-      });
-    expect(bad.headers.location).toBe('/admin/projects/new');
-    const newPage = await adminAgent.get('/admin/projects/new');
-    expect(newPage.text).toContain('Discord bot avatar URL must be an http(s) URL');
+  it('has no Discord bot identity: it is configured on Integrations only', async () => {
+    const form = await adminAgent.get('/admin/projects/new');
+    expect(form.text).not.toContain('name="discordUsername"');
+    expect(form.text).not.toContain('name="discordAvatarUrl"');
 
     const created = await adminAgent
       .post('/admin/projects')
       .type('form')
       .send({
-        name: 'Discord Bot Service',
+        name: 'Bot Fields Service',
         slug: 'discord-bot-svc',
         discordUsername: 'Payments Bot',
         discordAvatarUrl: 'https://cdn.example.com/pay.png',
@@ -145,23 +136,13 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
       });
     expect(created.status).toBe(302);
     const doc = await projectModel.findOne({ slug: 'discord-bot-svc' }).lean();
-    expect(doc).toMatchObject({
-      discordUsername: 'Payments Bot',
-      discordAvatarUrl: 'https://cdn.example.com/pay.png',
-    });
+    expect(doc).not.toHaveProperty('discordUsername');
+    expect(doc).not.toHaveProperty('discordAvatarUrl');
 
-    // Edit: clearing the username falls back to the Integration default
-    await adminAgent
-      .post(`/admin/projects/${doc!._id}`)
-      .type('form')
-      .send({
-        name: 'Discord Bot Service',
-        discordUsername: '',
-        discordAvatarUrl: 'https://cdn.example.com/pay.png',
-        _csrf: adminCsrf,
-      });
     const show = await adminAgent.get(`/admin/projects/${doc!._id}`);
-    expect(show.text).toMatch(/id="project-discord-username">Integration default</);
+    expect(show.text).not.toMatch(/Discord bot|Payments Bot|project-discord-username/i);
+    const edit = await adminAgent.get(`/admin/projects/${doc!._id}/edit`);
+    expect(edit.text).not.toContain('name="discordUsername"');
   });
 
   it('shows a working curl for each Notification Type on the Project page', async () => {
@@ -209,6 +190,59 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
       expect(out).toMatch(/"status":"accepted","queued":0.* 202$/);
     } finally {
       await app.get(ProjectsService).delete(id);
+    }
+  });
+
+  it('groups Notification Types by key prefix on the Project page', async () => {
+    const { project } = await app
+      .get(ProjectsService)
+      .create({ name: 'Grouped Types Service', slug: 'grouped-types-svc' });
+    const id = project._id.toString();
+    const types = app.get(NotificationTypesService);
+    await types.create(id, { key: 'deploy.success', name: 'Deploy ok' });
+    await types.create(id, { key: 'deploy.failed', name: 'Deploy failed' });
+    await types.create(id, { key: 'heartbeat', name: 'Heartbeat' });
+    await types.findOrCreateByKey(id, 'billing.refund');
+
+    try {
+      const page = await adminAgent.get(`/admin/projects/${id}`);
+      expect(page.status).toBe(200);
+      expect(page.text).toMatch(/4 types · 3 groups/);
+
+      const order = [...page.text.matchAll(/data-type-group="([^"]+)"/g)].map((m) => m[1]);
+      expect(order).toEqual(['billing', 'deploy', 'other']);
+
+      const deploySection = page.text.slice(
+        page.text.indexOf('data-type-group="deploy"'),
+        page.text.indexOf('data-type-group="other"'),
+      );
+      expect(deploySection.indexOf('deploy.failed')).toBeLessThan(
+        deploySection.indexOf('deploy.success'),
+      );
+
+      const billingSection = page.text.slice(
+        page.text.indexOf('data-type-group="billing"'),
+        page.text.indexOf('data-type-group="deploy"'),
+      );
+      expect(billingSection).toContain('>auto</span>');
+      expect(deploySection).not.toContain('>auto</span>');
+    } finally {
+      await app.get(ProjectsService).delete(id);
+    }
+  });
+
+  it('offers a copy button for the active API key ID', async () => {
+    const { project } = await app
+      .get(ProjectsService)
+      .create({ name: 'Copy Key Service', slug: 'copy-key-svc' });
+    try {
+      const page = await adminAgent.get(`/admin/projects/${project._id}`);
+      expect(page.text).toContain(
+        `<span id="active-key-id">dr_live_${project.apiKeyId}</span>...`,
+      );
+      expect(page.text).toContain('data-copy-target="#active-key-id"');
+    } finally {
+      await app.get(ProjectsService).delete(project._id.toString());
     }
   });
 

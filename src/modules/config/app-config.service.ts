@@ -129,6 +129,11 @@ export class AppConfigService {
     return this.env.RATE_LIMIT_LOGIN_PER_15MIN;
   }
 
+  /** Cap on Notification Types per Project, enforced on auto-registration. */
+  get maxNotificationTypesPerProject(): number {
+    return this.env.MAX_NOTIFICATION_TYPES_PER_PROJECT;
+  }
+
   get allowCustomWebhookHosts(): boolean {
     return this.env.ALLOW_CUSTOM_WEBHOOK_HOSTS;
   }

@@ -26,9 +26,6 @@ import { parseAllowedIps, isValidIpOrCidr } from '../../common/methods/ip-matche
 import { RouteStore } from '../routing/route-store.service';
 import type { CachedProjectAuth } from './interfaces/cached-project-auth.interface';
 
-/** Discord caps webhook usernames at 80 characters. */
-const DISCORD_USERNAME_MAX = 80;
-
 function toCachedProjectAuth(project: ProjectDocument): CachedProjectAuth {
   return {
     id: project._id.toString(),
@@ -38,8 +35,6 @@ function toCachedProjectAuth(project: ProjectDocument): CachedProjectAuth {
     apiKeyHash: project.apiKeyHash,
     enabled: project.enabled,
     allowedIps: project.allowedIps || [],
-    discordUsername: project.discordUsername || '',
-    discordAvatarUrl: project.discordAvatarUrl || '',
   };
 }
 
@@ -135,35 +130,11 @@ export class ProjectsService {
     }
   }
 
-  private normalizeDiscordUsername(value: string): string {
-    const username = value.trim();
-    if (username.length > DISCORD_USERNAME_MAX) {
-      throw new BadRequestException(
-        `Discord bot username must be at most ${DISCORD_USERNAME_MAX} characters`,
-      );
-    }
-    return username;
-  }
-
-  private normalizeDiscordAvatarUrl(value: string): string {
-    const avatar = value.trim();
-    if (!avatar) return '';
-    try {
-      const { protocol } = new URL(avatar);
-      if (protocol === 'https:' || protocol === 'http:') return avatar;
-    } catch {
-      // fall through
-    }
-    throw new BadRequestException('Discord bot avatar URL must be an http(s) URL');
-  }
-
   async create(data: {
     name: string;
     slug?: string;
     description?: string;
     allowedIps?: string | string[];
-    discordUsername?: string;
-    discordAvatarUrl?: string;
   }): Promise<{ project: ProjectDocument; rawApiKey: string }> {
     const name = data.name?.trim();
     if (!name) {
@@ -186,12 +157,6 @@ export class ProjectsService {
 
     const allowedIps = parseAllowedIps(data.allowedIps || []);
     this.validateAllowedIps(allowedIps);
-    const discordUsername = this.normalizeDiscordUsername(
-      data.discordUsername ?? '',
-    );
-    const discordAvatarUrl = this.normalizeDiscordAvatarUrl(
-      data.discordAvatarUrl ?? '',
-    );
 
     const generated: GeneratedApiKey = generateApiKey();
     const apiKeyHash = hashApiKeySecret(
@@ -207,8 +172,6 @@ export class ProjectsService {
       apiKeyHash,
       enabled: true,
       allowedIps,
-      discordUsername,
-      discordAvatarUrl,
     });
 
     await project.save();
@@ -222,8 +185,6 @@ export class ProjectsService {
       name?: string;
       description?: string;
       allowedIps?: string | string[];
-      discordUsername?: string;
-      discordAvatarUrl?: string;
     },
   ): Promise<ProjectDocument> {
     const project = await this.projectModel.findById(id);
@@ -247,17 +208,6 @@ export class ProjectsService {
       const allowedIps = parseAllowedIps(data.allowedIps);
       this.validateAllowedIps(allowedIps);
       project.allowedIps = allowedIps;
-    }
-
-    if (data.discordUsername !== undefined) {
-      project.discordUsername = this.normalizeDiscordUsername(
-        data.discordUsername,
-      );
-    }
-    if (data.discordAvatarUrl !== undefined) {
-      project.discordAvatarUrl = this.normalizeDiscordAvatarUrl(
-        data.discordAvatarUrl,
-      );
     }
 
     await project.save();

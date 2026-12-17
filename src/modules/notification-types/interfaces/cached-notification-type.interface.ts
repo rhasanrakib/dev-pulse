@@ -5,4 +5,5 @@ export interface CachedNotificationType {
   name: string;
   description: string;
   enabled: boolean;
+  autoRegistered: boolean;
 }

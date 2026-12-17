@@ -2,7 +2,6 @@ import {
   HttpException,
   Injectable,
   Logger,
-  NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { NotificationTypesService } from '../notification-types/notification-types.service';
@@ -18,16 +17,6 @@ const NO_ROUTES: AcceptedNotification = {
   queued: 0,
   message: 'No enabled delivery routes',
 };
-
-/** Non-blank Discord bot fields of the Project, or undefined if none. */
-function projectDiscordBot(
-  project: CachedProjectAuth,
-): { username?: string; avatarUrl?: string } | undefined {
-  const bot: { username?: string; avatarUrl?: string } = {};
-  if (project.discordUsername) bot.username = project.discordUsername;
-  if (project.discordAvatarUrl) bot.avatarUrl = project.discordAvatarUrl;
-  return Object.keys(bot).length > 0 ? bot : undefined;
-}
 
 @Injectable()
 export class NotificationsService {
@@ -50,11 +39,22 @@ export class NotificationsService {
   ): Promise<AcceptedNotification> {
     try {
       const types = await this.types.findCachedByProject(project.id);
-      const type = types.find((t) => t.key === dto.type);
+      let type = types.find((t) => t.key === dto.type);
       if (!type) {
-        throw new NotFoundException(
-          `Notification Type "${dto.type}" is not registered for this Project`,
+        const resolved = await this.types.findOrCreateByKey(
+          project.id,
+          dto.type,
         );
+        // A fresh type has zero Routes: registering never enables delivery
+        if (resolved.created) {
+          return {
+            status: 'accepted',
+            queued: 0,
+            typeRegistered: true,
+            message: `Notification Type "${dto.type}" was auto-registered; enable a Route to deliver it`,
+          };
+        }
+        type = resolved.type;
       }
       if (!type.enabled) return NO_ROUTES;
 
@@ -65,7 +65,6 @@ export class NotificationsService {
         targets.map((i) => i.id),
         {
           projectId: project.id,
-          discordBot: projectDiscordBot(project),
           notification: {
             title: dto.title,
             message: dto.message,

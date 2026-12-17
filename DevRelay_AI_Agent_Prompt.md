@@ -166,7 +166,8 @@ Requirements:
 - Unique `(projectId, key)`.
 - Project-specific Notification Types.
 - Enable/disable Notification Type.
-- Explicit registration via `POST /api/v1/notification-types` or admin UI; registration creates the type with `enabled: true` and **zero** Routes (never auto-enables delivery routing).
+- Explicit registration via `POST /api/v1/notification-types` or admin UI, **or** auto-registration on the first Notification sent with an unknown key (name derived from the key, `autoRegistered: true`, capped by `MAX_NOTIFICATION_TYPES_PER_PROJECT`). Either way the type is created with `enabled: true` and **zero** Routes (never auto-enables delivery routing). See ADR 0004.
+- Admin UI groups a Project's types by **Notification Type Group** (key prefix before the first `.`, `other` when there is none).
 - Hard delete from admin UI (with confirmation modal) cascading deletion of dependent `notification_routes` plus synchronous cache invalidation.
 
 ### Integrations (`integrations`)
@@ -354,7 +355,7 @@ Validation rules (`class-validator` + body parser limit):
 - `metadata` (optional): flat key-value object of `string | number | boolean` values only (no nested objects/arrays), max **20** entries, key ≤ 64 chars, string value ≤ 500 chars.
 
 Response behavior:
-- Unregistered `type` key for this Project → **`404 Not Found`**.
+- Unregistered `type` key for this Project → auto-registered, then **`202 Accepted`** with `queued: 0` and `typeRegistered: true`; **`422`** if the Project is at `MAX_NOTIFICATION_TYPES_PER_PROJECT`.
 - Registered `type` with `enabled: false`, OR no enabled Routes/Integrations → **`202 Accepted`**:
   ```json
   {
@@ -636,7 +637,7 @@ Test:
 - Structured API key generation, validation, constant-time mismatch, rotation (immediate cutover), revocation, and regeneration
 - IP/CIDR allowlist enforcement (IPv4 + IPv6) and `TRUST_PROXY` behavior
 - Notification Type registration (`201`), duplicate registration (`409`), listing, toggle, and delete cascade
-- Notification API: `404` on unknown type, `202` with `queued: 0` on disabled type or no enabled routes, `202` with `queued: N` on eligible routes, `403` on disabled Project, `503` on Redis outage
+- Notification API: `202` + `typeRegistered` auto-registration on unknown type (`422` at the cap), `202` with `queued: 0` on disabled type or no enabled routes, `202` with `queued: N` on eligible routes, `403` on disabled Project, `503` on Redis outage
 - Payload validation (`title`/`message` bounds, `priority` enum, flat `metadata` constraints, 16 KB body cap)
 - Routing resolution, independent Route toggles, and in-flight Delivery consistency boundary
 - Redis configuration cache hit/miss, singleflight deduplication, TTL expiration, synchronous invalidation on all mutations, partial-failure error handling, and isolated Flush Config Cache (`devrelay:config:v1:*` only)
@@ -739,7 +740,7 @@ The application is complete when:
 - Admin can manage Notification Types and configure Discord and Slack Integrations with encrypted credentials and SSRF host validation.
 - Admin can test Integrations synchronously with immediate sanitized feedback.
 - Admin can enable/disable Routes independently in the routing matrix.
-- Projects can send Notifications through `POST /api/v1/notifications` (`404` unknown type, `202` `queued: 0` disabled type / no routes, `202` `queued: N` accepted, `503` Redis down).
+- Projects can send Notifications through `POST /api/v1/notifications` (unknown type auto-registered with zero Routes, `202` `queued: 0` disabled type / no routes, `202` `queued: N` accepted, `503` Redis down).
 - Deliveries are queued through BullMQ with priority mapping and processed asynchronously with worker-time Integration re-checks.
 - Multiple Integrations can receive Deliveries for the same Notification without one failure blocking another.
 - Transient failures retry with exponential backoff, `429` honors `Retry-After`, permanent `4xx` fails fast, and completed/exhausted jobs are pruned immediately.

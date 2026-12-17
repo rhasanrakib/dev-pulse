@@ -109,6 +109,7 @@ DevRelay validates all environment variables at startup and refuses to boot if a
 | `RATE_LIMIT_PROJECT_PER_MINUTE` | `120` | Per authenticated Project on `/api/v1/*`. |
 | `RATE_LIMIT_UNAUTH_PER_MINUTE` | `60` | Per IP on failed/unauthenticated `/api/v1/*`. |
 | `RATE_LIMIT_LOGIN_PER_15MIN` | `10` | Per IP on `POST /admin/login`. |
+| `MAX_NOTIFICATION_TYPES_PER_PROJECT` | `100` | Cap on Notification Types per Project. Sending a new type key past the cap returns `422`. |
 | `ALLOW_CUSTOM_WEBHOOK_HOSTS` | `false` | Testing only: lifts the webhook host allowlist. **Startup fails if `true` with `NODE_ENV=production`.** |
 
 See [`.env.example`](.env.example) for a complete file.
@@ -118,7 +119,7 @@ See [`.env.example`](.env.example) for a complete file.
 | Page | Purpose |
 | --- | --- |
 | **Dashboard** | Live counts (Projects, Integrations, Notification Types, enabled Routes) and a live queue summary. No Notification history or analytics, by design. |
-| **Projects** | Create, search, edit, enable/disable, set an IP/CIDR allowlist, set the Project's Discord bot username/avatar, rotate/revoke/regenerate the API key, manage Notification Types, hard-delete (cascades Types and Routes, and unassigns the Project from its Integrations). |
+| **Projects** | Create, search, edit, enable/disable, set an IP/CIDR allowlist, rotate/revoke/regenerate the API key, manage Notification Types, hard-delete (cascades Types and Routes, and unassigns the Project from its Integrations). |
 | **Integrations** | Create Discord/Slack Integrations and assign each to one or more Projects, edit (leave the URL blank to keep the stored credential; unticking a Project deletes its Routes to the Integration), enable/disable, **Test integration**, hard-delete (cascades Routes). |
 | **Routing Matrix** | Pick a Project: its Notification Types are rows, the Integrations assigned to it are columns; every cell is an independent Route toggle. Disabled Integrations are marked. |
 | **Queue Status** | Live BullMQ Waiting / Active / Delayed / Failed / Completed counts and Redis status. |
@@ -133,8 +134,7 @@ An **Integration** is one webhook destination, assigned to one or more Projects.
 **Discord**
 
 1. In Discord: *Server Settings → Integrations → Webhooks → New Webhook*, pick the channel, then **Copy Webhook URL** (`https://discord.com/api/webhooks/<id>/<token>`).
-2. In DevRelay: *Integrations → New Integration*, provider **Discord**, paste the URL, and tick the Projects that use it. Optionally set a default bot **username** and **avatar URL**.
-   Each Project can set its own Discord bot username and avatar URL (on the Project's edit page). These override the Integration's defaults for that Project's Notifications, so one shared Discord channel can show a different bot per Project. Blank fields fall back to the Integration's values.
+2. In DevRelay: *Integrations → New Integration*, provider **Discord**, paste the URL, and tick the Projects that use it. Optionally set the bot **username** and **avatar URL** shown on its messages. Bot identity is configured per Integration only; to show a different bot per Project, give each Project its own Integration.
 3. Click **Test integration**. You get immediate pass/fail feedback (HTTP status or a sanitized reason).
 
 Deliveries are rich embeds: title, message, Project, Type, priority (with a colour per priority), and metadata as fields. Mentions are disabled, so a Notification can never ping `@everyone`.
@@ -142,7 +142,8 @@ Deliveries are rich embeds: title, message, Project, Type, priority (with a colo
 **Slack**
 
 1. Create a Slack app at <https://api.slack.com/apps> → *Incoming Webhooks* → **Activate** → *Add New Webhook to Workspace*, then pick the channel and copy the URL (`https://hooks.slack.com/services/…`).
-2. In DevRelay: *New Integration*, provider **Slack**, paste the URL, and tick the Projects that use it. Then **Test integration**.
+2. In DevRelay: *New Integration*, provider **Slack**, paste the URL, and tick the Projects that use it. Optionally set a bot **username** and either an **icon URL** or an **icon emoji** (`rocket` or `:rocket:`). Then **Test integration**.
+   The bot section of the form follows the selected Provider. Slack applies these sender overrides only for legacy incoming webhooks or Slack apps granted the `chat:write.customize` scope. Other webhooks still post as the app. The Project-level bot identity is Discord-only.
 
 Deliveries use Block Kit: header, Project/Type/priority badge, the message split across ≤ 3,000-char sections (so 4,000-char messages arrive intact), and metadata fields. `&`, `<` and `>` are escaped, so content cannot inject `<!channel>`.
 
@@ -182,7 +183,7 @@ curl -X POST https://devrelay.example.com/api/v1/notifications \
 
 | Field | Rules |
 | --- | --- |
-| `type` | Required. A registered Notification Type key, `^[a-z0-9][a-z0-9._-]{0,63}$`. |
+| `type` | Required. A Notification Type key, `^[a-z0-9][a-z0-9._-]{0,63}$`. An unknown key is auto-registered (see below). |
 | `title` | Required, ≤ 200 chars. |
 | `message` | Required, ≤ 4,000 chars. |
 | `priority` | `low` \| `normal` (default) \| `high` \| `critical`. Drives Provider styling and queue order. |
@@ -191,18 +192,21 @@ curl -X POST https://devrelay.example.com/api/v1/notifications \
 | Status | Meaning |
 | --- | --- |
 | `202` `{"status":"accepted","queued":N}` | N Deliveries were queued, one per eligible Integration. |
+| `202` `{"status":"accepted","queued":0,"typeRegistered":true,…}` | The `type` key was new, so it was auto-registered. It has zero Routes, so nothing is delivered until an admin enables one in the Routing Matrix. |
 | `202` `{"status":"accepted","queued":0,"message":"No enabled delivery routes"}` | The type is disabled, has no enabled Routes, or every routed Integration is disabled. This is not an error, so muting an alert never causes error storms in your service. |
 | `400` | Validation failed (unknown fields are rejected). |
 | `401` | Missing, malformed, unknown or revoked API key. |
 | `403` | Project disabled, or the caller's IP is not in the Project's allowlist. |
-| `404` | `type` is not registered for this Project. |
 | `413` | Body over `NOTIFICATION_MAX_BODY_BYTES`. |
+| `422` | `type` is new and the Project already has `MAX_NOTIFICATION_TYPES_PER_PROJECT` types. |
 | `429` | Rate limit exceeded; see `Retry-After` and the `X-RateLimit-*` headers. |
 | `503` | Redis is unavailable. Nothing was queued, so retry later. DevRelay never claims acceptance it cannot honour. |
 
+**Auto-registration.** The first Notification sent with an unknown `type` registers that Notification Type: enabled, named from the key (`deploy.success` → "Deploy Success"), marked `auto` in the admin UI, and with **zero Routes**. To silence a type, **disable** it. Deleting it does not work, because the next Notification recreates it. On the Project page, types are grouped by the key prefix before the first `.` (`deploy.success` and `deploy.failed` go under **deploy**; keys without a dot go under **other**).
+
 ### `POST /api/v1/notification-types`
 
-Registers a Notification Type for the calling Project. It starts **enabled with zero Routes**, so nothing is delivered until an admin wires it in the Routing Matrix.
+Registers a Notification Type ahead of time with a chosen name and description (optional: sending a Notification registers it too). It starts **enabled with zero Routes**, so nothing is delivered until an admin wires it in the Routing Matrix.
 
 ```bash
 curl -X POST …/api/v1/notification-types -H "Authorization: Bearer $KEY" \

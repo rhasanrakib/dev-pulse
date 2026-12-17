@@ -38,17 +38,6 @@ export class Project {
   @Prop({ type: [String], default: [] })
   allowedIps!: string[];
 
-  /**
-   * Discord bot identity for this Project's Notifications. Overrides the
-   * Integration's username / avatar on every Discord Delivery; blank keeps
-   * the Integration's value.
-   */
-  @Prop({ type: String, default: '', trim: true })
-  discordUsername!: string;
-
-  @Prop({ type: String, default: '', trim: true })
-  discordAvatarUrl!: string;
-
   createdAt!: Date;
   updatedAt!: Date;
 }

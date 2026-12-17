@@ -257,6 +257,93 @@ describe('Discord & Slack Providers with synchronous Integration testing (E2E)',
       expect(typeof body.text).toBe('string');
     });
 
+    it('sends the Slack bot identity (username + emoji) set on the Integration', async () => {
+      const id = await createIntegration('Slack Bot', 'slack', url('slack-ok'), {
+        slackUsername: 'Deploy Bot',
+        slackIconEmoji: 'rocket',
+        // Discord fields on a Slack Integration are ignored
+        username: 'Ignored Discord Name',
+        avatarUrl: 'https://cdn.example.com/ignored.png',
+      });
+
+      const doc = await integrationModel.findById(id).lean();
+      expect(doc!.config).toEqual({ username: 'Deploy Bot', iconEmoji: ':rocket:' });
+
+      const page = await adminAgent.get(`/admin/integrations/${id}`);
+      expect(page.text).toContain('id="slack-bot-identity"');
+      expect(page.text).toContain(':rocket:');
+
+      await runAdminTest(id);
+      const { body } = webhook.received[0];
+      expect(body.username).toBe('Deploy Bot');
+      expect(body.icon_emoji).toBe(':rocket:');
+      expect(body).not.toHaveProperty('icon_url');
+      expect(body).not.toHaveProperty('avatar_url');
+    });
+
+    it('sends a Slack icon URL and edits the Slack bot identity', async () => {
+      const id = await createIntegration('Slack Icon', 'slack', url('slack-ok'), {
+        slackIconUrl: 'https://cdn.example.com/slack.png',
+      });
+      await runAdminTest(id);
+      expect(webhook.received[0].body.icon_url).toBe('https://cdn.example.com/slack.png');
+
+      const edit = await adminAgent.get(`/admin/integrations/${id}/edit`);
+      expect(edit.text).toContain('name="slackIconUrl"');
+      expect(edit.text).not.toContain('name="avatarUrl"');
+
+      const res = await adminAgent
+        .post(`/admin/integrations/${id}`)
+        .type('form')
+        .send({
+          name: NAME_PREFIX + 'Slack Icon',
+          projectIds: [projectId],
+          slackUsername: 'Renamed Bot',
+          slackIconUrl: '',
+          slackIconEmoji: ':bell:',
+          _csrf: adminCsrf,
+        });
+      expect(res.status).toBe(302);
+      const doc = await integrationModel.findById(id).lean();
+      expect(doc!.config).toEqual({ username: 'Renamed Bot', iconEmoji: ':bell:' });
+    });
+
+    it.each([
+      ['an invalid emoji', { slackIconEmoji: '<!channel>' }, 'Slack icon emoji must be an emoji name'],
+      [
+        'both an icon URL and an emoji',
+        { slackIconUrl: 'https://cdn.example.com/a.png', slackIconEmoji: 'rocket' },
+        'not both',
+      ],
+      ['a non-http icon URL', { slackIconUrl: 'javascript:alert(1)' }, 'Invalid Slack icon URL'],
+    ])('rejects a Slack Integration with %s', async (_label, extra, message) => {
+      const name = NAME_PREFIX + `Slack Invalid ${_label}`;
+      const res = await adminAgent
+        .post('/admin/integrations')
+        .type('form')
+        .send({
+          name,
+          provider: 'slack',
+          webhookUrl: url('slack-ok'),
+          projectIds: [projectId],
+          ...extra,
+          _csrf: adminCsrf,
+        });
+      expect(res.headers.location).toBe('/admin/integrations/new');
+      const page = await adminAgent.get('/admin/integrations/new');
+      expect(page.text).toContain(message);
+      expect(await integrationModel.countDocuments({ name })).toBe(0);
+    });
+
+    it('renders a bot identity section per Provider on the new Integration form', async () => {
+      const page = await adminAgent.get('/admin/integrations/new');
+      expect(page.text).toContain('data-provider-fields="discord"');
+      expect(page.text).toContain('data-provider-fields="slack"');
+      expect(page.text).toContain('<script src="/js/provider-fields.js"></script>');
+      const js = await adminAgent.get('/js/provider-fields.js');
+      expect(js.status).toBe(200);
+    });
+
     it('still tests a disabled Integration so admins can verify before enabling', async () => {
       const id = await createIntegration('Disabled', 'discord', url('discord-ok'));
       await integrationModel.updateOne({ _id: id }, { enabled: false });

@@ -8,11 +8,6 @@ import type { NotificationPayload } from '../../providers/interfaces/notificatio
 export interface DeliveryJobData {
   projectId: string;
   integrationId: string;
-  /**
-   * The Project's Discord bot identity, frozen at accept time. Overrides the
-   * Integration's username / avatar on Discord; ignored by other Providers.
-   */
-  discordBot?: { username?: string; avatarUrl?: string };
   notification: Required<
     Pick<NotificationPayload, 'title' | 'message' | 'priority' | 'projectName' | 'notificationType'>
   > &

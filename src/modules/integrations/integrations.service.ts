@@ -16,12 +16,26 @@ import { validateWebhookUrl } from '../../common/methods/webhook-url.validator';
 import { ProviderRegistry } from '../providers/provider-registry.service';
 import { RouteStore } from '../routing/route-store.service';
 import {
+  IntegrationProviderConfig,
   NotificationPayload,
   ProviderSendResult,
 } from '../providers/interfaces/notification-provider.interface';
+import {
+  isHttpUrl,
+  normalizeSlackEmoji,
+} from '../../common/methods/bot-identity.util';
 import type { IntegrationProvider } from './interfaces/integration-provider.interface';
 import type { CachedIntegration } from './interfaces/cached-integration.interface';
 import type { ProjectIdsInput } from './interfaces/project-ids-input.interface';
+import type { BotIdentityInput } from './interfaces/bot-identity-input.interface';
+
+/** Slack shows at most 80 characters of a sender name. */
+const SLACK_USERNAME_MAX = 80;
+
+function httpUrlOrThrow(value: string, message: string): string {
+  if (!isHttpUrl(value)) throw new BadRequestException(message);
+  return value;
+}
 
 const TEST_NOTIFICATION: NotificationPayload = {
   title: 'DevRelay test notification',
@@ -263,29 +277,51 @@ export class IntegrationsService implements OnApplicationBootstrap {
     return this.decryptWebhookUrl(integration);
   }
 
+  /**
+   * Validates the bot identity fields for the Integration's Provider and
+   * keeps only the keys that Provider uses (see IntegrationProviderConfig).
+   */
   private buildProviderConfig(
     provider: IntegrationProvider,
-    rawConfig?: { username?: string; avatarUrl?: string },
-  ): Record<string, any> {
-    if (provider !== 'discord') {
-      return {};
+    raw: BotIdentityInput = {},
+  ): IntegrationProviderConfig {
+    const result: IntegrationProviderConfig = {};
+
+    if (provider === 'discord') {
+      const username = raw.username?.trim();
+      if (username) result.username = username;
+      const avatar = raw.avatarUrl?.trim();
+      if (avatar) result.avatarUrl = httpUrlOrThrow(avatar, 'Invalid Discord avatar URL');
+      return result;
     }
-    const result: Record<string, any> = {};
-    if (rawConfig?.username?.trim()) {
-      result.username = rawConfig.username.trim();
-    }
-    if (rawConfig?.avatarUrl?.trim()) {
-      const avatar = rawConfig.avatarUrl.trim();
-      try {
-        const parsed = new URL(avatar);
-        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-          throw new Error('Invalid scheme');
+
+    if (provider === 'slack') {
+      const username = raw.slackUsername?.trim();
+      if (username) {
+        if (username.length > SLACK_USERNAME_MAX) {
+          throw new BadRequestException(
+            `Slack bot username must be at most ${SLACK_USERNAME_MAX} characters`,
+          );
         }
-        result.avatarUrl = avatar;
-      } catch {
-        throw new BadRequestException('Invalid Discord avatar URL');
+        result.username = username;
       }
+      const iconUrl = raw.slackIconUrl?.trim();
+      const iconEmoji = normalizeSlackEmoji(raw.slackIconEmoji);
+      if (iconEmoji === null) {
+        throw new BadRequestException(
+          'Slack icon emoji must be an emoji name such as :rocket:',
+        );
+      }
+      if (iconUrl && iconEmoji) {
+        throw new BadRequestException(
+          'Choose either a Slack icon URL or an icon emoji, not both',
+        );
+      }
+      if (iconUrl) result.iconUrl = httpUrlOrThrow(iconUrl, 'Invalid Slack icon URL');
+      if (iconEmoji) result.iconEmoji = iconEmoji;
+      return result;
     }
+
     return result;
   }
 
@@ -293,10 +329,8 @@ export class IntegrationsService implements OnApplicationBootstrap {
     name: string;
     provider: IntegrationProvider;
     webhookUrl: string;
-    username?: string;
-    avatarUrl?: string;
     projectIds: ProjectIdsInput;
-  }): Promise<IntegrationDocument> {
+  } & BotIdentityInput): Promise<IntegrationDocument> {
     const name = dto.name?.trim();
     if (!name) {
       throw new BadRequestException('Integration name is required');
@@ -318,10 +352,7 @@ export class IntegrationsService implements OnApplicationBootstrap {
       this.config.encryptionKey,
     );
 
-    const integrationConfig = this.buildProviderConfig(dto.provider, {
-      username: dto.username,
-      avatarUrl: dto.avatarUrl,
-    });
+    const integrationConfig = this.buildProviderConfig(dto.provider, dto);
 
     const integration = new this.integrationModel({
       name,
@@ -340,10 +371,8 @@ export class IntegrationsService implements OnApplicationBootstrap {
     dto: {
       name: string;
       webhookUrl?: string;
-      username?: string;
-      avatarUrl?: string;
       projectIds: ProjectIdsInput;
-    },
+    } & BotIdentityInput,
   ): Promise<IntegrationDocument> {
     const integration = await this.integrationModel
       .findById(id)
@@ -376,10 +405,7 @@ export class IntegrationsService implements OnApplicationBootstrap {
       );
     }
 
-    integration.config = this.buildProviderConfig(integration.provider, {
-      username: dto.username,
-      avatarUrl: dto.avatarUrl,
-    });
+    integration.config = this.buildProviderConfig(integration.provider, dto);
 
     const removedProjectIds = (integration.projectIds ?? [])
       .map((p) => p.toString())

@@ -41,6 +41,7 @@ export class NotificationTypesApiController {
       name: created.name,
       description: created.description,
       enabled: created.enabled,
+      autoRegistered: created.autoRegistered ?? false,
       createdAt: created.createdAt,
       updatedAt: created.updatedAt,
     };
@@ -58,6 +59,7 @@ export class NotificationTypesApiController {
       name: t.name,
       description: t.description,
       enabled: t.enabled,
+      autoRegistered: t.autoRegistered ?? false,
       createdAt: t.createdAt,
       updatedAt: t.updatedAt,
     }));

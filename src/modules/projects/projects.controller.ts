@@ -21,6 +21,7 @@ import {
   buildRegisterTypeCurl,
   buildSendNotificationCurl,
 } from '../../common/methods/curl-example';
+import { groupNotificationTypes } from '../../common/methods/notification-type-key';
 
 function redirectWithSession(req: Request, res: Response, url: string) {
   const session = (req as any).session;
@@ -57,7 +58,7 @@ export class ProjectsController {
     const projects = await this.projectsService.findAll(query);
 
     return res.render('admin/projects/index', {
-      title: 'Projects - DevRelay',
+      title: 'Projects — Dev Pulse',
       activeNav: 'projects',
       adminUser: session?.adminUser,
       csrfToken: session?.csrfToken,
@@ -76,7 +77,7 @@ export class ProjectsController {
     }
 
     return res.render('admin/projects/new', {
-      title: 'New Project - DevRelay',
+      title: 'New Project — Dev Pulse',
       activeNav: 'projects',
       adminUser: session?.adminUser,
       csrfToken: session?.csrfToken,
@@ -96,8 +97,6 @@ export class ProjectsController {
       slug,
       description,
       allowedIps,
-      discordUsername,
-      discordAvatarUrl,
     } = body;
 
     try {
@@ -106,8 +105,6 @@ export class ProjectsController {
         slug,
         description,
         allowedIps,
-        discordUsername,
-        discordAvatarUrl,
       });
 
       session.flash = {
@@ -159,13 +156,14 @@ export class ProjectsController {
     );
 
     return res.render('admin/projects/show', {
-      title: `${project.name} - DevRelay`,
+      title: `${project.name} — Dev Pulse`,
       activeNav: 'projects',
       adminUser: session?.adminUser,
       csrfToken: session?.csrfToken,
       flash,
       project,
       notificationTypes,
+      notificationTypeGroups: groupNotificationTypes(notificationTypes),
       curlExamples,
       registerTypeCurl: buildRegisterTypeCurl(apiBaseUrl),
     });
@@ -190,7 +188,7 @@ export class ProjectsController {
     }
 
     return res.render('admin/projects/edit', {
-      title: `Edit ${project.name} - DevRelay`,
+      title: `Edit ${project.name} — Dev Pulse`,
       activeNav: 'projects',
       adminUser: session?.adminUser,
       csrfToken: session?.csrfToken,
@@ -211,8 +209,6 @@ export class ProjectsController {
       name,
       description,
       allowedIps,
-      discordUsername,
-      discordAvatarUrl,
     } = body;
 
     try {
@@ -220,8 +216,6 @@ export class ProjectsController {
         name,
         description,
         allowedIps,
-        discordUsername,
-        discordAvatarUrl,
       });
       session.flash = {
         success: 'Project details updated successfully.',

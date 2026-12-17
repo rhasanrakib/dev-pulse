@@ -4,110 +4,118 @@
   <%- include('../partials/head') %>
 </head>
 <body>
-  <%- include('../partials/navbar') %>
+  <%- include('../partials/shell-start') %>
 
-  <div class="main-wrapper">
-    <%- include('../partials/sidebar') %>
+  <header class="page-header">
+    <div>
+      <h1>Routing Matrix</h1>
+      <p class="page-desc">Choose which of a Project's Integrations receive each Notification Type. Every cell is an independent Route.</p>
+    </div>
+    <% if (projects.length > 0) { %>
+      <form method="GET" action="/admin/routing" class="search">
+        <label for="projectId" class="visually-hidden">Project</label>
+        <select id="projectId" name="projectId" class="select">
+          <% projects.forEach(function(p) { %>
+            <option value="<%= p._id %>" <%= selectedProject && p._id.toString() === selectedProject._id.toString() ? 'selected' : '' %>>
+              <%= p.name %> (<%= p.slug %>)<%= p.enabled ? '' : ' — disabled' %>
+            </option>
+          <% }); %>
+        </select>
+        <button type="submit" class="btn">Show</button>
+      </form>
+    <% } %>
+  </header>
 
-    <main class="content-area">
-      <%- include('../partials/flash') %>
-
-      <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
-        <div>
-          <h2 class="h3 fw-bold mb-0">Routing Matrix</h2>
-          <p class="text-muted small mb-0">Choose which of this Project's Integrations receive each Notification Type. Every cell is an independent Route.</p>
-        </div>
+  <% if (projects.length === 0) { %>
+    <section class="panel">
+      <div class="empty">
+        <span class="empty-title">No Projects yet</span>
+        <p>Routes connect a Project's Notification Types to its Integrations. Create a Project to start.</p>
+        <a href="/admin/projects/new" class="btn btn-primary"><%- include('../partials/icon', { name: 'plus', size: 14 }) %>Create a Project</a>
       </div>
-
-      <% if (projects.length === 0) { %>
-        <div class="alert alert-info">No Projects yet. <a href="/admin/projects/new">Create a Project</a> to configure Routes.</div>
-      <% } else { %>
-        <form method="GET" action="/admin/routing" class="row g-2 align-items-end mb-4">
-          <div class="col-auto">
-            <label for="projectId" class="form-label small fw-bold mb-1">Project</label>
-            <select id="projectId" name="projectId" class="form-select form-select-sm">
-              <% projects.forEach(function(p) { %>
-                <option value="<%= p._id %>" <%= selectedProject && p._id.toString() === selectedProject._id.toString() ? 'selected' : '' %>>
-                  <%= p.name %> (<%= p.slug %>)<%= p.enabled ? '' : ' — disabled' %>
-                </option>
+    </section>
+  <% } else if (matrix.types.length === 0) { %>
+    <section class="panel">
+      <div class="empty">
+        <span class="empty-title"><%= selectedProject.name %> has no Notification Types yet</span>
+        <p>Types register themselves on the first Notification sent with a new key, or you can add one on the <a href="/admin/projects/<%= selectedProject._id %>">Project page</a>.</p>
+      </div>
+    </section>
+  <% } else if (matrix.integrations.length === 0) { %>
+    <section class="panel">
+      <div class="empty">
+        <span class="empty-title">No Integrations are assigned to <%= selectedProject.name %></span>
+        <p>Add an Integration, or edit an existing one to assign it to this Project.</p>
+        <a href="/admin/integrations/new" class="btn btn-primary"><%- include('../partials/icon', { name: 'plus', size: 14 }) %>Add an Integration</a>
+      </div>
+    </section>
+  <% } else { %>
+    <% var onCount = matrix.enabledCells.size; var total = matrix.types.length * matrix.integrations.length; %>
+    <section class="panel">
+      <div class="panel-head">
+        <h2><a href="/admin/projects/<%= selectedProject._id %>"><%= selectedProject.name %></a>
+          <% if (!selectedProject.enabled) { %><span class="status is-off">Project disabled</span><% } %>
+        </h2>
+        <span class="sm muted num"><%= onCount %> of <%= total %> Routes on</span>
+      </div>
+      <div class="table-wrap">
+        <table class="matrix" id="routing-matrix">
+          <thead>
+            <tr>
+              <th scope="col">Notification Type</th>
+              <% matrix.integrations.forEach(function(i) { %>
+                <th scope="col" class="integration-col" data-integration-id="<%= i.id %>">
+                  <div class="col-name"><%= i.name %></div>
+                  <div class="col-meta">
+                    <span class="tag"><%= i.provider === 'slack' ? 'Slack' : 'Discord' %></span>
+                    <% if (!i.enabled) { %><span class="status is-off integration-disabled-badge">Integration disabled</span><% } %>
+                  </div>
+                </th>
               <% }); %>
-            </select>
-          </div>
-          <div class="col-auto">
-            <button type="submit" class="btn btn-sm btn-outline-primary">Show</button>
-          </div>
-        </form>
+            </tr>
+          </thead>
+          <tbody>
+            <% matrix.types.forEach(function(t) { %>
+              <tr>
+                <th scope="row">
+                  <div class="cell-stack">
+                    <code><%= t.key %></code>
+                    <span class="xs muted"><%= t.name %></span>
+                    <% if (!t.enabled) { %><span class="status is-off">Type disabled</span><% } %>
+                  </div>
+                </th>
+                <% matrix.integrations.forEach(function(i) {
+                     var on = matrix.enabledCells.has(t.id + ':' + i.id); %>
+                  <td class="integration-cell <%= i.enabled && t.enabled ? '' : 'is-muted' %>" data-cell="<%= t.id %>:<%= i.id %>" data-route-enabled="<%= on %>">
+                    <form method="POST" action="/admin/routing/routes" class="inline-form">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <input type="hidden" name="projectId" value="<%= selectedProject._id %>">
+                      <input type="hidden" name="notificationTypeId" value="<%= t.id %>">
+                      <input type="hidden" name="integrationId" value="<%= i.id %>">
+                      <input type="hidden" name="enabled" value="<%= on ? 'false' : 'true' %>">
+                      <button type="submit" class="switch" role="switch" aria-checked="<%= on %>"
+                              aria-label="Route <%= t.key %> to <%= i.name %>"
+                              title="<%= on ? 'Route enabled — click to disable' : 'Route disabled — click to enable' %>"><%= on ? 'On' : 'Off' %></button>
+                    </form>
+                    <% if (on && !i.enabled) { %>
+                      <div class="cell-note">paused: Integration disabled</div>
+                    <% } else if (on && !t.enabled) { %>
+                      <div class="cell-note">paused: Type disabled</div>
+                    <% } %>
+                  </td>
+                <% }); %>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+      <div class="panel-foot">
+        Routes to a disabled Integration or from a disabled Notification Type are kept but deliver nothing until re-enabled.
+        Changes apply to Notifications accepted after the toggle; in-flight Deliveries keep the Routes frozen at accept time.
+      </div>
+    </section>
+  <% } %>
 
-        <% if (matrix.types.length === 0) { %>
-          <div class="alert alert-info">
-            <strong><%= selectedProject.name %></strong> has no Notification Types yet. Register them via the API or the
-            <a href="/admin/projects/<%= selectedProject._id %>">Project page</a>.
-          </div>
-        <% } else if (matrix.integrations.length === 0) { %>
-          <div class="alert alert-info">
-            No Integrations are assigned to <strong><%= selectedProject.name %></strong>.
-            <a href="/admin/integrations/new">Add an Integration</a> or edit an existing one to assign it to this Project.
-          </div>
-        <% } else { %>
-          <div class="card shadow-sm border-0">
-            <div class="table-responsive">
-              <table class="table table-bordered align-middle mb-0 matrix-table" id="routing-matrix">
-                <thead class="table-light">
-                  <tr>
-                    <th>Notification Type</th>
-                    <% matrix.integrations.forEach(function(i) { %>
-                      <th class="integration-col <%= i.enabled ? '' : 'text-muted' %>" data-integration-id="<%= i.id %>">
-                        <div><%= i.name %></div>
-                        <span class="badge bg-<%= i.provider === 'discord' ? 'primary' : 'success' %>"><%= i.provider %></span>
-                        <% if (!i.enabled) { %>
-                          <span class="badge bg-secondary integration-disabled-badge">Integration disabled</span>
-                        <% } %>
-                      </th>
-                    <% }); %>
-                  </tr>
-                </thead>
-                <tbody>
-                  <% matrix.types.forEach(function(t) { %>
-                    <tr>
-                      <td>
-                        <code><%= t.key %></code>
-                        <div class="small text-muted"><%= t.name %></div>
-                        <% if (!t.enabled) { %><span class="badge bg-secondary">Type disabled</span><% } %>
-                      </td>
-                      <% matrix.integrations.forEach(function(i) {
-                           var on = matrix.enabledCells.has(t.id + ':' + i.id); %>
-                        <td class="integration-cell <%= i.enabled ? '' : 'bg-light' %>" data-cell="<%= t.id %>:<%= i.id %>" data-route-enabled="<%= on %>">
-                          <form method="POST" action="/admin/routing/routes" class="d-inline">
-                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                            <input type="hidden" name="projectId" value="<%= selectedProject._id %>">
-                            <input type="hidden" name="notificationTypeId" value="<%= t.id %>">
-                            <input type="hidden" name="integrationId" value="<%= i.id %>">
-                            <input type="hidden" name="enabled" value="<%= on ? 'false' : 'true' %>">
-                            <button type="submit" class="btn btn-sm <%= on ? 'btn-success' : 'btn-outline-secondary' %>"
-                                    title="<%= on ? 'Route enabled — click to disable' : 'Route disabled — click to enable' %>">
-                              <%= on ? 'On' : 'Off' %>
-                            </button>
-                          </form>
-                          <% if (on && !i.enabled) { %>
-                            <div class="small text-muted mt-1">paused: Integration disabled</div>
-                          <% } %>
-                        </td>
-                      <% }); %>
-                    </tr>
-                  <% }); %>
-                </tbody>
-              </table>
-            </div>
-          </div>
-          <p class="small text-muted mt-3 mb-0">
-            Routes to a disabled Integration or from a disabled Notification Type are kept but deliver nothing until re-enabled.
-            Changes apply to Notifications accepted after the toggle; in-flight Deliveries keep the Routes frozen at accept time.
-          </p>
-        <% } %>
-      <% } %>
-    </main>
-  </div>
-
-  <%- include('../partials/footer') %>
+  <%- include('../partials/shell-end') %>
 </body>
 </html>

@@ -2,7 +2,7 @@
 
 # Node LTS. Node 25+ no longer bundles Corepack, so pnpm is installed with npm.
 ARG NODE_IMAGE=node:26-alpine
-ARG PNPM_VERSION=10.5.2
+ARG PNPM_VERSION=10.34.10
 
 # ---- base: Node + pnpm -------------------------------------------------------
 FROM ${NODE_IMAGE} AS base

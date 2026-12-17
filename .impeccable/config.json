@@ -1,0 +1,20 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "createdAt": "2026-12-17T06:13:52.950Z",
+        "reason": "Pinned by the chosen canon direction (The usual); quality bar is Vercel dashboard, whose house face is Geist"
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist mono",
+        "createdAt": "2026-12-17T06:13:52.963Z",
+        "reason": "Mono companion to the pinned Geist face for identifiers, keys and curl snippets"
+      }
+    ]
+  }
+}
