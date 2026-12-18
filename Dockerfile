@@ -27,17 +27,6 @@ FROM base AS prod-deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile --prod
 
-# ---- test: real-backend E2E runner (docker compose --profile test) -----------
-FROM deps AS test
-COPY tsconfig.json tsconfig.build.json nest-cli.json jest.config.cjs ./
-COPY src ./src
-COPY test ./test
-COPY examples ./examples
-RUN chown -R node:node /app
-USER node
-ENV NODE_ENV=test
-CMD ["pnpm", "test:e2e"]
-
 # ---- runtime: minimal non-root image ------------------------------------------
 FROM ${NODE_IMAGE} AS runtime
 # Container port; compose passes DOCKER_PORT from .env as a build arg.
