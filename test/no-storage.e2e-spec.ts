@@ -38,6 +38,7 @@ const ALLOWED_COLLECTIONS = [
   'nginx_sites',
   'notification_routes',
   'notification_types',
+  'project_tags',
   'projects',
   'servers',
   'ssh_keys',
