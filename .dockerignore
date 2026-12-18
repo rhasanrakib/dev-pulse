@@ -1,15 +1,27 @@
+# Only package.json, the lockfile, tsconfig*, nest-cli.json, scripts/ and src/
+# are used by the build; keep everything else out of the build context.
 node_modules
 dist
 coverage
+test
+examples
+docs
 .git
+.gitignore
 .env
 .env.*
 !.env.example
 .scratch
 .agents
 .claude
-docs
+.codex
+.impeccable
+.vscode
+.idea
+*.md
 *.log
 .DS_Store
 Dockerfile
-docker-compose.yml
+.dockerignore
+docker-compose*.yml
+src/**/*.spec.ts

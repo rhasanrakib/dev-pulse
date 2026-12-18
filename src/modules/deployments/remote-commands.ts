@@ -71,9 +71,28 @@ export const remote = {
 
   readCompose: (checkout: string, path: string) => cmd(['sh', '-c', READ_COMPOSE_SCRIPT, 'sh', checkout, path]),
 
-  /** `docker compose build` of one service, from the build copy of the repo's compose file. */
+  /**
+   * `docker compose build` of one service, from the build copy of the repo's compose file.
+   * It runs in a pty, so BuildKit would redraw its progress table every few
+   * hundred ms and flood the stored log; plain progress prints each line once.
+   */
   composeBuild: (useSudo: boolean, dir: string, file: string, project: string, service: string) =>
-    cmd([...sudo(useSudo), 'docker', 'compose', '--project-directory', dir, '-f', file, '-p', project, 'build', service]),
+    cmd([
+      ...sudo(useSudo),
+      'env',
+      'BUILDKIT_PROGRESS=plain',
+      'COMPOSE_PROGRESS=plain',
+      'docker',
+      'compose',
+      '--project-directory',
+      dir,
+      '-f',
+      file,
+      '-p',
+      project,
+      'build',
+      service,
+    ]),
 
   imageExists: (useSudo: boolean, tag: string) => cmd([...sudo(useSudo), 'docker', 'image', 'inspect', '--format', '{{.Id}}', tag]),
 
