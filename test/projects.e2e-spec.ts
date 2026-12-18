@@ -133,7 +133,7 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
     const alert = await types.create(id, { key: 'alert.cpu', name: 'CPU alert' });
 
     try {
-      const page = await adminAgent.get(`/projects/${id}`);
+      const page = await adminAgent.get(`/projects/${id}?tab=notifications`);
       expect(page.status).toBe(200);
       expect(page.text).toContain('Send Notifications (curl)');
       for (const t of [deploy, alert]) {
@@ -183,7 +183,7 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
     await types.findOrCreateByKey(id, 'billing.refund');
 
     try {
-      const page = await adminAgent.get(`/projects/${id}`);
+      const page = await adminAgent.get(`/projects/${id}?tab=notifications`);
       expect(page.status).toBe(200);
       expect(page.text).toMatch(/4 types · 3 groups/);
 
@@ -217,7 +217,7 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
         .get(ProjectsService)
         .create({ name: 'Copy Key Service', slug: 'copy-key-svc' });
       try {
-        const page = await adminAgent.get(`/projects/${project._id}`);
+        const page = await adminAgent.get(`/projects/${project._id}?tab=notifications`);
         expect(page.text).not.toContain(rawApiKey);
         expect(page.text).toContain('id="api-key-value"');
         expect(page.text).toContain(`data-api-key="${revealUrl(project._id)}"`);
@@ -295,7 +295,7 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
       try {
         await projectModel.updateOne({ _id: id }, { $set: { apiKeyEncrypted: null } });
 
-        const page = await adminAgent.get(`/projects/${id}`);
+        const page = await adminAgent.get(`/projects/${id}?tab=notifications`);
         expect(page.text).toContain('id="api-key-not-kept"');
         expect(page.text).toContain(`<span id="active-key-id">dr_live_${project.apiKeyId}</span>...`);
         expect(page.text).not.toContain('id="api-key-value"');
@@ -327,11 +327,49 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
       .get(ProjectsService)
       .create({ name: 'Curl Example Service', slug: 'curl-example-svc' });
     try {
-      const page = await adminAgent.get(`/projects/${project._id}`);
+      const page = await adminAgent.get(`/projects/${project._id}?tab=notifications`);
       expect(page.text).toContain('id="curl-code-register"');
       expect(page.text).toContain('/api/v1/notification-types');
     } finally {
       await app.get(ProjectsService).delete(project._id.toString());
+    }
+  });
+
+  it('splits the Project page: a health Overview, Notifications and Settings tabs, and a short header', async () => {
+    const { project } = await app
+      .get(ProjectsService)
+      .create({ name: 'Tabbed Service', slug: 'tabbed-svc' });
+    const id = project._id.toString();
+    const types = app.get(NotificationTypesService);
+    await types.create(id, { key: 'deploy.done', name: 'Deploy done' });
+    try {
+      const overview = (await adminAgent.get(`/projects/${id}`)).text;
+      expect(overview).toContain('aria-label="Project sections"');
+      expect(overview).toMatch(/href="\/projects\/[a-f0-9]{24}\?tab=overview" aria-current="page">Overview/);
+      expect(overview).toContain('aria-label="Project health"');
+      expect(overview).toContain('class="status is-warn"><span><span class="num">0 of 1</span> routed');
+      expect(overview).toContain('<span class="tag mono">deploy.done</span>');
+      expect(overview).toContain('Not set up');
+      // The header keeps Edit; enable/disable and the key live in their tabs now
+      expect(overview).not.toContain(`/projects/${id}/toggle`);
+      expect(overview).not.toContain('id="api-key-value"');
+
+      const settings = (await adminAgent.get(`/projects/${id}?tab=project`)).text;
+      expect(settings).toContain(`action="/projects/${id}/toggle"`);
+      expect(settings).toContain('id="deleteProjectModal"');
+      expect(settings).toContain('Disable this Project');
+
+      const notifications = (await adminAgent.get(`/projects/${id}?tab=notifications`)).text;
+      expect(notifications).toContain('id="api-key"');
+      expect(notifications).toContain('id="ip-allowlist"');
+      expect(notifications).toContain('id="rotateKeyModal"');
+      expect(notifications).not.toContain('id="deleteProjectModal"');
+
+      // Key actions come back to the key
+      const rotated = await adminAgent.post(`/projects/${id}/rotate-key`).type('form').send({ _csrf: adminCsrf });
+      expect(rotated.headers.location).toBe(`/projects/${id}?tab=notifications#api-key`);
+    } finally {
+      await app.get(ProjectsService).delete(id);
     }
   });
 

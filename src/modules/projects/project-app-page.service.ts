@@ -11,6 +11,7 @@ import { ProjectAppsService } from './project-apps.service';
 import type { ProjectAppView } from './interfaces/project-app-view.interface';
 import { session } from '../../common/methods/admin-page';
 import { PROJECT_TABS } from '../../common/constants/projects.constants';
+import { envApplyState } from '../../common/methods/env-applied';
 import type { ProjectTab } from './interfaces/project-app-page.interface';
 
 type ServerRef = { _id: unknown; name: string; host: string };
@@ -26,10 +27,30 @@ export class ProjectAppPageService {
     @InjectModel(Deployment.name) private readonly deployments: Model<DeploymentDocument>,
   ) {}
 
-  /** The tabs shown: just Overview without deploy access; Overview and App until an app is set up. */
+  /**
+   * The tabs shown. The Project's own tabs (Overview, Notifications, Settings)
+   * always; without deploy access nothing of Deploy; until an app is set up,
+   * only App, which offers to set one up.
+   */
   tabsFor(canSeeDeploy: boolean, hasApp: boolean) {
-    if (!canSeeDeploy) return PROJECT_TABS.filter((t) => t[0] === 'overview');
-    return hasApp ? [...PROJECT_TABS] : PROJECT_TABS.filter((t) => t[0] === 'overview' || t[0] === 'app');
+    const own = (k: string) => k === 'overview' || k === 'notifications' || k === 'project';
+    if (!canSeeDeploy) return PROJECT_TABS.filter((t) => own(t[0]));
+    return hasApp ? [...PROJECT_TABS] : PROJECT_TABS.filter((t) => own(t[0]) || t[0] === 'app');
+  }
+
+  /** What the Overview's Deploy summary shows: the running deployment, the last few, where it runs, and unapplied env changes. */
+  async summary(app: ProjectAppView) {
+    const [current, recent, servers] = await Promise.all([
+      app.currentDeploymentId ? this.deployments.findById(app.currentDeploymentId).select('-log').lean().exec() : null,
+      this.deployments.find({ projectId: app._id }).sort({ createdAt: -1 }).limit(3).select('-log').lean().exec(),
+      this.servers.findAll(),
+    ]);
+    return {
+      current,
+      recentDeployments: recent,
+      runServers: this.runServersOf(app, servers),
+      envState: envApplyState(app.envFiles, app.envChangedAt, current),
+    };
   }
 
   /** The latest Deployment of the Project, for its header. */
@@ -79,6 +100,7 @@ export class ProjectAppPageService {
       keysById: Object.fromEntries(keys.map((k) => [k._id.toString(), k])),
       deployments,
       current,
+      envState: envApplyState(app.envFiles, app.envChangedAt, current),
       rollbackTargets: Array.from(new Map(rollbackTargets.map((d) => [d.imageTag, d])).values()),
       queueBusy: active > 0,
       repoAccess,

@@ -66,7 +66,7 @@ export class NotificationTypesAdminController {
       }
     }
 
-    return redirectWithSession(req, res, `/projects/${projectId}`);
+    return redirectWithSession(req, res, `/projects/${projectId}?tab=notifications#notification-types`);
   }
 
   @Post(':typeId')
@@ -102,7 +102,7 @@ export class NotificationTypesAdminController {
       }
     }
 
-    return redirectWithSession(req, res, `/projects/${projectId}`);
+    return redirectWithSession(req, res, `/projects/${projectId}?tab=notifications#notification-types`);
   }
 
   @Post(':typeId/toggle')
@@ -133,7 +133,7 @@ export class NotificationTypesAdminController {
       }
     }
 
-    return redirectWithSession(req, res, `/projects/${projectId}`);
+    return redirectWithSession(req, res, `/projects/${projectId}?tab=notifications#notification-types`);
   }
 
   @Post(':typeId/delete')
@@ -163,6 +163,6 @@ export class NotificationTypesAdminController {
       }
     }
 
-    return redirectWithSession(req, res, `/projects/${projectId}`);
+    return redirectWithSession(req, res, `/projects/${projectId}?tab=notifications#notification-types`);
   }
 }

@@ -221,23 +221,29 @@ export class ProjectAppsService {
     if (!existing && app.envFiles.length >= MAX_ENV_FILES) throw new BadRequestException(`At most ${MAX_ENV_FILES} env files`);
     if (!existing && !content.trim()) throw new BadRequestException('Paste the file content');
 
-    const fields: Record<string, unknown> = { name, runtime: !!input.runtime, buildPath, updatedAt: new Date() };
+    const now = new Date();
+    const fields: Record<string, unknown> = { name, runtime: !!input.runtime, buildPath, updatedAt: now };
     if (content.trim()) {
       fields.contentEncrypted = encryptSecret(content, this.config.encryptionKey);
       fields.keys = envKeys(content);
     }
     if (existing) {
       const set = Object.fromEntries(Object.entries(fields).map(([k, v]) => [`app.envFiles.$.${k}`, v]));
-      await this.model.updateOne({ _id: app._id, 'app.envFiles._id': existing._id }, { $set: set }).exec();
+      await this.model.updateOne({ _id: app._id, 'app.envFiles._id': existing._id }, { $set: { ...set, 'app.envChangedAt': now } }).exec();
     } else {
-      await this.model.updateOne({ _id: app._id }, { $push: { 'app.envFiles': { _id: new Types.ObjectId(), ...fields } } }).exec();
+      await this.model
+        .updateOne({ _id: app._id }, { $push: { 'app.envFiles': { _id: new Types.ObjectId(), ...fields } }, $set: { 'app.envChangedAt': now } })
+        .exec();
     }
   }
 
   async deleteEnvFile(projectId: string, fileId: string) {
     if (!isValidObjectId(fileId) || !isValidObjectId(projectId)) throw new NotFoundException('Env file not found');
     await this.model
-      .updateOne({ _id: projectId, app: { $ne: null } }, { $pull: { 'app.envFiles': { _id: new Types.ObjectId(fileId) } } })
+      .updateOne(
+        { _id: projectId, 'app.envFiles._id': new Types.ObjectId(fileId) },
+        { $pull: { 'app.envFiles': { _id: new Types.ObjectId(fileId) } }, $set: { 'app.envChangedAt': new Date() } },
+      )
       .exec();
   }
 

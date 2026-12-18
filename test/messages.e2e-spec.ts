@@ -439,7 +439,7 @@ describe('Email & SMS Messages (E2E)', () => {
     });
 
     it('shows the Email & SMS panel on the Project page', async () => {
-      const page = await admin.agent.get(`/projects/${projectId}`);
+      const page = await admin.agent.get(`/projects/${projectId}?tab=notifications`);
       expect(page.text).toContain('id="messaging"');
       expect(page.text).toContain('/api/v1/emails');
       expect(page.text).toContain(`${KEY}-b`);

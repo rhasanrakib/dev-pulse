@@ -100,6 +100,12 @@ export class ProjectsService {
     };
   }
 
+  /** Ids of this Project's Notification Types that have at least one enabled Route. */
+  async routedTypeIds(projectId: string): Promise<Set<string>> {
+    const cells = await this.routeStore.findByProject(projectId);
+    return new Set(cells.filter((c) => c.enabled).map((c) => c.notificationTypeId));
+  }
+
   /**
    * Sets the Integrations used when an email / SMS request names none. An
    * empty value clears it. Each must be assigned to the Project and of the

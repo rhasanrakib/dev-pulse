@@ -6,6 +6,12 @@
 <body>
   <%- include('../../partials/shell-start') %>
 
+  <%
+    var inDeploy = deployTabs.indexOf(tab) !== -1;
+    var deploySubtabs = tabs.filter(function(t) { return deployTabs.indexOf(t[0]) !== -1; });
+    var tabUrl = function(key) { return '/projects/' + project._id + '?tab=' + key; };
+  %>
+
   <header class="page-header">
     <div>
       <ol class="crumbs"><li><a href="/projects">Projects</a></li><li aria-current="page"><%= project.name %></li></ol>
@@ -32,32 +38,35 @@
     <div class="page-actions">
       <% if (app && can('deploy')) { %>
         <% var deployActive = latestDeployment && ['queued', 'building', 'transferring', 'deploying'].indexOf(latestDeployment.status) !== -1; %>
-        <% if (app.currentDeploymentId) { %>
-          <button type="button" class="btn" data-dialog-open="#stopServiceModal"><%- include('../../partials/icon', { name: 'stop', size: 14 }) %>Stop</button>
-        <% } %>
         <form action="/projects/<%= project._id %>/app/deploy" method="POST" class="inline-form" id="deploy-form">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'deployments', size: 14 }) %><%= deployActive ? 'Deploy again' : 'Deploy' %></button>
         </form>
       <% } %>
-      <form action="/projects/<%= project._id %>/toggle" method="POST" class="inline-form">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <button type="submit" class="btn"><%= project.enabled ? 'Disable Project' : 'Enable Project' %></button>
-      </form>
       <a href="/projects/<%= project._id %>/edit" class="btn">Edit Details</a>
     </div>
   </header>
 
-  <% if (tabs.length > 1) { %>
-    <nav class="seg tabs" aria-label="Project sections">
-      <% tabs.forEach(function(t) { %>
-        <a href="/projects/<%= project._id %>?tab=<%= t[0] %>" <%- tab === t[0] ? 'aria-current="page"' : '' %>><%= t[1] %><% if (t[0] === 'env' && app && app.envFiles.length) { %> <span class="muted num"><%= app.envFiles.length %></span><% } %></a>
-      <% }); %>
+  <div class="page-nav">
+    <nav class="page-tabs" aria-label="Project sections">
+      <a href="<%= tabUrl('overview') %>" <%- tab === 'overview' ? 'aria-current="page"' : '' %>>Overview</a>
+      <a href="<%= tabUrl('notifications') %>" <%- tab === 'notifications' ? 'aria-current="page"' : '' %>>Notifications</a>
+      <% if (deploySubtabs.length) { %>
+        <a href="<%= tabUrl('app') %>" <%- inDeploy ? (deploySubtabs.length > 1 ? 'aria-current="true"' : 'aria-current="page"') : '' %>>Deploy</a>
+      <% } %>
+      <a href="<%= tabUrl('project') %>" <%- tab === 'project' ? 'aria-current="page"' : '' %>>Settings</a>
     </nav>
-  <% } %>
+    <% if (inDeploy && deploySubtabs.length > 1) { %>
+      <nav class="seg tabs" aria-label="Deploy sections">
+        <% deploySubtabs.forEach(function(t) { %>
+          <a href="<%= tabUrl(t[0]) %>" <%- tab === t[0] ? 'aria-current="page"' : '' %>><%= t[1] %><% if (t[0] === 'env' && app && app.envFiles.length) { %> <span class="muted num"><%= app.envFiles.length %></span><% } %></a>
+        <% }); %>
+      </nav>
+    <% } %>
+  </div>
 
-  <% if (tab === 'overview') { %>
-    <%- include('tabs/overview') %>
+  <% if (tab === 'overview' || tab === 'notifications' || tab === 'project') { %>
+    <%- include('tabs/' + tab) %>
   <% } else if (!app) { %>
     <section class="panel">
       <div class="empty" id="app-setup">

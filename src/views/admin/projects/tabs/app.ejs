@@ -1,7 +1,12 @@
 <div class="cols cols-main">
   <div class="stack">
     <section class="panel" id="current-deployment">
-      <div class="panel-head"><h2>Running now</h2></div>
+      <div class="panel-head">
+        <h2>Running now</h2>
+        <% if (service.currentDeploymentId && can('deploy')) { %>
+          <button type="button" class="btn btn-sm" data-dialog-open="#stopServiceModal"><%- include('../../../partials/icon', { name: 'stop', size: 14 }) %>Stop</button>
+        <% } %>
+      </div>
       <% if (!current) { %>
         <div class="panel-body"><p class="sm muted">Nothing deployed yet. Press Deploy to build <code><%= service.repo.branch %></code> and start it on <%= service.runServerIds.length === 1 ? 'its run server' : 'its run servers' %>.</p></div>
       <% } else { %>

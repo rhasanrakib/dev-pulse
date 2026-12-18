@@ -157,7 +157,7 @@ describe('Notification Types & Rate Limiting (E2E)', () => {
 
   it('supports full Notification Type management on Admin Project details page', async () => {
     // 1. View Project 1 details page
-    const showPage = await adminAgent.get(`/projects/${project1Id}`);
+    const showPage = await adminAgent.get(`/projects/${project1Id}?tab=notifications`);
     expect(showPage.status).toBe(200);
     expect(showPage.text).toContain('Notification Types');
     expect(showPage.text).toContain('deploy.success');
@@ -177,7 +177,7 @@ describe('Notification Types & Rate Limiting (E2E)', () => {
       });
 
     expect(createRes.status).toBe(302);
-    expect(createRes.headers.location).toBe(`/projects/${project1Id}`);
+    expect(createRes.headers.location).toBe(`/projects/${project1Id}?tab=notifications#notification-types`);
 
     const createdDoc = await notificationTypesService.findByKey(
       project1Id,

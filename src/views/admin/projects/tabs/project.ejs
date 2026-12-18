@@ -1,0 +1,64 @@
+<div class="stack settings-stack">
+  <!-- Details -->
+  <section class="panel" id="project-details">
+    <div class="panel-head"><h2>Details</h2><a class="link" href="/projects/<%= project._id %>/edit">Edit</a></div>
+    <div class="panel-body">
+      <dl class="kv">
+        <div class="full"><dt>Description</dt><dd class="<%= project.description ? '' : 'muted' %>"><%= project.description || 'No description provided.' %></dd></div>
+        <div><dt>Slug</dt><dd class="mono sm"><%= project.slug %></dd></div>
+        <div><dt>Project ID</dt><dd class="mono sm"><%= project._id %></dd></div>
+        <div><dt>Created</dt><dd class="num"><%= new Date(project.createdAt).toLocaleString() %></dd></div>
+        <div><dt>Updated</dt><dd class="num"><%= new Date(project.updatedAt || project.createdAt).toLocaleString() %></dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- Status -->
+  <section class="panel" id="project-status">
+    <div class="panel-head">
+      <h2>Status</h2>
+      <% if (project.enabled) { %><span class="status is-live">Active</span><% } else { %><span class="status is-off">Disabled</span><% } %>
+    </div>
+    <div class="action-row">
+      <div>
+        <% if (project.enabled) { %>
+          <h3>Disable this Project</h3>
+          <p>Every API request with its key is refused with <code>403</code> until you enable it again. Its Notification Types, Routes and key are kept.</p>
+        <% } else { %>
+          <h3>Enable this Project</h3>
+          <p>Its API requests are refused with <code>403</code> while it is disabled. Enabling accepts them again with the same key, Types and Routes.</p>
+        <% } %>
+      </div>
+      <form action="/projects/<%= project._id %>/toggle" method="POST" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn btn-sm"><%= project.enabled ? 'Disable Project' : 'Enable Project' %></button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Danger zone -->
+  <section class="panel panel-danger">
+    <div class="panel-head"><h2>Danger Zone</h2></div>
+    <div class="action-row">
+      <div>
+        <h3>Delete this Project</h3>
+        <p>Removes it with its Notification Types, Routes and Message log. A Project with a deployment can't be deleted until it is removed (<% if (app) { %><a href="/projects/<%= project._id %>?tab=settings">Deploy settings</a><% } else { %>Deploy settings<% } %>). This cannot be undone.</p>
+      </div>
+      <button type="button" class="btn btn-danger btn-sm" data-dialog-open="#deleteProjectModal">Delete Project</button>
+    </div>
+  </section>
+</div>
+
+<dialog class="dialog" id="deleteProjectModal" aria-labelledby="deleteProjectTitle">
+  <div class="dialog-head"><h2 id="deleteProjectTitle">Delete <%= project.name %>?</h2></div>
+  <div class="dialog-body">
+    <p>This permanently deletes the Project, its Notification Types and its Routes. This action cannot be undone.</p>
+  </div>
+  <div class="dialog-foot">
+    <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
+    <form action="/projects/<%= project._id %>/delete" method="POST" class="inline-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button type="submit" class="btn btn-danger">Delete permanently</button>
+    </form>
+  </div>
+</dialog>

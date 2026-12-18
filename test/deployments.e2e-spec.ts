@@ -331,6 +331,34 @@ describe('Deployments (e2e)', () => {
     expect(res.body).not.toContain(SECRET);
   });
 
+  it('says when env changes are not in the running deployment yet', async () => {
+    expect((await appOf(projectId)).currentDeploymentId).toBeTruthy();
+    expect((await agent.get(`/projects/${projectId}?tab=env`)).text).not.toContain('id="env-not-applied"');
+
+    // A save after the running deployment started is pending, on the file and in the Overview
+    await agent.post(`/projects/${projectId}/app/env-files`).type('form').send({ _csrf: csrf, name: 'extra.env', content: 'FEATURE_X=1\n', runtime: 'on' });
+    const saved = await appOf(projectId);
+    expect(saved.envChangedAt).toBeTruthy();
+    let env = (await agent.get(`/projects/${projectId}?tab=env`)).text;
+    expect(env).toContain('id="env-not-applied"');
+    expect(env).toContain('<span class="num">1</span> file not yet applied');
+    expect(env).toContain('Saved after the running deployment; deploy to apply');
+    expect(env).toContain('form="deploy-form"');
+    const overview = (await agent.get(`/projects/${projectId}`)).text;
+    expect(overview).toContain('Env not applied');
+    expect(overview).toContain('extra.env was saved after the running deployment started');
+
+    // A deletion leaves no file to stamp; envChangedAt still says so
+    const extra = saved.envFiles.find((f) => f.name === 'extra.env')!;
+    await agent.post(`/projects/${projectId}/app/env-files/${extra._id}/delete`).type('form').send({ _csrf: csrf });
+    const deleted = await appOf(projectId);
+    expect(deleted.envFiles.map((f) => f.name)).toEqual(['.env']);
+    expect(deleted.envChangedAt!.getTime()).toBeGreaterThan(saved.envChangedAt!.getTime());
+    env = (await agent.get(`/projects/${projectId}?tab=env`)).text;
+    expect(env).toContain('Changes not yet applied');
+    expect(env).not.toContain('deploy to apply</span>');
+  });
+
   it('a failing build fails the deployment, skips the servers and still removes the workspace', async () => {
     hosts.build.buildFails = true;
     build.reset();
@@ -365,6 +393,8 @@ describe('Deployments (e2e)', () => {
     hosts.build.buildDelayMs = 0;
     expect(a.status).toBe('succeeded');
     expect(b.status).toBe('succeeded');
+    // The new deployment read the current env files, so nothing is pending
+    expect((await agent.get(`/projects/${projectId}?tab=env`)).text).not.toContain('id="env-not-applied"');
     expect(b.startedAt!.getTime()).toBeGreaterThanOrEqual(a.finishedAt!.getTime());
   }, LONG);
 

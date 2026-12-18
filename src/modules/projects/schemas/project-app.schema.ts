@@ -147,6 +147,14 @@ export class ProjectApp {
   @Prop({ type: [EnvFileSchema], default: [] })
   envFiles!: EnvFile[];
 
+  /**
+   * When an env file was last saved or deleted. Compared with the running
+   * deployment's start to say "deploy to apply"; covers deletions, which
+   * leave no file behind to carry a timestamp.
+   */
+  @Prop({ type: Date, default: null })
+  envChangedAt!: Date | null;
+
   @Prop({ type: AppWebhookSchema, default: () => ({}) })
   webhook!: AppWebhook;
 

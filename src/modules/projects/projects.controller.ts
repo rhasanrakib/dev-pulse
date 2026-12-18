@@ -30,7 +30,7 @@ import type { CurrentUser } from '../admin-auth/interfaces/admin-user.interface'
 import { ProjectAppsService } from './project-apps.service';
 import { ProjectTagsService } from './project-tags.service';
 import { ProjectAppPageService } from './project-app-page.service';
-import { PROJECT_TABS } from '../../common/constants/projects.constants';
+import { DEPLOY_TABS, PROJECT_TABS } from '../../common/constants/projects.constants';
 import type { ProjectTab } from './interfaces/project-app-page.interface';
 
 function redirectWithSession(req: Request, res: Response, url: string) {
@@ -201,18 +201,45 @@ export class ProjectsController {
       tab,
       tabs,
       allTabs: PROJECT_TABS,
+      deployTabs: DEPLOY_TABS,
       app,
       latestDeployment,
     };
 
-    if (tab !== 'overview') {
+    if ((DEPLOY_TABS as readonly string[]).includes(tab)) {
       // Without an app, the App tab only offers to set one up
       const appLocals = app ? await this.appPage.locals(req, app, tab) : {};
       return res.render('admin/projects/show', { ...base, ...appLocals });
     }
 
+    if (tab === 'project') {
+      return res.render('admin/projects/show', base);
+    }
+
     const notificationTypes =
       (await this.notificationTypesService.findByProject(id)) || [];
+    const messaging = await this.projectsService.findMessagingIntegrations(id);
+
+    if (tab === 'overview') {
+      const routed = await this.projectsService.routedTypeIds(id);
+      const active = notificationTypes.filter((t) => t.enabled);
+      const nameOf = (defaultId: unknown, list: { _id: unknown; key: string | null; name: string; enabled: boolean }[]) =>
+        list.find((d) => String(d._id) === String(defaultId ?? '')) ?? null;
+      return res.render('admin/projects/show', {
+        ...base,
+        typeCounts: { total: notificationTypes.length, active: active.length },
+        routedCount: active.filter((t) => routed.has(t._id.toString())).length,
+        unroutedTypes: active.filter((t) => !routed.has(t._id.toString())).map((t) => t.key),
+        messagingSummary: {
+          email: messaging.email.length,
+          sms: messaging.sms.length,
+          defaultEmail: nameOf(project.defaultEmailIntegrationId, messaging.email),
+          defaultSms: nameOf(project.defaultSmsIntegrationId, messaging.sms),
+        },
+        ...(app ? await this.appPage.summary(app) : {}),
+      });
+    }
+
     // Honours X-Forwarded-Proto when TRUST_PROXY is set
     const apiBaseUrl = `${req.protocol}://${req.get('host')}`;
     const curlExamples = Object.fromEntries(
@@ -222,7 +249,6 @@ export class ProjectsController {
       ]),
     );
 
-    const messaging = await this.projectsService.findMessagingIntegrations(id);
     const keyOf = (defaultId: unknown, list: { _id: unknown; key: string | null }[]) =>
       list.find((d) => String(d._id) === String(defaultId ?? ''))?.key ?? undefined;
     const emailKey = keyOf(project.defaultEmailIntegrationId, messaging.email) ?? messaging.email[0]?.key ?? undefined;
@@ -281,7 +307,7 @@ export class ProjectsController {
     } catch (err: any) {
       session.flash = { error: err?.message || 'Failed to save the defaults.' };
     }
-    return redirectWithSession(req, res, `/projects/${id}#messaging`);
+    return redirectWithSession(req, res, `/projects/${id}?tab=notifications#messaging`);
   }
 
   @Get(':id/edit')
@@ -381,7 +407,7 @@ export class ProjectsController {
       }
     }
 
-    return redirectWithSession(req, res, `/projects/${id}`);
+    return redirectWithSession(req, res, `/projects/${id}?tab=project`);
   }
 
   @Post(':id/rotate-key')
@@ -413,7 +439,7 @@ export class ProjectsController {
       }
     }
 
-    return redirectWithSession(req, res, `/projects/${id}`);
+    return redirectWithSession(req, res, `/projects/${id}?tab=notifications#api-key`);
   }
 
   @Post(':id/revoke-key')
@@ -442,7 +468,7 @@ export class ProjectsController {
       }
     }
 
-    return redirectWithSession(req, res, `/projects/${id}`);
+    return redirectWithSession(req, res, `/projects/${id}?tab=notifications#api-key`);
   }
 
   @Post(':id/regenerate-key')
@@ -474,7 +500,7 @@ export class ProjectsController {
       }
     }
 
-    return redirectWithSession(req, res, `/projects/${id}`);
+    return redirectWithSession(req, res, `/projects/${id}?tab=notifications#api-key`);
   }
 
   @Post(':id/delete')
