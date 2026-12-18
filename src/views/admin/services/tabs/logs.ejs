@@ -11,10 +11,10 @@
       <span class="sm text-2">Server</span>
       <span class="seg" data-log-servers>
         <% runServers.forEach(function(sv, i) { %>
-          <a href="#log-<%= sv._id %>" data-log-source="/admin/services/<%= service._id %>/logs/stream?serverId=<%= sv._id %>" <%- i === 0 ? 'aria-current="page"' : '' %>><%= sv.name %></a>
+          <a href="#log-<%= sv._id %>" data-log-source="/services/<%= service._id %>/logs/stream?serverId=<%= sv._id %>" <%- i === 0 ? 'aria-current="page"' : '' %>><%= sv.name %></a>
         <% }); %>
       </span>
     </div>
-    <%- include('../../../partials/log-viewer', { id: 'runtime-log', src: '/admin/services/' + service._id + '/logs/stream?serverId=' + runServers[0]._id, follow: true, empty: service.currentImageTag ? 'Connecting…' : 'Not deployed yet, so there are no container logs.' }) %>
+    <%- include('../../../partials/log-viewer', { id: 'runtime-log', src: '/services/' + service._id + '/logs/stream?serverId=' + runServers[0]._id, follow: true, empty: service.currentImageTag ? 'Connecting…' : 'Not deployed yet, so there are no container logs.' }) %>
   <% } %>
 </section>

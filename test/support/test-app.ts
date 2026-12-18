@@ -106,17 +106,17 @@ export async function loginAs(
 /** Email, password, then the authenticator code; returns the signed-in agent. */
 export async function signIn(app: NestExpressApplication, email: string, password: string) {
   const agent = request.agent(app.getHttpServer());
-  const loginPage = await agent.get('/admin/login');
+  const loginPage = await agent.get('/login');
   let csrf = extractCsrf(loginPage.text);
-  const res = await agent.post('/admin/login').type('form').send({ email, password, _csrf: csrf });
-  if (res.status !== 302 || res.headers.location !== '/admin/login/verify') {
+  const res = await agent.post('/login').type('form').send({ email, password, _csrf: csrf });
+  if (res.status !== 302 || res.headers.location !== '/login/verify') {
     throw new Error(`Login as ${email} failed (${res.status} ${res.headers.location ?? ''})`);
   }
-  const verify = await agent.post('/admin/login/verify').type('form').send({ code: totp(totpSecretFor(email)), _csrf: csrf });
-  if (verify.status !== 302 || verify.headers.location !== '/admin/dashboard') {
+  const verify = await agent.post('/login/verify').type('form').send({ code: totp(totpSecretFor(email)), _csrf: csrf });
+  if (verify.status !== 302 || verify.headers.location !== '/dashboard') {
     throw new Error(`Authenticator step for ${email} failed (${verify.status})`);
   }
-  const dash = await agent.get('/admin/dashboard');
+  const dash = await agent.get('/dashboard');
   csrf = extractCsrf(dash.text) || csrf;
   return { agent, csrf };
 }

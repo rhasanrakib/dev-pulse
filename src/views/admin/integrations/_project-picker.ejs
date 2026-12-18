@@ -7,7 +7,7 @@
   <% if (projects.length === 0) { %>
     <div class="callout is-warn">
       <%- include('../../partials/icon', { name: 'warning' }) %>
-      <div class="callout-body">No Projects yet. Every Integration belongs to at least one Project — <a href="/admin/projects/new">create a Project</a> first.</div>
+      <div class="callout-body">No Projects yet. Every Integration belongs to at least one Project — <a href="/projects/new">create a Project</a> first.</div>
     </div>
   <% } else { %>
     <div class="check-list" id="project-picker" role="group" aria-labelledby="project-picker-label">

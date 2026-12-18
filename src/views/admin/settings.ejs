@@ -9,7 +9,7 @@
   <header class="page-header">
     <div>
       <h1>Settings</h1>
-      <p class="page-desc">Runtime configuration, cache recovery, and how account email is sent. Your own password is under <a class="link" href="/admin/account">Account</a>.</p>
+      <p class="page-desc">Runtime configuration, cache recovery, and how account email is sent. Your own password is under <a class="link" href="/account">Account</a>.</p>
     </div>
   </header>
 
@@ -45,7 +45,7 @@
             <div class="callout-body"><strong>Safe by design:</strong> only keys matching <code>devrelay:config:v1:*</code> are scanned and deleted. <code>FLUSHDB</code> and <code>FLUSHALL</code> are never issued, so sessions, rate limits and the BullMQ queue are untouched.</div>
           </div>
           <% if (can('admin', 'manage')) { %>
-          <form action="/admin/settings/flush-cache" method="POST">
+          <form action="/settings/flush-cache" method="POST">
             <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
             <button type="submit" class="btn">Flush Config Cache</button>
           </form>
@@ -64,7 +64,7 @@
             </div>
           <% } %>
           <% if (can('admin', 'manage')) { %>
-            <form action="/admin/settings/account-email" method="POST" class="form">
+            <form action="/settings/account-email" method="POST" class="form">
               <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
               <div class="field">
                 <label for="account-email-integration" class="label">Send with</label>
@@ -74,14 +74,14 @@
                     <option value="<%= i._id %>" <%= String(i._id) === accountMail.integrationId ? 'selected' : '' %> <%= i.enabled ? '' : 'disabled' %>><%= i.name %><%= i.config && i.config.fromEmail ? ' (' + i.config.fromEmail + ')' : '' %><%= i.enabled ? '' : ' · off' %></option>
                   <% }); %>
                 </select>
-                <% if (emailIntegrations.length === 0) { %><span class="help"><a class="link" href="/admin/integrations/new">Add an Email Integration</a> first.</span><% } %>
+                <% if (emailIntegrations.length === 0) { %><span class="help"><a class="link" href="/integrations/new">Add an Email Integration</a> first.</span><% } %>
               </div>
               <div class="row">
                 <button type="submit" class="btn btn-primary">Save</button>
               </div>
             </form>
             <% if (accountMail.integrationId) { %>
-              <form action="/admin/settings/account-email/test" method="POST" class="inline-form">
+              <form action="/settings/account-email/test" method="POST" class="inline-form">
                 <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
                 <button type="submit" class="btn btn-sm">Send me a test</button>
               </form>

@@ -74,12 +74,12 @@ cp .env.docker.example .env.docker
 # fill in SESSION_SECRET, ADMIN_BOOTSTRAP_PASSWORD, API_KEY_PEPPER,
 # and ENCRYPTION_KEY (exactly 64 hex chars: openssl rand -hex 32)
 docker compose --env-file .env.docker up -d --build
-curl localhost:3000/health   # {"status":"ok","services":{"mongodb":"up","redis":"up"}}
+curl localhost:3000/api/health   # {"status":"ok","services":{"mongodb":"up","redis":"up"}}
 ```
 
-Open `http://localhost:3000/admin` and sign in with the bootstrap admin credentials.
+Open `http://localhost:3000/` and sign in with the bootstrap admin credentials.
 
-- The image is multi-stage, runs as the non-root `node` user, and has a `HEALTHCHECK` on `GET /health`. Compose waits for healthy MongoDB and Redis before starting DevRelay.
+- The image is multi-stage, runs as the non-root `node` user, and has a `HEALTHCHECK` on `GET /api/health`. Compose waits for healthy MongoDB and Redis before starting DevRelay.
 - **HTTPS:** with the default `NODE_ENV=production`, the session cookie is `Secure`, so the admin UI must be served over HTTPS. Put DevRelay behind a TLS-terminating reverse proxy and set `TRUST_PROXY=1`. For a quick plain-HTTP try-out on `localhost` only, set `NODE_ENV=development` in `.env.docker`.
 - **MongoDB image:** Compose defaults to `mongo:7.0`, because current `mongo:8` builds refuse to start on Linux kernels 6.19–7.0.13 ([SERVER-121912](https://jira.mongodb.org/browse/SERVER-121912)), which includes recent Docker Desktop VMs. On an unaffected host you can set `MONGO_IMAGE=mongo:8`.
 
@@ -90,7 +90,7 @@ Prerequisites: Node.js 26 LTS, pnpm 10, MongoDB 7+, and Redis 7+ running locally
 ```bash
 pnpm install
 cp .env.example .env        # NODE_ENV=development; edit secrets as needed
-pnpm start:dev              # http://localhost:3000/admin
+pnpm start:dev              # http://localhost:3000/
 ```
 
 On first boot, if `admin_users` is empty, Dev Pulse creates the first Owner from `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD`; sign in with that email. Change the password under **Account** and invite everyone else from **Users**. There is no public registration.
@@ -124,7 +124,7 @@ DevRelay validates all environment variables at startup and refuses to boot if a
 | `NOTIFICATION_MAX_BODY_BYTES` | `16384` | JSON body cap; larger bodies get `413`. |
 | `RATE_LIMIT_PROJECT_PER_MINUTE` | `120` | Per authenticated Project on `/api/v1/*`. |
 | `RATE_LIMIT_UNAUTH_PER_MINUTE` | `60` | Per IP on failed/unauthenticated `/api/v1/*`. |
-| `RATE_LIMIT_LOGIN_PER_15MIN` | `10` | Per IP on `POST /admin/login`. |
+| `RATE_LIMIT_LOGIN_PER_15MIN` | `10` | Per IP on `POST /login`. |
 | `MAX_NOTIFICATION_TYPES_PER_PROJECT` | `100` | Cap on Notification Types per Project. Sending a new type key past the cap returns `422`. |
 | `ALLOW_CUSTOM_WEBHOOK_HOSTS` | `false` | Testing only: lifts the webhook host allowlist, and lets SMTP and SMS Integrations use private hosts, any port and plain `http://`. **Startup fails if `true` with `NODE_ENV=production`.** |
 | `MESSAGE_LOG_RETENTION_DAYS` | `30` | How long email and SMS Messages stay in the log. Applies to new Messages. |
@@ -256,7 +256,7 @@ Returns `201` with the created type, or `409` if the key already exists for this
 
 Lists the calling Project's types (`id`, `key`, `name`, `description`, `enabled`, timestamps). Projects can never view or change Routes or Integrations.
 
-### `GET /health`
+### `GET /api/health`
 
 `200 {"status":"ok","services":{"mongodb":"up","redis":"up"}}` or `503` with `"status":"degraded"`. It exposes no secrets or counts.
 
@@ -506,14 +506,14 @@ Queue `devrelay-notifications`, job `deliver-notification`, one job per Delivery
 ## Security
 
 - **Admin auth:** Users sign in with email and password (ADR 0008). Passwords are stored only as argon2id hashes, which can't be turned back into the password; older hashes are upgraded at the next sign-in. A wrong email and a wrong password get the same answer and take as long. Sessions are stored in Redis behind HTTP-only `SameSite=Lax` cookies (`Secure` in production), with a new session id at sign-in. Every User also needs an authenticator app code (TOTP, RFC 6238); a code is accepted once and only within 30 seconds either side, and five wrong codes end the attempt. Sign-in is rate-limited per IP and per email, and every mutating form has a CSRF token. Every admin request re-reads the User, so removal, access changes and password resets take effect on the next click.
-- **API keys (ADR 0003, ADR 0007):** `dr_live_<keyId>.<secret>`. Requests are checked against `keyId` and an HMAC-SHA256 (peppered) digest of the secret, in constant time. The full key is also stored encrypted with `ENCRYPTION_KEY`, so an admin can show or copy it again from the Project page; it is fetched only when asked for (CSRF-protected, `no-store`) and is never in the page HTML. Keys made before this was added must be rotated once to become copyable. Rotation and revocation take effect immediately in MongoDB and Redis. Project keys can never access `/admin/*`.
+- **API keys (ADR 0003, ADR 0007):** `dr_live_<keyId>.<secret>`. Requests are checked against `keyId` and an HMAC-SHA256 (peppered) digest of the secret, in constant time. The full key is also stored encrypted with `ENCRYPTION_KEY`, so an admin can show or copy it again from the Project page; it is fetched only when asked for (CSRF-protected, `no-store`) and is never in the page HTML. Keys made before this was added must be rotated once to become copyable. Rotation and revocation take effect immediately in MongoDB and Redis. Project keys can never access `/*`.
 - **Network:** optional per-Project IPv4/IPv6 and CIDR allowlists, evaluated against `req.ip` under an explicit `TRUST_PROXY`.
 - **Webhooks:** encrypted at rest, never rendered, protected by the SSRF allowlist above, and called with no redirects.
 - **Browser:** Helmet with a strict CSP (`default-src 'self'`, `script-src 'self'`, `object-src 'none'`), and no inline scripts, handlers or style attributes. CSS, JavaScript and fonts are all served locally, so the UI works air-gapped.
 - **Email and SMS:** SMTP passwords and gateway secrets are encrypted like webhooks and never shown again. Hosts are checked against private ranges on save and at send time. HTML bodies are only ever shown as escaped source in the admin UI.
 - **Cloudflare tokens:** encrypted like webhooks, never shown again, only sent to Cloudflare in the `Authorization` header. Zone and record ids are checked before they go into a request path.
 - **Deployments (ADR 0006):** anyone with the admin login can run commands on your Servers, so guard it like root access. SSH host keys are pinned after you confirm them, and a mismatch is always refused. Remote commands are built from quoted argument lists. Secrets (keys, env files, file contents) go over stdin, never on a command line, and env values are masked in deploy logs.
-- **Terminal:** the WebSocket (`/admin/terminal/ws`) is accepted only from this site's own pages (Origin check), with a one-time ticket that expires in a minute and that the page gets with its CSRF token, and only while the admin session is signed in. Keystrokes and output are never stored or logged; the log records who opened a terminal on which Server and for how long. Only the terminal page allows inline styles (xterm.js needs them); scripts stay `'self'` everywhere.
+- **Terminal:** the WebSocket (`/terminal/ws`) is accepted only from this site's own pages (Origin check), with a one-time ticket that expires in a minute and that the page gets with its CSRF token, and only while the admin session is signed in. Keystrokes and output are never stored or logged; the log records who opened a terminal on which Server and for how long. Only the terminal page allows inline styles (xterm.js needs them); scripts stay `'self'` everywhere.
 - **Logging:** DevRelay never logs webhook URLs, raw API keys, passwords, Notification content, or email and SMS addresses or bodies. Delivery logs carry only the job id, Integration id, attempt and a sanitized reason.
 
 ## Testing

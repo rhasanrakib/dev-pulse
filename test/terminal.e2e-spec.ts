@@ -43,12 +43,12 @@ describe('Browser terminal (e2e)', () => {
   let cookie: string;
 
   const ticket = async () => {
-    const res = await agent.post(`/admin/terminal/${serverId}/ticket`).type('form').send({ _csrf: csrf });
+    const res = await agent.post(`/terminal/${serverId}/ticket`).type('form').send({ _csrf: csrf });
     expect(res.status).toBe(200);
     return res.body.ticket as string;
   };
   const open = (t: string, { origin = base, withCookie = cookie, size = 'cols=100&rows=30' } = {}) =>
-    new WebSocket(`${base.replace('http', 'ws')}/admin/terminal/ws?ticket=${encodeURIComponent(t)}&${size}`, {
+    new WebSocket(`${base.replace('http', 'ws')}/terminal/ws?ticket=${encodeURIComponent(t)}&${size}`, {
       headers: { Origin: origin, ...(withCookie ? { Cookie: withCookie } : {}) },
     });
 
@@ -57,7 +57,7 @@ describe('Browser terminal (e2e)', () => {
     await app.listen(0, '127.0.0.1');
     base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
     ({ agent, csrf } = await loginAdmin(app));
-    const probe = await agent.get('/admin/terminal');
+    const probe = await agent.get('/terminal');
     cookie = String((probe as any).req.getHeader('cookie') ?? '');
     expect(cookie).toContain('connect.sid=');
 
@@ -81,16 +81,16 @@ describe('Browser terminal (e2e)', () => {
   }, LONG);
 
   it('links Terminal and SSH keys in the sidebar and lists servers to open', async () => {
-    const page = await agent.get('/admin/terminal');
+    const page = await agent.get('/terminal');
     expect(page.status).toBe(200);
-    expect(page.text).toContain('href="/admin/ssh-keys"');
-    expect(page.text).toMatch(/href="\/admin\/terminal" aria-current="page"/);
-    expect(page.text).toContain(`href="/admin/terminal/${serverId}"`);
-    expect((await agent.get('/admin/ssh-keys')).text).toMatch(/href="\/admin\/ssh-keys" aria-current="page"/);
+    expect(page.text).toContain('href="/ssh-keys"');
+    expect(page.text).toMatch(/href="\/terminal" aria-current="page"/);
+    expect(page.text).toContain(`href="/terminal/${serverId}"`);
+    expect((await agent.get('/ssh-keys')).text).toMatch(/href="\/ssh-keys" aria-current="page"/);
   });
 
   it('serves the terminal page with xterm.js locally and inline styles allowed only there', async () => {
-    const page = await agent.get(`/admin/terminal/${serverId}`);
+    const page = await agent.get(`/terminal/${serverId}`);
     expect(page.status).toBe(200);
     const csp = page.headers['content-security-policy'];
     expect(csp).toContain("style-src 'self' 'unsafe-inline'");
@@ -98,7 +98,7 @@ describe('Browser terminal (e2e)', () => {
     expect(csp).toMatch(/connect-src 'self' ws:\/\/127\.0\.0\.1:\d+ wss:\/\/127\.0\.0\.1:\d+/);
     expect(page.text).not.toMatch(/<script(?![^>]*\ssrc=)[^>]*>/i);
     expect(page.text).not.toMatch(/\s(on[a-z]+|style)=/i);
-    const strict = (await agent.get('/admin/terminal')).headers['content-security-policy'];
+    const strict = (await agent.get('/terminal')).headers['content-security-policy'];
     expect(strict).toMatch(/style-src 'self'(;|$)/);
     expect(strict).not.toContain('unsafe-inline');
 
@@ -148,13 +148,13 @@ describe('Browser terminal (e2e)', () => {
     expect(await upgradeStatus(open(once))).toBe(401);
 
     expect(await upgradeStatus(open(await ticket(), { withCookie: '' }))).toBe(401);
-    const stranger = await request(app.getHttpServer()).get('/admin/login');
+    const stranger = await request(app.getHttpServer()).get('/login');
     const strangerCookie = String(stranger.headers['set-cookie']?.[0] ?? '').split(';')[0];
     expect(await upgradeStatus(open(await ticket(), { withCookie: strangerCookie }))).toBe(401);
   }, LONG);
 
   it('needs a CSRF token for a ticket and a login for the page', async () => {
-    expect((await agent.post(`/admin/terminal/${serverId}/ticket`).type('form').send({})).status).toBe(403);
-    expect((await request(app.getHttpServer()).get(`/admin/terminal/${serverId}`)).status).toBe(302);
+    expect((await agent.post(`/terminal/${serverId}/ticket`).type('form').send({})).status).toBe(403);
+    expect((await request(app.getHttpServer()).get(`/terminal/${serverId}`)).status).toBe(302);
   });
 });

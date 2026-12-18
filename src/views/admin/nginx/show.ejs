@@ -10,8 +10,8 @@
   <header class="page-header">
     <div>
       <ol class="crumbs">
-        <li><a href="/admin/nginx">Nginx</a></li>
-        <% if (server) { %><li><a href="/admin/nginx?serverId=<%= server._id %>"><%= server.name %></a></li><% } %>
+        <li><a href="/nginx">Nginx</a></li>
+        <% if (server) { %><li><a href="/nginx?serverId=<%= server._id %>"><%= server.name %></a></li><% } %>
         <li aria-current="page"><%= site.name %></li>
       </ol>
       <div class="page-title">
@@ -22,7 +22,7 @@
     </div>
     <div class="page-actions">
       <% if (!fixed && !tooLarge) { %>
-        <form action="/admin/nginx/sites/<%= site._id %>/<%= site.enabled ? 'disable' : 'enable' %>" method="POST" class="inline-form">
+        <form action="/nginx/sites/<%= site._id %>/<%= site.enabled ? 'disable' : 'enable' %>" method="POST" class="inline-form">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button type="submit" class="btn" id="toggle-site"><%= site.enabled ? 'Disable' : 'Enable' %></button>
         </form>
@@ -44,7 +44,7 @@
           </div>
         </section>
       <% } else { %>
-        <form action="/admin/nginx/sites/<%= site._id %>" method="POST" class="panel" id="site-editor">
+        <form action="/nginx/sites/<%= site._id %>" method="POST" class="panel" id="site-editor">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <div class="panel-head"><h2>File</h2><span class="xs muted mono">sha256 <%= site.sha256.slice(0, 12) %></span></div>
           <div class="panel-body form">
@@ -64,11 +64,11 @@
         <div class="panel-head"><h2>Site</h2></div>
         <div class="panel-body">
           <dl class="kv kv-1">
-            <div><dt>Server</dt><dd><% if (server) { %><a href="/admin/servers/<%= server._id %>"><%= server.name %></a><% } else { %>Removed<% } %></dd></div>
+            <div><dt>Server</dt><dd><% if (server) { %><a href="/servers/<%= server._id %>"><%= server.name %></a><% } else { %>Removed<% } %></dd></div>
             <div><dt>Domains</dt><dd class="sm" id="site-domains"><%= site.serverNames.length ? site.serverNames.join(', ') : 'None' %></dd></div>
             <div><dt>Listens on</dt><dd class="mono sm"><%= site.listen.length ? site.listen.join(', ') : '—' %></dd></div>
             <div><dt>Serves</dt><dd class="mono sm"><%= site.proxyPass.join(', ') || (site.redirect ? '→ ' + site.redirect : '') || site.root || '—' %></dd></div>
-            <div><dt>Service</dt><dd><% if (service) { %><a href="/admin/services/<%= service._id %>"><%= service.name %></a><% } else { %><span class="muted">None matches its domains</span><% } %></dd></div>
+            <div><dt>Service</dt><dd><% if (service) { %><a href="/services/<%= service._id %>"><%= service.name %></a><% } else { %><span class="muted">None matches its domains</span><% } %></dd></div>
             <% if (site.enabledBy.length) { %><div><dt>Enabled by</dt><dd class="mono sm"><%= site.enabledBy.join(', ') %></dd></div><% } %>
             <% if (fixed) { %><div><dt>Note</dt><dd class="sm text-2">Lives in sites-enabled, so nginx always loads it.</dd></div><% } %>
           </dl>
@@ -93,7 +93,7 @@
           <% } else if (issuable.length === 0) { %>
             <p class="sm muted">Add a <code>server_name</code> with a real domain to get a certificate.</p>
           <% } else { %>
-            <form action="/admin/nginx/certificates/issue" method="POST" class="form" id="issue-cert">
+            <form action="/nginx/certificates/issue" method="POST" class="form" id="issue-cert">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <input type="hidden" name="serverId" value="<%= site.serverId %>">
               <input type="hidden" name="siteId" value="<%= site._id %>">
@@ -123,7 +123,7 @@
       </div>
       <div class="dialog-foot">
         <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
-        <form action="/admin/nginx/sites/<%= site._id %>/delete" method="POST" class="inline-form">
+        <form action="/nginx/sites/<%= site._id %>/delete" method="POST" class="inline-form">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button type="submit" class="btn btn-danger">Delete file</button>
         </form>

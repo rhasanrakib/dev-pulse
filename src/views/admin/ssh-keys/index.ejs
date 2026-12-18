@@ -8,7 +8,7 @@
 
   <header class="page-header">
     <div>
-      <ol class="crumbs"><li><a href="/admin/servers">Servers</a></li><li aria-current="page">SSH keys</li></ol>
+      <ol class="crumbs"><li><a href="/servers">Servers</a></li><li aria-current="page">SSH keys</li></ol>
       <h1>SSH keys</h1>
       <p class="page-desc">Keys Dev Pulse uses to sign in to Servers and to clone repos as a deploy key. Private keys are encrypted at rest and never shown again; only the public key is.</p>
     </div>
@@ -30,7 +30,7 @@
                 <tr>
                   <td>
                     <div class="cell-stack">
-                      <a href="/admin/ssh-keys/<%= k._id %>" class="name"><%= k.name %></a>
+                      <a href="/ssh-keys/<%= k._id %>" class="name"><%= k.name %></a>
                       <span class="xs muted"><%= k.algorithm %> · <%= k.origin === 'generated' ? 'Generated here' : 'Imported' %></span>
                     </div>
                   </td>
@@ -41,7 +41,7 @@
                     <% if (n === 0) { %>
                       <button type="button" class="btn btn-ghost btn-ghost-danger btn-sm" data-dialog-open="#delete-key-<%= k._id %>" data-delete-key="<%= k.name %>"><%- include('../../partials/icon', { name: 'trash', size: 14 }) %>Delete</button>
                     <% } else { %>
-                      <a href="/admin/ssh-keys/<%= k._id %>#key-usage" class="btn btn-ghost btn-sm">In use</a>
+                      <a href="/ssh-keys/<%= k._id %>#key-usage" class="btn btn-ghost btn-sm">In use</a>
                     <% } %>
                   </td>
                 </tr>
@@ -58,7 +58,7 @@
         <div class="dialog-body"><p>Dev Pulse destroys its copy of the private key. Remove the public key from any server's <code>authorized_keys</code> or repo where you added it. This cannot be undone.</p></div>
         <div class="dialog-foot">
           <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
-          <form action="/admin/ssh-keys/<%= k._id %>/delete" method="POST" class="inline-form">
+          <form action="/ssh-keys/<%= k._id %>/delete" method="POST" class="inline-form">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="btn btn-danger">Delete key</button>
           </form>
@@ -67,7 +67,7 @@
     <% }); %>
 
     <aside class="stack">
-      <form action="/admin/ssh-keys" method="POST" class="panel" id="generate-key">
+      <form action="/ssh-keys" method="POST" class="panel" id="generate-key">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <input type="hidden" name="mode" value="generate">
         <div class="panel-head"><h2>Generate a key</h2></div>
@@ -81,7 +81,7 @@
         </div>
       </form>
 
-      <form action="/admin/ssh-keys" method="POST" class="panel" id="import-key">
+      <form action="/ssh-keys" method="POST" class="panel" id="import-key">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <input type="hidden" name="mode" value="import">
         <div class="panel-head"><h2>Import a key</h2></div>

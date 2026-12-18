@@ -10,13 +10,13 @@
   <header class="page-header">
     <div>
       <ol class="crumbs">
-        <li><a href="/admin/services">Services</a></li>
-        <% if (project) { %><li><a href="/admin/projects/<%= project._id %>#services"><%= project.name %></a></li><% } %>
+        <li><a href="/services">Services</a></li>
+        <% if (project) { %><li><a href="/projects/<%= project._id %>#services"><%= project.name %></a></li><% } %>
         <li aria-current="page"><%= service.name %></li>
       </ol>
       <div class="page-title">
         <h1><%= service.name %></h1>
-        <% if (latest) { %><a href="/admin/deployments/<%= latest._id %>"><%- include('../../partials/deployment-status', { status: latest.status, pill: true, id: 'service-status' }) %></a><% } else { %><span class="pill status is-off" id="service-status">Never deployed</span><% } %>
+        <% if (latest) { %><a href="/deployments/<%= latest._id %>"><%- include('../../partials/deployment-status', { status: latest.status, pill: true, id: 'service-status' }) %></a><% } else { %><span class="pill status is-off" id="service-status">Never deployed</span><% } %>
       </div>
       <p class="page-meta">
         <span class="ident"><%= service.repo.url %></span>
@@ -28,7 +28,7 @@
       <% if (service.currentDeploymentId) { %>
         <button type="button" class="btn" data-dialog-open="#stopServiceModal"><%- include('../../partials/icon', { name: 'stop', size: 14 }) %>Stop</button>
       <% } %>
-      <form action="/admin/services/<%= service._id %>/deploy" method="POST" class="inline-form" id="deploy-form">
+      <form action="/services/<%= service._id %>/deploy" method="POST" class="inline-form" id="deploy-form">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'deployments', size: 14 }) %><%= active ? 'Deploy again' : 'Deploy' %></button>
       </form>
@@ -37,7 +37,7 @@
 
   <nav class="seg tabs" aria-label="Service sections">
     <% tabs.forEach(function(t) { %>
-      <a href="/admin/services/<%= service._id %>?tab=<%= t[0] %>" <%- tab === t[0] ? 'aria-current="page"' : '' %>><%= t[1] %><% if (t[0] === 'env' && service.envFiles.length) { %> <span class="muted num"><%= service.envFiles.length %></span><% } %></a>
+      <a href="/services/<%= service._id %>?tab=<%= t[0] %>" <%- tab === t[0] ? 'aria-current="page"' : '' %>><%= t[1] %><% if (t[0] === 'env' && service.envFiles.length) { %> <span class="muted num"><%= service.envFiles.length %></span><% } %></a>
     <% }); %>
   </nav>
 
@@ -48,7 +48,7 @@
     <div class="dialog-body"><p>Queues <code>docker compose down</code> on <%= service.runServerIds.length === 1 ? 'its run server' : 'all ' + service.runServerIds.length + ' run servers' %>. The app goes offline until the next deployment. Volumes and images are kept.</p></div>
     <div class="dialog-foot">
       <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
-      <form action="/admin/services/<%= service._id %>/stop" method="POST" class="inline-form">
+      <form action="/services/<%= service._id %>/stop" method="POST" class="inline-form">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit" class="btn btn-danger">Stop service</button>
       </form>

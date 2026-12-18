@@ -2,7 +2,7 @@
    var runServers = servers.filter(function(s) { return s.roles.indexOf('run') !== -1; });
    var runIds = service.runServerIds.map(String); %>
 <div class="cols cols-main">
-  <form action="/admin/services/<%= service._id %>/settings" method="POST" class="panel" id="settings-form">
+  <form action="/services/<%= service._id %>/settings" method="POST" class="panel" id="settings-form">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <div class="panel-head"><h2>Settings</h2></div>
     <div class="panel-body form">
@@ -84,7 +84,7 @@
   <div class="dialog-body"><p>Its settings, env files and deployment history are deleted. Nothing on the servers is changed. This cannot be undone.</p></div>
   <div class="dialog-foot">
     <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
-    <form action="/admin/services/<%= service._id %>/delete" method="POST" class="inline-form">
+    <form action="/services/<%= service._id %>/delete" method="POST" class="inline-form">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <button type="submit" class="btn btn-danger">Delete permanently</button>
     </form>

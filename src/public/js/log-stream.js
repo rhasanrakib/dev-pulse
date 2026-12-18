@@ -6,6 +6,8 @@
 //   [data-step-key] / [data-target-id] / [data-deploy-status] update from `state` events
 (function () {
   var MAX_CHARS = 2000000;
+  // Terminal colour/cursor codes left in logs saved before the server removed them
+  var ANSI = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -\/]*[@-~]|\x1b[ -\/]*[0-~]|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g;
   var STEP = {
     pending: ['', 'Waiting'], running: ['is-warn', 'Running'], succeeded: ['is-live', 'Done'],
     failed: ['is-error', 'Failed'], skipped: ['is-off', 'Skipped'], cancelled: ['is-off', 'Cancelled']
@@ -58,7 +60,7 @@
     source.addEventListener('log', function (e) {
       var data = JSON.parse(e.data);
       if (!started || data.replace) { out.textContent = ''; started = true; }
-      out.appendChild(document.createTextNode(data.text));
+      out.appendChild(document.createTextNode(String(data.text).replace(ANSI, '')));
       if (out.textContent.length > MAX_CHARS) out.textContent = out.textContent.slice(-MAX_CHARS * 0.8);
       scroll();
     });

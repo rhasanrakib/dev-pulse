@@ -10,4 +10,4 @@ DevRelay runs as a modular monolith with an in-process worker, yet must scale cl
 ## Consequences
 
 - Redis becomes a hard runtime dependency: when Redis is unavailable, `POST /api/v1/notifications` fails closed with `503` (never falling back to MongoDB) and admin login/cache invalidation surface explicit operational errors.
-- Cache flush operations in `/admin/settings` must delete only the `devrelay:config:v1:*` namespace and never issue `FLUSHDB`, to avoid wiping active BullMQ **Deliveries**, admin sessions, or rate-limit state.
+- Cache flush operations in `/settings` must delete only the `devrelay:config:v1:*` namespace and never issue `FLUSHDB`, to avoid wiping active BullMQ **Deliveries**, admin sessions, or rate-limit state.

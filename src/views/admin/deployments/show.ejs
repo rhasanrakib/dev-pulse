@@ -13,8 +13,8 @@
   <header class="page-header">
     <div>
       <ol class="crumbs">
-        <li><a href="/admin/deployments">Deployments</a></li>
-        <% if (service) { %><li><a href="/admin/services/<%= service._id %>?tab=deployments"><%= service.name %></a></li><% } %>
+        <li><a href="/deployments">Deployments</a></li>
+        <% if (service) { %><li><a href="/services/<%= service._id %>?tab=deployments"><%= service.name %></a></li><% } %>
         <li aria-current="page"><%= d.commit && d.commit.sha ? d.commit.sha.slice(0, 7) : d._id.toString().slice(-6) %></li>
       </ol>
       <div class="page-title">
@@ -23,18 +23,18 @@
       </div>
       <p class="page-meta">
         <span><%= triggers[d.trigger] %> · <%= d.triggeredBy %></span>
-        <% if (project) { %><span><a href="/admin/projects/<%= project._id %>"><%= project.name %></a></span><% } %>
+        <% if (project) { %><span><a href="/projects/<%= project._id %>"><%= project.name %></a></span><% } %>
         <span class="num"><%= new Date(d.queuedAt).toLocaleString() %></span>
       </p>
     </div>
     <div class="page-actions">
       <% if (active) { %>
-        <form action="/admin/deployments/<%= d._id %>/cancel" method="POST" class="inline-form" id="cancel-form">
+        <form action="/deployments/<%= d._id %>/cancel" method="POST" class="inline-form" id="cancel-form">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button type="submit" class="btn"><%- include('../../partials/icon', { name: 'stop', size: 14 }) %><%= d.status === 'queued' ? 'Remove from queue' : 'Cancel' %></button>
         </form>
       <% } else if (service) { %>
-        <form action="/admin/services/<%= service._id %>/deploy" method="POST" class="inline-form">
+        <form action="/services/<%= service._id %>/deploy" method="POST" class="inline-form">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'deployments', size: 14 }) %>Deploy again</button>
         </form>
@@ -58,10 +58,10 @@
       <div class="panel-head"><h2>Log</h2><% if (d.logTruncated) { %><span class="sm muted">The middle was cut to keep the log small</span><% } %></div>
       <%- include('../../partials/log-viewer', {
             id: 'log',
-            src: '/admin/deployments/' + d._id + '/stream',
+            src: '/deployments/' + d._id + '/stream',
             follow: active,
             empty: d.status === 'queued' ? 'Waiting for its turn…' : 'Loading…',
-            download: '/admin/deployments/' + d._id + '/log.txt',
+            download: '/deployments/' + d._id + '/log.txt',
             reloadOnEnd: active,
           }) %>
     </section>
@@ -83,7 +83,7 @@
         <ul class="list" id="deployment-targets">
           <% d.targets.forEach(function(t) { var st = stepMap[t.status] || ['', t.status]; %>
             <li data-target-id="<%= t.serverId %>">
-              <span class="cell-stack"><a href="/admin/servers/<%= t.serverId %>" class="name"><%= t.serverName %></a><% if (t.error) { %><span class="xs muted"><%= t.error %></span><% } %></span>
+              <span class="cell-stack"><a href="/servers/<%= t.serverId %>" class="name"><%= t.serverName %></a><% if (t.error) { %><span class="xs muted"><%= t.error %></span><% } %></span>
               <span class="status <%= st[0] %>"><%= st[1] %></span>
             </li>
           <% }); %>

@@ -119,9 +119,9 @@ describe('Deployments (e2e)', () => {
     return d && ['succeeded', 'failed', 'cancelled'].includes(d.status) ? d : null;
   }, { timeoutMs: 30000, intervalMs: 100 }).then((d) => d!);
   const deploy = async (sid = serviceId, action = 'deploy', body: Record<string, string> = {}) => {
-    const res = await agent.post(`/admin/services/${sid}/${action}`).type('form').send({ _csrf: csrf, ...body });
+    const res = await agent.post(`/services/${sid}/${action}`).type('form').send({ _csrf: csrf, ...body });
     expect(res.status).toBe(302);
-    const m = /\/admin\/deployments\/([a-f0-9]{24})/.exec(res.headers.location);
+    const m = /\/deployments\/([a-f0-9]{24})/.exec(res.headers.location);
     if (!m) throw new Error(`No deployment queued: ${res.headers.location}`);
     return m[1];
   };
@@ -161,7 +161,7 @@ describe('Deployments (e2e)', () => {
   }, LONG);
 
   it('creates a Service from the admin form with a starting compose file', async () => {
-    const res = await agent.post('/admin/services').type('form').send({
+    const res = await agent.post('/services').type('form').send({
       _csrf: csrf, projectId, name: `${PREFIX}API`, slug: 'api', repoUrl: 'git@github.com:jatri/school.git', branch: 'main', sshKeyId: keyId,
       buildServerId, dockerfile: 'apps/api/Dockerfile', context: '.', runServerIds: runIds, appPort: '3001', containerPort: '3000', domains: 'api.school.test',
     });
@@ -173,13 +173,13 @@ describe('Deployments (e2e)', () => {
     expect(svc!.runServerIds.map(String)).toEqual(runIds);
 
     // Env file: runtime and written into the build
-    await agent.post(`/admin/services/${serviceId}/env-files`).type('form').send({
+    await agent.post(`/services/${serviceId}/env-files`).type('form').send({
       _csrf: csrf, name: '.env', content: `DB_PASSWORD=${SECRET}\nNEXT_PUBLIC_API=https://api.school.test\n`, runtime: 'on', buildPath: 'apps/web/.env.production',
     });
     const withEnv = await services.findById(serviceId).lean();
     expect(withEnv!.envFiles[0].keys).toEqual(['DB_PASSWORD', 'NEXT_PUBLIC_API']);
     expect(withEnv!.envFiles[0].contentEncrypted).not.toContain(SECRET);
-    const page = await agent.get(`/admin/services/${serviceId}?tab=env`);
+    const page = await agent.get(`/services/${serviceId}?tab=env`);
     expect(page.text).toContain('DB_PASSWORD');
     expect(page.text).not.toContain(SECRET);
   });
@@ -194,13 +194,13 @@ describe('Deployments (e2e)', () => {
       { composeSource: 'repo', composePath: '../other/compose.yml' },
       { composeSource: 'repo', composeService: 'api;rm' },
     ]) {
-      await agent.post('/admin/services').type('form').send({
+      await agent.post('/services').type('form').send({
         _csrf: csrf, projectId, name: `${PREFIX}Bad`, repoUrl: 'git@github.com:a/b.git', branch: 'main', sshKeyId: keyId,
         buildServerId, dockerfile: 'Dockerfile', context: '.', runServerIds: runIds, ...bad,
       });
       expect(await services.countDocuments({ name: `${PREFIX}Bad` })).toBe(0);
     }
-    const compose = await agent.post(`/admin/services/${serviceId}/compose`).type('form').send({ _csrf: csrf, compose: 'services:\n  app:\n    build: .\n' });
+    const compose = await agent.post(`/services/${serviceId}/compose`).type('form').send({ _csrf: csrf, compose: 'services:\n  app:\n    build: .\n' });
     expect(compose.status).toBe(302);
     expect((await services.findById(serviceId).lean())!.compose).toContain('${DEVPULSE_IMAGE}');
   });
@@ -208,8 +208,8 @@ describe('Deployments (e2e)', () => {
   it("shows an env file's values only after the password, every time", async () => {
     const svc = await services.findById(serviceId).lean();
     const fileId = String(svc!.envFiles[0]._id);
-    const url = `/admin/services/${serviceId}/env-files/${fileId}/reveal`;
-    const page = await agent.get(`/admin/services/${serviceId}?tab=env`);
+    const url = `/services/${serviceId}/env-files/${fileId}/reveal`;
+    const page = await agent.get(`/services/${serviceId}?tab=env`);
     expect(page.text).toContain(`data-dialog-open="#reveal-env-${fileId}"`);
     expect(page.text).toContain('/js/env-reveal.js');
     await app.get(AdminRateLimiterService).clear('env-reveal', String((await users.findOne({ email: E2E_OWNER.email }).lean())!._id));
@@ -302,7 +302,7 @@ describe('Deployments (e2e)', () => {
 
   it('streams a finished deployment log over SSE', async () => {
     const d = await deployments.findOne({ serviceId, status: 'succeeded' }).lean();
-    const res = await agent.get(`/admin/deployments/${d!._id}/stream`).buffer(true).parse((r, cb) => {
+    const res = await agent.get(`/deployments/${d!._id}/stream`).buffer(true).parse((r, cb) => {
       let body = '';
       r.on('data', (c: Buffer) => (body += c.toString()));
       r.on('end', () => cb(null, body));
@@ -330,7 +330,7 @@ describe('Deployments (e2e)', () => {
   }, LONG);
 
   it('runs one deployment at a time; a second request while one waits joins it', async () => {
-    const other = await agent.post('/admin/services').type('form').send({
+    const other = await agent.post('/services').type('form').send({
       _csrf: csrf, projectId, name: `${PREFIX}Web`, slug: 'web', repoUrl: 'git@github.com:jatri/school.git', branch: 'main', sshKeyId: keyId,
       buildServerId, dockerfile: 'apps/web/Dockerfile', context: '.', runServerIds: [runIds[1]],
     });
@@ -344,7 +344,7 @@ describe('Deployments (e2e)', () => {
     const again = await deploy(webId);
     expect(again).toBe(second); // merged into the waiting one
 
-    const list = await agent.get('/admin/deployments');
+    const list = await agent.get('/deployments');
     expect(list.text).toMatch(/Queue[\s\S]*1 running · 1 waiting/);
 
     const [a, b] = [await finished(first), await finished(second)];
@@ -361,11 +361,11 @@ describe('Deployments (e2e)', () => {
     await waitFor(async () => build.find('docker build').length > 0, { timeoutMs: 15000 });
     const waitingWeb = await deploy((await services.findOne({ name: `${PREFIX}Web` }).lean())!._id.toString());
 
-    await agent.post(`/admin/deployments/${waitingWeb}/cancel`).type('form').send({ _csrf: csrf });
+    await agent.post(`/deployments/${waitingWeb}/cancel`).type('form').send({ _csrf: csrf });
     expect((await deploymentOf(waitingWeb))!.status).toBe('cancelled');
 
     const started = Date.now();
-    await agent.post(`/admin/deployments/${running}/cancel`).type('form').send({ _csrf: csrf });
+    await agent.post(`/deployments/${running}/cancel`).type('form').send({ _csrf: csrf });
     const d = await finished(running);
     hosts.build.buildDelayMs = 0;
     expect(d.status).toBe('cancelled');
@@ -519,7 +519,7 @@ describe('Deployments (e2e)', () => {
     ].join('\n');
     hosts.build.compose = COMPOSE;
     hosts.build.sha = SHA1;
-    const created = await agent.post('/admin/services').type('form').send({
+    const created = await agent.post('/services').type('form').send({
       _csrf: csrf, projectId, name: `${PREFIX}Repo`, slug: 'repo-app', repoUrl: 'git@github.com:jatri/school.git', branch: 'main', sshKeyId: keyId,
       buildServerId, dockerfile: 'Dockerfile', context: '.', runServerIds: [runIds[1]], composeSource: 'repo', composeService: 'api',
     });
@@ -527,7 +527,7 @@ describe('Deployments (e2e)', () => {
     const svc = (await services.findOne({ name: `${PREFIX}Repo` }).lean())!;
     expect(svc).toMatchObject({ composeSource: 'repo', composePath: '', composeService: 'api' });
     const repoId = svc._id.toString();
-    await agent.post(`/admin/services/${repoId}/env-files`).type('form').send({ _csrf: csrf, name: '.env', content: `DB_PASSWORD=${SECRET}\nHOST_PORT=3002\n`, runtime: 'on' });
+    await agent.post(`/services/${repoId}/env-files`).type('form').send({ _csrf: csrf, name: '.env', content: `DB_PASSWORD=${SECRET}\nHOST_PORT=3002\n`, runtime: 'on' });
 
     build.reset();
     runB.reset();
@@ -558,7 +558,7 @@ describe('Deployments (e2e)', () => {
     expect(d.log).toContain('Using docker-compose.yml from the repo: "api" runs the built image, and so does worker');
     expect(d.log).toContain('Leaving out web');
 
-    const tab = await agent.get(`/admin/services/${repoId}?tab=compose`);
+    const tab = await agent.get(`/services/${repoId}?tab=compose`);
     expect(tab.text).toContain('id="deployed-compose"');
     expect(tab.text).toContain('pull_policy: never');
     expect(tab.text).toMatch(/value="repo"\s+checked/);
@@ -585,12 +585,12 @@ describe('Deployments (e2e)', () => {
   }, LONG);
 
   it('switches a Service between the repo file and one written in Dev Pulse', async () => {
-    const save = (body: Record<string, string>) => agent.post(`/admin/services/${serviceId}/compose`).type('form').send({ _csrf: csrf, ...body });
+    const save = (body: Record<string, string>) => agent.post(`/services/${serviceId}/compose`).type('form').send({ _csrf: csrf, ...body });
     await save({ composeSource: 'repo', composePath: 'apps/api/compose.yaml', composeService: 'api', compose: 'not: checked' });
     let svc = (await services.findById(serviceId).lean())!;
     expect(svc).toMatchObject({ composeSource: 'repo', composePath: 'apps/api/compose.yaml', composeService: 'api' });
     expect(svc.compose).toContain('${DEVPULSE_IMAGE}'); // kept for a switch back
-    expect((await agent.get(`/admin/services/${serviceId}?tab=settings`)).text).toContain('id="dockerfile-note"');
+    expect((await agent.get(`/services/${serviceId}?tab=settings`)).text).toContain('id="dockerfile-note"');
 
     await save({ composeSource: 'repo', composePath: '/etc/compose.yml' });
     expect((await services.findById(serviceId).lean())!.composePath).toBe('apps/api/compose.yaml');
@@ -606,8 +606,8 @@ describe('Deployments (e2e)', () => {
   it('pages render without inline scripts and need a login', async () => {
     const d = await deployments.findOne({ serviceId }).lean();
     const urls = [
-      '/admin/services', '/admin/services/new', '/admin/deployments', `/admin/deployments/${d!._id}`,
-      ...['overview', 'deployments', 'logs', 'env', 'repos', 'compose', 'webhook', 'settings'].map((t) => `/admin/services/${serviceId}?tab=${t}`),
+      '/services', '/services/new', '/deployments', `/deployments/${d!._id}`,
+      ...['overview', 'deployments', 'logs', 'env', 'repos', 'compose', 'webhook', 'settings'].map((t) => `/services/${serviceId}?tab=${t}`),
     ];
     for (const url of urls) {
       const res = await agent.get(url);
@@ -617,7 +617,7 @@ describe('Deployments (e2e)', () => {
       expect(res.text).not.toMatch(/\sstyle=/i);
       expect(res.text).not.toContain(SECRET);
     }
-    expect((await request(app.getHttpServer()).get(`/admin/deployments/${d!._id}/stream`)).status).toBe(302);
-    expect((await agent.post(`/admin/services/${serviceId}/deploy`).type('form').send({})).status).toBe(403);
+    expect((await request(app.getHttpServer()).get(`/deployments/${d!._id}/stream`)).status).toBe(302);
+    expect((await agent.post(`/services/${serviceId}/deploy`).type('form').send({})).status).toBe(403);
   });
 });

@@ -131,7 +131,7 @@ export function configureApp(app: NestExpressApplication): void {
     },
   }).array('attachments', MAX_ATTACHMENTS);
   app.use(
-    '/admin/messages/email',
+    '/messages/email',
     (req: express.Request, res: express.Response, next: express.NextFunction) => {
       if (req.method !== 'POST' || !(req as any).session?.adminUser) return next();
       composeUpload(req, res, (err?: unknown) => {

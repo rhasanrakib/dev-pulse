@@ -36,8 +36,8 @@ describe('HealthController (e2e)', () => {
     redisService.setFaultInjected(false);
   });
 
-  it('GET /health returns 200 and status ok when both MongoDB and Redis are reachable', async () => {
-    const res = await request(app.getHttpServer()).get('/health');
+  it('GET /api/health returns 200 and status ok when both MongoDB and Redis are reachable', async () => {
+    const res = await request(app.getHttpServer()).get('/api/health');
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
@@ -56,10 +56,10 @@ describe('HealthController (e2e)', () => {
     expect(jsonStr).not.toContain('key');
   });
 
-  it('GET /health returns 503 and degraded status when Redis is unavailable', async () => {
+  it('GET /api/health returns 503 and degraded status when Redis is unavailable', async () => {
     redisService.setFaultInjected(true);
 
-    const res = await request(app.getHttpServer()).get('/health');
+    const res = await request(app.getHttpServer()).get('/api/health');
 
     expect(res.status).toBe(503);
     expect(res.body).toEqual({
@@ -71,7 +71,7 @@ describe('HealthController (e2e)', () => {
     });
   });
 
-  it('GET /health returns 503 and degraded status when MongoDB is not connected', async () => {
+  it('GET /api/health returns 503 and degraded status when MongoDB is not connected', async () => {
     const originalDescriptor = Object.getOwnPropertyDescriptor(
       mongoConnection,
       'readyState',
@@ -88,7 +88,7 @@ describe('HealthController (e2e)', () => {
     });
 
     try {
-      const res = await request(app.getHttpServer()).get('/health');
+      const res = await request(app.getHttpServer()).get('/api/health');
 
       expect(res.status).toBe(503);
       expect(res.body).toEqual({

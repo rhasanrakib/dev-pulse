@@ -12,8 +12,8 @@
       <p class="page-desc">Machines Dev Pulse controls over SSH. Build servers clone repos and build images; run servers run Services with Docker Compose and serve them through nginx.</p>
     </div>
     <div class="page-actions">
-      <a href="/admin/ssh-keys" class="btn"><%- include('../../partials/icon', { name: 'key', size: 14 }) %>SSH keys</a>
-      <a href="/admin/servers/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add server</a>
+      <a href="/ssh-keys" class="btn"><%- include('../../partials/icon', { name: 'key', size: 14 }) %>SSH keys</a>
+      <a href="/servers/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add server</a>
     </div>
   </header>
 
@@ -22,7 +22,7 @@
       <div class="empty" id="servers-empty">
         <span class="empty-title">No servers yet</span>
         <p>Add a server with Docker installed. Dev Pulse gives you a public key to authorize, then pins the server's host key so it can't be impersonated.</p>
-        <a href="/admin/servers/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add server</a>
+        <a href="/servers/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add server</a>
       </div>
     <% } else { %>
       <div class="table-wrap">
@@ -33,7 +33,7 @@
               <tr>
                 <td>
                   <div class="cell-stack">
-                    <a href="/admin/servers/<%= s._id %>" class="name"><%= s.name %></a>
+                    <a href="/servers/<%= s._id %>" class="name"><%= s.name %></a>
                     <span class="ident"><%= s.username %>@<%= s.host %><%= s.port !== 22 ? ':' + s.port : '' %></span>
                   </div>
                 </td>

@@ -39,7 +39,7 @@ export class AdminAuthGuard implements CanActivate {
       }
       if (wantsJson) throw new UnauthorizedException('Admin authentication required');
       await new Promise<void>((done) => ((req as any).session?.save ? (req as any).session.save(() => done()) : done()));
-      res.redirect('/admin/login');
+      res.redirect('/login');
       return false;
     }
 
@@ -52,9 +52,9 @@ export class AdminAuthGuard implements CanActivate {
     (req as any).currentUser = user;
 
     // Accounts from before emails must add one before anything else
-    if (user.needsEmail && !req.path.startsWith('/admin/account')) {
+    if (user.needsEmail && !req.path.startsWith('/account')) {
       if (wantsJson) throw new UnauthorizedException('Add an email to your account first');
-      res.redirect('/admin/account');
+      res.redirect('/account');
       return false;
     }
 

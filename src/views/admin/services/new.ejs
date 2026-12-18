@@ -8,7 +8,7 @@
 
   <header class="page-header">
     <div>
-      <ol class="crumbs"><li><a href="/admin/services">Services</a></li><li aria-current="page">New</li></ol>
+      <ol class="crumbs"><li><a href="/services">Services</a></li><li aria-current="page">New</li></ol>
       <h1>New Service</h1>
       <p class="page-desc">One deployable app, built from its repo and run with Docker Compose. For an Nx or other monorepo, create one Service per app from the same repo.</p>
     </div>
@@ -24,13 +24,13 @@
           <% if (runServers.length === 0) { %>Add a server with the run role.<% } %>
         </p>
         <div class="row">
-          <% if (projects.length === 0) { %><a href="/admin/projects" class="btn">Projects</a><% } %>
-          <a href="/admin/servers/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add server</a>
+          <% if (projects.length === 0) { %><a href="/projects" class="btn">Projects</a><% } %>
+          <a href="/servers/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add server</a>
         </div>
       </div>
     </section>
   <% } else { %>
-  <form action="/admin/services" method="POST" class="panel source-switch" id="service-form">
+  <form action="/services" method="POST" class="panel source-switch" id="service-form">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <div class="panel-body form">
       <div class="field-row">
@@ -154,7 +154,7 @@
       </fieldset>
 
       <div class="form-actions">
-        <a href="/admin/services" class="btn btn-ghost">Cancel</a>
+        <a href="/services" class="btn btn-ghost">Cancel</a>
         <button type="submit" class="btn btn-primary">Create Service</button>
       </div>
     </div>

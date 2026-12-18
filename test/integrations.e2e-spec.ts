@@ -97,15 +97,15 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
     await app.close();
   });
 
-  it('redirects unauthenticated requests from /admin/integrations to /admin/login', async () => {
-    const res = await request(app.getHttpServer()).get('/admin/integrations');
+  it('redirects unauthenticated requests from /integrations to /login', async () => {
+    const res = await request(app.getHttpServer()).get('/integrations');
     expect(res.status).toBe(302);
-    expect(res.headers.location).toBe('/admin/login');
+    expect(res.headers.location).toBe('/login');
   });
 
   it('requires at least one existing Project on create', async () => {
     const noProject = await adminAgent
-      .post('/admin/integrations')
+      .post('/integrations')
       .type('form')
       .send({
         name: 'Test Discord Primary',
@@ -113,13 +113,13 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
         webhookUrl: 'https://discord.com/api/webhooks/1/no-project',
         _csrf: adminCsrf,
       });
-    expect(noProject.headers.location).toBe('/admin/integrations/new');
-    const form = await adminAgent.get('/admin/integrations/new');
+    expect(noProject.headers.location).toBe('/integrations/new');
+    const form = await adminAgent.get('/integrations/new');
     expect(form.text).toContain('Select at least one Project');
     expect(form.text).toContain('E2E Integrations Owner');
 
     await adminAgent
-      .post('/admin/integrations')
+      .post('/integrations')
       .type('form')
       .send({
         name: 'Test Discord Primary',
@@ -128,7 +128,7 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
         projectIds: ['000000000000000000000000'],
         _csrf: adminCsrf,
       });
-    const form2 = await adminAgent.get('/admin/integrations/new');
+    const form2 = await adminAgent.get('/integrations/new');
     expect(form2.text).toContain('One or more selected Projects do not exist');
     expect(
       await integrationModel.countDocuments({ name: 'Test Discord Primary' }),
@@ -145,7 +145,7 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
 
     // 1. Create two Discord integrations and one Slack integration
     const res1 = await adminAgent
-      .post('/admin/integrations')
+      .post('/integrations')
       .type('form')
       .send({
         name: 'Test Discord Primary',
@@ -158,7 +158,7 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
     expect(res1.status).toBe(302);
 
     await adminAgent
-      .post('/admin/integrations')
+      .post('/integrations')
       .type('form')
       .send({
         name: 'Test Discord Secondary',
@@ -169,7 +169,7 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
       });
 
     await adminAgent
-      .post('/admin/integrations')
+      .post('/integrations')
       .type('form')
       .send({
         name: 'Test Slack Ops',
@@ -180,7 +180,7 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
       });
 
     // 2. Verify non-exposure in list view and verify MongoDB stores AES-256-GCM envelope
-    const listRes = await adminAgent.get('/admin/integrations');
+    const listRes = await adminAgent.get('/integrations');
     expect(listRes.status).toBe(200);
     expect(listRes.text).toContain('Test Discord Primary');
     expect(listRes.text).toContain('Test Discord Secondary');
@@ -201,7 +201,7 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
 
     // 3. Edit form displays masked status and omits decrypted secret
     const editForm = await adminAgent.get(
-      `/admin/integrations/${primaryDoc!._id}/edit`,
+      `/integrations/${primaryDoc!._id}/edit`,
     );
     expect(editForm.status).toBe(200);
     expect(editForm.text).toContain('Configured — leave blank to keep');
@@ -209,7 +209,7 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
 
     // 4. Editing with blank webhookUrl preserves existing encrypted credential
     await adminAgent
-      .post(`/admin/integrations/${primaryDoc!._id}`)
+      .post(`/integrations/${primaryDoc!._id}`)
       .type('form')
       .send({
         name: 'Test Discord Updated',
@@ -244,12 +244,12 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
     // 6. Toggle integration & verify partial failure surfacing when Redis DEL fails
     redisService.setFaultInjected(true);
     await adminAgent
-      .post(`/admin/integrations/${primaryDoc!._id}/toggle`)
+      .post(`/integrations/${primaryDoc!._id}/toggle`)
       .type('form')
       .send({ _csrf: adminCsrf });
     redisService.setFaultInjected(false);
 
-    const postPartialToggle = await adminAgent.get('/admin/integrations');
+    const postPartialToggle = await adminAgent.get('/integrations');
     expect(postPartialToggle.text).toContain('Redis cache invalidation failed');
 
     // 7. Delete all created test integrations
@@ -267,7 +267,7 @@ describe('Global Integrations, AES-256-GCM Credentials & SSRF Guard (E2E)', () =
 
     for (const doc of allTestDocs) {
       await adminAgent
-        .post(`/admin/integrations/${doc._id}/delete`)
+        .post(`/integrations/${doc._id}/delete`)
         .type('form')
         .send({ _csrf: adminCsrf });
     }

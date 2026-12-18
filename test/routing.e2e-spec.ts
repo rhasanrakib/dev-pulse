@@ -71,7 +71,7 @@ describe('Per-Project Routing Matrix & Cascade Deletions (E2E)', () => {
     project = projectId,
   ) {
     return agent
-      .post('/admin/routing/routes')
+      .post('/routing/routes')
       .type('form')
       .send({
         projectId: project,
@@ -83,7 +83,7 @@ describe('Per-Project Routing Matrix & Cascade Deletions (E2E)', () => {
   }
 
   async function cellState(typeId: string, integrationId: string) {
-    const page = await agent.get(`/admin/routing?projectId=${projectId}`);
+    const page = await agent.get(`/routing?projectId=${projectId}`);
     const m = page.text.match(
       new RegExp(`data-cell="${typeId}:${integrationId}" data-route-enabled="(true|false)"`),
     );
@@ -160,7 +160,7 @@ describe('Per-Project Routing Matrix & Cascade Deletions (E2E)', () => {
   });
 
   it('renders Types as rows and Integrations as columns, marking disabled Integrations', async () => {
-    const res = await agent.get(`/admin/routing?projectId=${projectId}`);
+    const res = await agent.get(`/routing?projectId=${projectId}`);
     expect(res.status).toBe(200);
     expect(res.text).toContain('deploy.failed');
     expect(res.text).toContain('alert.cpu');
@@ -214,13 +214,13 @@ describe('Per-Project Routing Matrix & Cascade Deletions (E2E)', () => {
 
   it('rejects toggles without CSRF or with a Type from another Project', async () => {
     const noCsrf = await agent
-      .post('/admin/routing/routes')
+      .post('/routing/routes')
       .type('form')
       .send({ projectId, notificationTypeId: alertType, integrationId: discord, enabled: 'true' });
     expect(noCsrf.status).toBe(403);
 
     await toggle(foreignType, discord, true);
-    const page = await agent.get(`/admin/routing?projectId=${projectId}`);
+    const page = await agent.get(`/routing?projectId=${projectId}`);
     expect(page.text).toContain('Notification Type not found for this Project');
     expect(
       await routeModel.countDocuments({ notificationTypeId: new Types.ObjectId(foreignType) }),
@@ -228,16 +228,16 @@ describe('Per-Project Routing Matrix & Cascade Deletions (E2E)', () => {
   });
 
   it("lists and routes only the Project's own Integrations", async () => {
-    const alpha = await agent.get(`/admin/routing?projectId=${projectId}`);
+    const alpha = await agent.get(`/routing?projectId=${projectId}`);
     expect(alpha.text).not.toContain(`${PREFIX}BetaOnly`);
 
-    const beta = await agent.get(`/admin/routing?projectId=${otherProjectId}`);
+    const beta = await agent.get(`/routing?projectId=${otherProjectId}`);
     expect(beta.text).toContain(`${PREFIX}BetaOnly`);
     expect(beta.text).toContain(`${PREFIX}Slack`); // shared
     expect(beta.text).not.toContain(`${PREFIX}Discord`);
 
     await toggle(deployType, betaOnly, true);
-    const page = await agent.get(`/admin/routing?projectId=${projectId}`);
+    const page = await agent.get(`/routing?projectId=${projectId}`);
     expect(page.text).toContain('Integration is not assigned to this Project');
     expect(
       await routeModel.countDocuments({ integrationId: new Types.ObjectId(betaOnly) }),
@@ -253,11 +253,11 @@ describe('Per-Project Routing Matrix & Cascade Deletions (E2E)', () => {
 
     // Edit form: Slack now belongs to Alpha only
     const res = await agent
-      .post(`/admin/integrations/${slack}`)
+      .post(`/integrations/${slack}`)
       .type('form')
       .send({ name: `${PREFIX}Slack`, projectIds: [projectId], _csrf: csrf });
     expect(res.status).toBe(302);
-    expect(res.headers.location).toBe('/admin/integrations');
+    expect(res.headers.location).toBe('/integrations');
 
     const doc = await integrationModel.findById(slack).lean();
     expect(doc!.projectIds.map(String)).toEqual([projectId]);
@@ -276,11 +276,11 @@ describe('Per-Project Routing Matrix & Cascade Deletions (E2E)', () => {
 
   it('rejects an Integration with no Projects selected', async () => {
     const res = await agent
-      .post(`/admin/integrations/${slack}`)
+      .post(`/integrations/${slack}`)
       .type('form')
       .send({ name: `${PREFIX}Slack`, _csrf: csrf });
-    expect(res.headers.location).toBe(`/admin/integrations/${slack}/edit`);
-    const edit = await agent.get(`/admin/integrations/${slack}/edit`);
+    expect(res.headers.location).toBe(`/integrations/${slack}/edit`);
+    const edit = await agent.get(`/integrations/${slack}/edit`);
     expect(edit.text).toContain('Select at least one Project');
     const doc = await integrationModel.findById(slack).lean();
     expect(doc!.projectIds.map(String)).toEqual([projectId]);
@@ -342,12 +342,12 @@ describe('Per-Project Routing Matrix & Cascade Deletions (E2E)', () => {
 
     // Disabling an Integration removes it from resolution immediately
     await agent
-      .post(`/admin/integrations/${slack}/toggle`)
+      .post(`/integrations/${slack}/toggle`)
       .type('form')
       .send({ _csrf: csrf });
     expect((await routing.resolveTargets(projectId, deployType)).map((i) => i.id)).toEqual([discord]);
     await agent
-      .post(`/admin/integrations/${slack}/toggle`)
+      .post(`/integrations/${slack}/toggle`)
       .type('form')
       .send({ _csrf: csrf });
   });
@@ -357,7 +357,7 @@ describe('Per-Project Routing Matrix & Cascade Deletions (E2E)', () => {
     await toggle(alertType, discord, true);
     redis.setFaultInjected(false);
 
-    const page = await agent.get(`/admin/routing?projectId=${projectId}`);
+    const page = await agent.get(`/routing?projectId=${projectId}`);
     expect(page.text).toContain('Redis cache invalidation failed');
     expect(await cellState(alertType, discord)).toBe('true');
   });
@@ -367,7 +367,7 @@ describe('Per-Project Routing Matrix & Cascade Deletions (E2E)', () => {
     expect(await keyExists(routesKey(projectId, alertType))).toBe(true);
 
     await agent
-      .post(`/admin/projects/${projectId}/notification-types/${alertType}/delete`)
+      .post(`/projects/${projectId}/notification-types/${alertType}/delete`)
       .type('form')
       .send({ _csrf: csrf });
 
@@ -385,7 +385,7 @@ describe('Per-Project Routing Matrix & Cascade Deletions (E2E)', () => {
     expect(await keyExists(routesKey(projectId, deployType))).toBe(true);
 
     await agent
-      .post(`/admin/integrations/${discord}/delete`)
+      .post(`/integrations/${discord}/delete`)
       .type('form')
       .send({ _csrf: csrf });
 
@@ -414,7 +414,7 @@ describe('Per-Project Routing Matrix & Cascade Deletions (E2E)', () => {
     for (const k of keys) expect(await keyExists(k)).toBe(true);
 
     const res = await agent
-      .post(`/admin/projects/${projectId}/delete`)
+      .post(`/projects/${projectId}/delete`)
       .type('form')
       .send({ _csrf: csrf });
     expect(res.status).toBe(302);

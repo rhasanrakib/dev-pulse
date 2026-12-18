@@ -31,7 +31,7 @@ const DASHBOARD_PROJECT_ROWS = 6;
  * Notification or Delivery history to show (ADR 0001); email and SMS have
  * the Message log (ADR 0005).
  */
-@Controller('admin')
+@Controller()
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class DashboardController {
   constructor(
@@ -50,7 +50,7 @@ export class DashboardController {
 
   @Get()
   getRoot(@Res() res: Response) {
-    return res.redirect('/admin/dashboard');
+    return res.redirect('/dashboard');
   }
 
   @Get('dashboard')

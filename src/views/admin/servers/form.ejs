@@ -9,13 +9,13 @@
 
   <header class="page-header">
     <div>
-      <ol class="crumbs"><li><a href="/admin/servers">Servers</a></li><% if (editing) { %><li><a href="/admin/servers/<%= server._id %>"><%= server.name %></a></li><li aria-current="page">Edit</li><% } else { %><li aria-current="page">New</li><% } %></ol>
+      <ol class="crumbs"><li><a href="/servers">Servers</a></li><% if (editing) { %><li><a href="/servers/<%= server._id %>"><%= server.name %></a></li><li aria-current="page">Edit</li><% } else { %><li aria-current="page">New</li><% } %></ol>
       <h1><%= editing ? 'Edit server' : 'Add server' %></h1>
       <p class="page-desc">Dev Pulse signs in with an SSH key and runs docker, git, nginx and certbot. The server needs Docker; run servers also need the Compose plugin.</p>
     </div>
   </header>
 
-  <form action="<%= editing ? '/admin/servers/' + server._id : '/admin/servers' %>" method="POST" class="panel" id="server-form">
+  <form action="<%= editing ? '/servers/' + server._id : '/servers' %>" method="POST" class="panel" id="server-form">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <div class="panel-body form">
       <div class="field">
@@ -84,7 +84,7 @@
       <% } %>
 
       <div class="form-actions">
-        <a href="<%= editing ? '/admin/servers/' + server._id : '/admin/servers' %>" class="btn btn-ghost">Cancel</a>
+        <a href="<%= editing ? '/servers/' + server._id : '/servers' %>" class="btn btn-ghost">Cancel</a>
         <button type="submit" class="btn btn-primary"><%= editing ? 'Save server' : 'Add server' %></button>
       </div>
     </div>

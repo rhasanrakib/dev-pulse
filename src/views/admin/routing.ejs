@@ -12,7 +12,7 @@
       <p class="page-desc">Choose which of a Project's Integrations receive each Notification Type. Every cell is an independent Route.</p>
     </div>
     <% if (projects.length > 0) { %>
-      <form method="GET" action="/admin/routing" class="search">
+      <form method="GET" action="/routing" class="search">
         <label for="projectId" class="visually-hidden">Project</label>
         <select id="projectId" name="projectId" class="select">
           <% projects.forEach(function(p) { %>
@@ -31,14 +31,14 @@
       <div class="empty">
         <span class="empty-title">No Projects yet</span>
         <p>Routes connect a Project's Notification Types to its Integrations. Create a Project to start.</p>
-        <a href="/admin/projects/new" class="btn btn-primary"><%- include('../partials/icon', { name: 'plus', size: 14 }) %>Create a Project</a>
+        <a href="/projects/new" class="btn btn-primary"><%- include('../partials/icon', { name: 'plus', size: 14 }) %>Create a Project</a>
       </div>
     </section>
   <% } else if (matrix.types.length === 0) { %>
     <section class="panel">
       <div class="empty">
         <span class="empty-title"><%= selectedProject.name %> has no Notification Types yet</span>
-        <p>Types register themselves on the first Notification sent with a new key, or you can add one on the <a href="/admin/projects/<%= selectedProject._id %>">Project page</a>.</p>
+        <p>Types register themselves on the first Notification sent with a new key, or you can add one on the <a href="/projects/<%= selectedProject._id %>">Project page</a>.</p>
       </div>
     </section>
   <% } else if (matrix.integrations.length === 0) { %>
@@ -46,14 +46,14 @@
       <div class="empty">
         <span class="empty-title">No Integrations are assigned to <%= selectedProject.name %></span>
         <p>Add an Integration, or edit an existing one to assign it to this Project.</p>
-        <a href="/admin/integrations/new" class="btn btn-primary"><%- include('../partials/icon', { name: 'plus', size: 14 }) %>Add an Integration</a>
+        <a href="/integrations/new" class="btn btn-primary"><%- include('../partials/icon', { name: 'plus', size: 14 }) %>Add an Integration</a>
       </div>
     </section>
   <% } else { %>
     <% var onCount = matrix.enabledCells.size; var total = matrix.types.length * matrix.integrations.length; %>
     <section class="panel">
       <div class="panel-head">
-        <h2><a href="/admin/projects/<%= selectedProject._id %>"><%= selectedProject.name %></a>
+        <h2><a href="/projects/<%= selectedProject._id %>"><%= selectedProject.name %></a>
           <% if (!selectedProject.enabled) { %><span class="status is-off">Project disabled</span><% } %>
         </h2>
         <span class="sm muted num"><%= onCount %> of <%= total %> Routes on</span>
@@ -87,7 +87,7 @@
                 <% matrix.integrations.forEach(function(i) {
                      var on = matrix.enabledCells.has(t.id + ':' + i.id); %>
                   <td class="integration-cell <%= i.enabled && t.enabled ? '' : 'is-muted' %>" data-cell="<%= t.id %>:<%= i.id %>" data-route-enabled="<%= on %>">
-                    <form method="POST" action="/admin/routing/routes" class="inline-form">
+                    <form method="POST" action="/routing/routes" class="inline-form">
                       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                       <input type="hidden" name="projectId" value="<%= selectedProject._id %>">
                       <input type="hidden" name="notificationTypeId" value="<%= t.id %>">

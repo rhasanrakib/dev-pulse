@@ -6,7 +6,7 @@ import { SshKeysService } from './ssh-keys.service';
 import { errorText, pageLocals, redirectWithSession, setFlash, str } from '../../common/methods/admin-page';
 import { Area } from '../../common/decorators/area.decorator';
 
-@Controller('admin/ssh-keys')
+@Controller('ssh-keys')
 @Area('servers')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class SshKeysController {
@@ -30,10 +30,10 @@ export class SshKeysController {
           : await this.keys.generate(str(body.name));
       setFlash(req, { success: `SSH key "${key.name}" ${key.origin === 'generated' ? 'generated' : 'imported'}.` });
       const back = str(body.returnTo);
-      return redirectWithSession(req, res, back.startsWith('/admin/') ? back : `/admin/ssh-keys/${key._id}`);
+      return redirectWithSession(req, res, back.startsWith('/') ? back : `/ssh-keys/${key._id}`);
     } catch (err) {
       setFlash(req, { error: errorText(err, 'The SSH key could not be saved.') });
-      return redirectWithSession(req, res, '/admin/ssh-keys');
+      return redirectWithSession(req, res, '/ssh-keys');
     }
   }
 
@@ -42,7 +42,7 @@ export class SshKeysController {
     const key = await this.keys.findById(id);
     if (!key) {
       setFlash(req, { error: 'SSH key not found.' });
-      return redirectWithSession(req, res, '/admin/ssh-keys');
+      return redirectWithSession(req, res, '/ssh-keys');
     }
     const usage = await this.keys.usage(id);
     return res.render('admin/ssh-keys/show', { ...pageLocals(req, key.name, 'ssh-keys'), key, usage });
@@ -53,10 +53,10 @@ export class SshKeysController {
     try {
       await this.keys.delete(id);
       setFlash(req, { success: 'SSH key deleted.' });
-      return redirectWithSession(req, res, '/admin/ssh-keys');
+      return redirectWithSession(req, res, '/ssh-keys');
     } catch (err) {
       setFlash(req, { error: errorText(err, 'The SSH key could not be deleted.') });
-      return redirectWithSession(req, res, `/admin/ssh-keys/${id}`);
+      return redirectWithSession(req, res, `/ssh-keys/${id}`);
     }
   }
 }

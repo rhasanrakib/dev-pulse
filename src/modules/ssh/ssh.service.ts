@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { StringDecoder } from 'node:string_decoder';
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { Client, type ClientChannel } from 'ssh2';
 import { AppConfigService } from '../config/app-config.service';
@@ -209,13 +210,16 @@ export class SshService implements OnModuleDestroy {
     return new Promise<ExecResult>((resolve) => {
       const result: ExecResult = { code: null, stdout: '', stderr: '', aborted: false, timedOut: false };
       const collect = opts.collect !== false;
-      const onChunk = (kind: 'stdout' | 'stderr') => (chunk: Buffer) => {
-        const text = chunk.toString('utf8');
+      // One decoder per stream, so a character split across two chunks is
+      // decoded whole instead of becoming two replacement characters.
+      const decoders = { stdout: new StringDecoder('utf8'), stderr: new StringDecoder('utf8') };
+      const take = (kind: 'stdout' | 'stderr', text: string) => {
+        if (!text) return;
         if (collect && result[kind].length < COLLECT_LIMIT) result[kind] += text;
         opts.onData?.(opts.pty ? text.replace(/\r\n/g, '\n') : text, kind);
       };
-      stream.on('data', onChunk('stdout'));
-      stream.stderr.on('data', onChunk('stderr'));
+      stream.on('data', (chunk: Buffer) => take('stdout', decoders.stdout.write(chunk)));
+      stream.stderr.on('data', (chunk: Buffer) => take('stderr', decoders.stderr.write(chunk)));
 
       const stop = (why: 'aborted' | 'timedOut') => {
         result[why] = true;
@@ -231,6 +235,8 @@ export class SshService implements OnModuleDestroy {
       opts.signal?.addEventListener('abort', onAbort, { once: true });
 
       stream.on('close', (code: number | null) => {
+        take('stdout', decoders.stdout.end());
+        take('stderr', decoders.stderr.end());
         if (timer) clearTimeout(timer);
         opts.signal?.removeEventListener('abort', onAbort);
         result.code = typeof code === 'number' ? code : null;

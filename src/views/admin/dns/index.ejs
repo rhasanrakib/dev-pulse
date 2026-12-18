@@ -34,7 +34,7 @@
               <% } else { %>
                 <span class="xs muted"><%= g.zones.length %> <%= g.zones.length === 1 ? 'zone' : 'zones' %></span>
               <% } %>
-              <form action="/admin/dns/tokens/<%= t._id %>/check" method="POST" class="inline-form">
+              <form action="/dns/tokens/<%= t._id %>/check" method="POST" class="inline-form">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <button type="submit" class="btn btn-sm"><%- include('../../partials/icon', { name: 'refresh', size: 14 }) %>Check</button>
               </form>
@@ -55,7 +55,7 @@
               <% g.zones.forEach(function(z) { %>
                 <li>
                   <span class="cell-stack">
-                    <a class="name" href="/admin/dns/<%= t._id %>/zones/<%= z.id %>"><%= z.name %></a>
+                    <a class="name" href="/dns/<%= t._id %>/zones/<%= z.id %>"><%= z.name %></a>
                     <span class="xs muted"><%= [z.account && z.account.name, z.plan && z.plan.name].filter(Boolean).join(' · ') %></span>
                   </span>
                   <% if (z.paused) { %>
@@ -76,7 +76,7 @@
           <div class="dialog-body"><p>Dev Pulse forgets this token. Your zones and DNS records in Cloudflare are not changed. Delete the token in Cloudflare too if nothing else uses it.</p></div>
           <div class="dialog-foot">
             <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
-            <form action="/admin/dns/tokens/<%= t._id %>/delete" method="POST" class="inline-form">
+            <form action="/dns/tokens/<%= t._id %>/delete" method="POST" class="inline-form">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-danger">Remove token</button>
             </form>
@@ -86,7 +86,7 @@
     </div>
 
     <aside class="stack">
-      <form action="/admin/dns/tokens" method="POST" class="panel" id="add-token" autocomplete="off">
+      <form action="/dns/tokens" method="POST" class="panel" id="add-token" autocomplete="off">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="panel-head"><h2>Add a Cloudflare token</h2></div>
         <div class="panel-body form">

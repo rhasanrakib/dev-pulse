@@ -73,15 +73,15 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
     await app.close();
   });
 
-  it('redirects unauthenticated users trying to access /admin/projects', async () => {
-    const res = await request(app.getHttpServer()).get('/admin/projects');
+  it('redirects unauthenticated users trying to access /projects', async () => {
+    const res = await request(app.getHttpServer()).get('/projects');
     expect(res.status).toBe(302);
-    expect(res.headers.location).toBe('/admin/login');
+    expect(res.headers.location).toBe('/login');
   });
 
   it('rejects malformed IP/CIDR entries on project creation', async () => {
     const res = await adminAgent
-      .post('/admin/projects')
+      .post('/projects')
       .type('form')
       .send({
         name: 'Bad IP Service',
@@ -91,19 +91,19 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
       });
 
     expect(res.status).toBe(302);
-    expect(res.headers.location).toBe('/admin/projects/new');
+    expect(res.headers.location).toBe('/projects/new');
 
-    const newPage = await adminAgent.get('/admin/projects/new');
+    const newPage = await adminAgent.get('/projects/new');
     expect(newPage.text).toContain('Invalid IP address or CIDR range');
   });
 
   it('has no Discord bot identity: it is configured on Integrations only', async () => {
-    const form = await adminAgent.get('/admin/projects/new');
+    const form = await adminAgent.get('/projects/new');
     expect(form.text).not.toContain('name="discordUsername"');
     expect(form.text).not.toContain('name="discordAvatarUrl"');
 
     const created = await adminAgent
-      .post('/admin/projects')
+      .post('/projects')
       .type('form')
       .send({
         name: 'Bot Fields Service',
@@ -117,9 +117,9 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
     expect(doc).not.toHaveProperty('discordUsername');
     expect(doc).not.toHaveProperty('discordAvatarUrl');
 
-    const show = await adminAgent.get(`/admin/projects/${doc!._id}`);
+    const show = await adminAgent.get(`/projects/${doc!._id}`);
     expect(show.text).not.toMatch(/Discord bot|Payments Bot|project-discord-username/i);
-    const edit = await adminAgent.get(`/admin/projects/${doc!._id}/edit`);
+    const edit = await adminAgent.get(`/projects/${doc!._id}/edit`);
     expect(edit.text).not.toContain('name="discordUsername"');
   });
 
@@ -133,7 +133,7 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
     const alert = await types.create(id, { key: 'alert.cpu', name: 'CPU alert' });
 
     try {
-      const page = await adminAgent.get(`/admin/projects/${id}`);
+      const page = await adminAgent.get(`/projects/${id}`);
       expect(page.status).toBe(200);
       expect(page.text).toContain('Send Notifications (curl)');
       for (const t of [deploy, alert]) {
@@ -183,7 +183,7 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
     await types.findOrCreateByKey(id, 'billing.refund');
 
     try {
-      const page = await adminAgent.get(`/admin/projects/${id}`);
+      const page = await adminAgent.get(`/projects/${id}`);
       expect(page.status).toBe(200);
       expect(page.text).toMatch(/4 types · 3 groups/);
 
@@ -210,14 +210,14 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
   });
 
   describe('copying the full API key later', () => {
-    const revealUrl = (id: unknown) => `/admin/projects/${id}/api-key`;
+    const revealUrl = (id: unknown) => `/projects/${id}/api-key`;
 
     it('keeps the key out of the page and hands it out on a CSRF POST, never cached', async () => {
       const { project, rawApiKey } = await app
         .get(ProjectsService)
         .create({ name: 'Copy Key Service', slug: 'copy-key-svc' });
       try {
-        const page = await adminAgent.get(`/admin/projects/${project._id}`);
+        const page = await adminAgent.get(`/projects/${project._id}`);
         expect(page.text).not.toContain(rawApiKey);
         expect(page.text).toContain('id="api-key-value"');
         expect(page.text).toContain(`data-api-key="${revealUrl(project._id)}"`);
@@ -249,7 +249,7 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
           .type('form')
           .send({ _csrf: adminCsrf });
         expect(anonymous.status).toBe(302);
-        expect(anonymous.headers.location).toBe('/admin/login');
+        expect(anonymous.headers.location).toBe('/login');
 
         const stored = await projectModel.findById(project._id).select('+apiKeyEncrypted').lean();
         expect(stored?.apiKeyEncrypted).toBeTruthy();
@@ -295,7 +295,7 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
       try {
         await projectModel.updateOne({ _id: id }, { $set: { apiKeyEncrypted: null } });
 
-        const page = await adminAgent.get(`/admin/projects/${id}`);
+        const page = await adminAgent.get(`/projects/${id}`);
         expect(page.text).toContain('id="api-key-not-kept"');
         expect(page.text).toContain(`<span id="active-key-id">dr_live_${project.apiKeyId}</span>...`);
         expect(page.text).not.toContain('id="api-key-value"');
@@ -327,7 +327,7 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
       .get(ProjectsService)
       .create({ name: 'Curl Example Service', slug: 'curl-example-svc' });
     try {
-      const page = await adminAgent.get(`/admin/projects/${project._id}`);
+      const page = await adminAgent.get(`/projects/${project._id}`);
       expect(page.text).toContain('id="curl-code-register"');
       expect(page.text).toContain('/api/v1/notification-types');
     } finally {
@@ -337,23 +337,23 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
 
   it('allows multiple projects to share revoked apiKeyId: null via partial unique index', async () => {
     const r1 = await adminAgent
-      .post('/admin/projects')
+      .post('/projects')
       .type('form')
       .send({ name: 'Revoked One', slug: 'revoked-one', _csrf: adminCsrf });
     const id1 = r1.headers.location.split('/').pop();
 
     const r2 = await adminAgent
-      .post('/admin/projects')
+      .post('/projects')
       .type('form')
       .send({ name: 'Revoked Two', slug: 'revoked-two', _csrf: adminCsrf });
     const id2 = r2.headers.location.split('/').pop();
 
     await adminAgent
-      .post(`/admin/projects/${id1}/revoke-key`)
+      .post(`/projects/${id1}/revoke-key`)
       .type('form')
       .send({ _csrf: adminCsrf });
     await adminAgent
-      .post(`/admin/projects/${id2}/revoke-key`)
+      .post(`/projects/${id2}/revoke-key`)
       .type('form')
       .send({ _csrf: adminCsrf });
 
@@ -363,11 +363,11 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
     expect(p2?.apiKeyId).toBeNull();
 
     await adminAgent
-      .post(`/admin/projects/${id1}/delete`)
+      .post(`/projects/${id1}/delete`)
       .type('form')
       .send({ _csrf: adminCsrf });
     await adminAgent
-      .post(`/admin/projects/${id2}/delete`)
+      .post(`/projects/${id2}/delete`)
       .type('form')
       .send({ _csrf: adminCsrf });
   });
@@ -375,7 +375,7 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
   it('performs full project lifecycle: create, search, bearer auth, cache hit, rotate, revoke, toggle, ip guard + TRUST_PROXY, partial-failure, and delete', async () => {
     // 1. Create project via Admin UI
     const createRes = await adminAgent
-      .post('/admin/projects')
+      .post('/projects')
       .type('form')
       .send({
         name: 'Billing Service',
@@ -387,7 +387,7 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
 
     expect(createRes.status).toBe(302);
     const redirectUrl = createRes.headers.location;
-    expect(redirectUrl).toMatch(/\/admin\/projects\/[a-f0-9]{24}$/);
+    expect(redirectUrl).toMatch(/\/projects\/[a-f0-9]{24}$/);
     const projectId = redirectUrl.split('/').pop();
 
     // Follow redirect to retrieve the new API key banner
@@ -405,16 +405,16 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
     const keyId = apiKey.slice('dr_live_'.length).split('.')[0];
 
     // Search in list view
-    const searchRes = await adminAgent.get('/admin/projects?q=billing-svc-test');
+    const searchRes = await adminAgent.get('/projects?q=billing-svc-test');
     expect(searchRes.status).toBe(200);
     expect(searchRes.text).toContain('Billing Service');
 
-    // API key must never grant access to /admin/*
+    // API key must never grant access to /*
     const adminApiAttempt = await request(app.getHttpServer())
-      .get('/admin/projects')
+      .get('/projects')
       .set('Authorization', `Bearer ${apiKey}`);
     expect(adminApiAttempt.status).toBe(302);
-    expect(adminApiAttempt.headers.location).toBe('/admin/login');
+    expect(adminApiAttempt.headers.location).toBe('/login');
 
     // 2. Test Project API Key Guard (401 on missing / malformed)
     const noAuth = await request(app.getHttpServer()).get('/api/v1/projects/me');
@@ -440,7 +440,7 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
 
     // 4. Test Key Rotation (Immediate cutover)
     const rotateRes = await adminAgent
-      .post(`/admin/projects/${projectId}/rotate-key`)
+      .post(`/projects/${projectId}/rotate-key`)
       .type('form')
       .send({ _csrf: adminCsrf });
     expect(rotateRes.status).toBe(302);
@@ -468,7 +468,7 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
     // 5. Test IP Allowlist & TRUST_PROXY behavior
     // Set allowedIps to 10.99.99.0/24; with TRUST_PROXY=false X-Forwarded-For must be ignored
     await adminAgent
-      .post(`/admin/projects/${projectId}`)
+      .post(`/projects/${projectId}`)
       .type('form')
       .send({
         name: 'Billing Service',
@@ -493,7 +493,7 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
 
     // Restore unrestricted IP allowlist
     await adminAgent
-      .post(`/admin/projects/${projectId}`)
+      .post(`/projects/${projectId}`)
       .type('form')
       .send({
         name: 'Billing Service',
@@ -504,7 +504,7 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
     // 6. Test Partial-Failure banner when Redis DEL fails on mutation
     redisService.setFaultInjected(true);
     await adminAgent
-      .post(`/admin/projects/${projectId}/toggle`)
+      .post(`/projects/${projectId}/toggle`)
       .type('form')
       .send({ _csrf: adminCsrf });
     redisService.setFaultInjected(false);
@@ -521,13 +521,13 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
 
     // Re-enable project
     await adminAgent
-      .post(`/admin/projects/${projectId}/toggle`)
+      .post(`/projects/${projectId}/toggle`)
       .type('form')
       .send({ _csrf: adminCsrf });
 
     // 7. Revoke & Regenerate Key
     await adminAgent
-      .post(`/admin/projects/${projectId}/revoke-key`)
+      .post(`/projects/${projectId}/revoke-key`)
       .type('form')
       .send({ _csrf: adminCsrf });
     const revokedCall = await request(app.getHttpServer())
@@ -536,7 +536,7 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
     expect(revokedCall.status).toBe(401);
 
     await adminAgent
-      .post(`/admin/projects/${projectId}/regenerate-key`)
+      .post(`/projects/${projectId}/regenerate-key`)
       .type('form')
       .send({ _csrf: adminCsrf });
     const postRegenPage = await adminAgent.get(redirectUrl);
@@ -550,11 +550,11 @@ describe('Projects & API Keys & IP Guard (E2E)', () => {
 
     // 8. Hard Delete Project
     const deleteRes = await adminAgent
-      .post(`/admin/projects/${projectId}/delete`)
+      .post(`/projects/${projectId}/delete`)
       .type('form')
       .send({ _csrf: adminCsrf });
     expect(deleteRes.status).toBe(302);
-    expect(deleteRes.headers.location).toBe('/admin/projects');
+    expect(deleteRes.headers.location).toBe('/projects');
 
     const postDeleteCall = await request(app.getHttpServer())
       .get('/api/v1/projects/me')

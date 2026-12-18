@@ -4,7 +4,7 @@ Under ADR 0003 a **Project**'s raw API key was shown once, on create or rotate. 
 
 ## How it is handed out
 
-- The key is never in the page HTML. The page shows `dr_live_<keyId>.••••••••`; **Show** and **Copy key** fetch it with `POST /admin/projects/:id/api-key`, which needs the admin session and the CSRF token and answers with `Cache-Control: no-store`.
+- The key is never in the page HTML. The page shows `dr_live_<keyId>.••••••••`; **Show** and **Copy key** fetch it with `POST /projects/:id/api-key`, which needs the admin session and the CSRF token and answers with `Cache-Control: no-store`.
 - `apiKeyEncrypted` is `select: false`, so ordinary reads, the config cache and API responses never carry it.
 - Rotate and regenerate replace it; revoke clears it.
 

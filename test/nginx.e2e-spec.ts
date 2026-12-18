@@ -136,7 +136,7 @@ describe('Nginx and certbot (e2e)', () => {
   }, LONG);
 
   it('scans files, works out what is enabled, links Services by domain and reads certificates', async () => {
-    const res = await post('/admin/nginx/scan', { serverId });
+    const res = await post('/nginx/scan', { serverId });
     expect(res.status).toBe(302);
     const api = await site(`${AVAIL}/api.school.test`);
     expect(api).toMatchObject({ enabled: true, enabledBy: [`${ENABLED}/api.school.test`], serverNames: ['api.school.test'], proxyPass: ['http://127.0.0.1:3001'] });
@@ -146,7 +146,7 @@ describe('Nginx and certbot (e2e)', () => {
     expect(await certs.countDocuments({ serverId })).toBe(1);
     expect((await servers.findById(serverId).lean())!.nginxScan).toMatchObject({ ok: true, certbot: true });
 
-    const page = await agent.get(`/admin/nginx?serverId=${serverId}`);
+    const page = await agent.get(`/nginx?serverId=${serverId}`);
     expect(page.status).toBe(200);
     expect(page.text).toContain('api.school.test');
     expect(page.text).toContain('http://127.0.0.1:3001');
@@ -156,27 +156,27 @@ describe('Nginx and certbot (e2e)', () => {
 
   it('creates a site from a template: preview, then save, write and link', async () => {
     const form = { serverId, template: 'proxy', dir: AVAIL, fileName: '', enable: '1', domains: 'admin.school.test', port: '3002', maxBodySize: '10m' };
-    const preview = await post('/admin/nginx/new', { ...form, action: 'preview' });
+    const preview = await post('/nginx/new', { ...form, action: 'preview' });
     expect(preview.status).toBe(200);
     expect(preview.text).toContain('proxy_pass http://127.0.0.1:3002;');
     expect(preview.text).toContain(`${PREFIX}edge`);
     PAGE_RULES(preview.text);
 
-    const bad = await post('/admin/nginx/new', { ...form, domains: 'admin.school.test; include x', action: 'preview' });
+    const bad = await post('/nginx/new', { ...form, domains: 'admin.school.test; include x', action: 'preview' });
     expect(bad.text).toContain('is not a domain name');
 
     fake.reset();
     const content = '# edited\nserver { listen 80; server_name admin.school.test; location / { proxy_pass http://127.0.0.1:3002; } }\n';
-    const saved = await post('/admin/nginx/new', { ...form, content, action: 'save' });
+    const saved = await post('/nginx/new', { ...form, content, action: 'save' });
     expect(saved.status).toBe(302);
     const created = await site(`${AVAIL}/admin.school.test`);
-    expect(saved.headers.location).toBe(`/admin/nginx/sites/${created!._id}`);
+    expect(saved.headers.location).toBe(`/nginx/sites/${created!._id}`);
     expect(created).toMatchObject({ enabled: true, content });
     const write = fake.find(' sh write ')[0];
     expect(write.command).toMatch(/ sh write \/etc\/nginx\/sites-available\/admin\.school\.test none \/etc\/nginx\/sites-enabled\/admin\.school\.test$/);
     expect(write.stdin.toString()).toBe(content);
 
-    const again = await post('/admin/nginx/new', { ...form, content, action: 'save' });
+    const again = await post('/nginx/new', { ...form, content, action: 'save' });
     expect(again.status).toBe(200);
     expect(again.text).toContain('already exists on the server');
 
@@ -189,45 +189,45 @@ describe('Nginx and certbot (e2e)', () => {
     const api = (await site(`${AVAIL}/api.school.test`))!;
     const before = host.files.get(api.path);
     host.testFails = true;
-    const failed = await post(`/admin/nginx/sites/${api._id}`, { content: 'bogus;\n' });
+    const failed = await post(`/nginx/sites/${api._id}`, { content: 'bogus;\n' });
     host.testFails = false;
     expect(failed.status).toBe(302);
     expect(host.files.get(api.path)).toBe(before);
-    const page = await agent.get(`/admin/nginx/sites/${api._id}`);
+    const page = await agent.get(`/nginx/sites/${api._id}`);
     expect(page.text).toContain('unknown directive');
     expect(page.text).toContain('bogus;'); // the draft is kept
 
-    const ok = await post(`/admin/nginx/sites/${api._id}`, { content: before!.replace('3001', '3005') });
+    const ok = await post(`/nginx/sites/${api._id}`, { content: before!.replace('3001', '3005') });
     expect(ok.status).toBe(302);
     expect(host.files.get(api.path)).toContain('3005');
     expect((await site(api.path))!.proxyPass).toEqual(['http://127.0.0.1:3005']);
 
     host.files.set(api.path, `${host.files.get(api.path)}# hand edit\n`);
-    await post(`/admin/nginx/sites/${api._id}`, { content: 'server {}\n' });
-    const refused = await agent.get(`/admin/nginx/sites/${api._id}`);
+    await post(`/nginx/sites/${api._id}`, { content: 'server {}\n' });
+    const refused = await agent.get(`/nginx/sites/${api._id}`);
     expect(refused.text).toContain('changed on the server since the last scan');
     expect(host.files.get(api.path)).toContain('# hand edit');
-    await post('/admin/nginx/scan', { serverId });
+    await post('/nginx/scan', { serverId });
   }, LONG);
 
   it('enables, disables and deletes', async () => {
     const old = (await site(`${AVAIL}/old`))!;
-    await post(`/admin/nginx/sites/${old._id}/enable`);
+    await post(`/nginx/sites/${old._id}/enable`);
     expect(host.links.get(`${ENABLED}/old`)).toBe(`${AVAIL}/old`);
     expect((await site(old.path))!.enabled).toBe(true);
-    await post(`/admin/nginx/sites/${old._id}/disable`);
+    await post(`/nginx/sites/${old._id}/disable`);
     expect(host.links.has(`${ENABLED}/old`)).toBe(false);
 
     const conf = (await site(`${CONFD}/static.conf`))!;
-    await post(`/admin/nginx/sites/${conf._id}/disable`);
+    await post(`/nginx/sites/${conf._id}/disable`);
     expect(host.files.has(`${CONFD}/static.conf.disabled`)).toBe(true);
     const disabled = (await site(`${CONFD}/static.conf.disabled`))!;
     expect(disabled.enabled).toBe(false);
-    await post(`/admin/nginx/sites/${disabled._id}/enable`);
+    await post(`/nginx/sites/${disabled._id}/enable`);
     expect(host.files.has(`${CONFD}/static.conf`)).toBe(true);
 
-    const del = await post(`/admin/nginx/sites/${old._id}/delete`);
-    expect(del.headers.location).toBe(`/admin/nginx?serverId=${serverId}`);
+    const del = await post(`/nginx/sites/${old._id}/delete`);
+    expect(del.headers.location).toBe(`/nginx?serverId=${serverId}`);
     expect(host.files.has(`${AVAIL}/old`)).toBe(false);
     expect(await site(`${AVAIL}/old`)).toBeNull();
   }, LONG);
@@ -235,14 +235,14 @@ describe('Nginx and certbot (e2e)', () => {
   it('runs certbot in the background with live output, and holds the server lock meanwhile', async () => {
     const api = (await site(`${AVAIL}/api.school.test`))!;
     host.certbotDelayMs = 1500;
-    const res = await post('/admin/nginx/certificates/issue', { serverId, siteId: api._id.toString(), domains: 'api.school.test', email: 'ops@school.test', redirect: '1' });
+    const res = await post('/nginx/certificates/issue', { serverId, siteId: api._id.toString(), domains: 'api.school.test', email: 'ops@school.test', redirect: '1' });
     expect(res.status).toBe(302);
     const opUrl = res.headers.location;
-    expect(opUrl).toMatch(/^\/admin\/nginx\/ops\/[a-f0-9]{16}$/);
+    expect(opUrl).toMatch(/^\/nginx\/ops\/[a-f0-9]{16}$/);
 
     // Another change on the same server waits for certbot
-    await post(`/admin/nginx/sites/${api._id}/disable`);
-    expect((await agent.get(`/admin/nginx/sites/${api._id}`)).text).toContain('Another nginx or certbot change is running');
+    await post(`/nginx/sites/${api._id}/disable`);
+    expect((await agent.get(`/nginx/sites/${api._id}`)).text).toContain('Another nginx or certbot change is running');
 
     const page = await agent.get(opUrl);
     expect(page.text).toContain('Get a certificate for api.school.test');
@@ -262,19 +262,19 @@ describe('Nginx and certbot (e2e)', () => {
     host.certbotDelayMs = 0;
 
     const cert = (await certs.findOne({ serverId, name: 'api.school.test' }).lean())!;
-    const dry = await post(`/admin/nginx/certificates/${cert._id}/renew`, { dryRun: '1' });
+    const dry = await post(`/nginx/certificates/${cert._id}/renew`, { dryRun: '1' });
     await waitFor(async () => (await agent.get(dry.headers.location)).text.includes('Succeeded'));
     expect(fake.find('--dry-run').length).toBe(1);
 
-    const bad = await post('/admin/nginx/certificates/issue', { serverId, domains: '*.school.test', email: 'ops@school.test' });
-    expect(bad.headers.location).toBe(`/admin/nginx?serverId=${serverId}`);
+    const bad = await post('/nginx/certificates/issue', { serverId, domains: '*.school.test', email: 'ops@school.test' });
+    expect(bad.headers.location).toBe(`/nginx?serverId=${serverId}`);
     expect((await agent.get(bad.headers.location)).text).toContain('plain domain names');
   }, LONG);
 
   it('needs a login and a CSRF token', async () => {
-    const anon = await request(app.getHttpServer()).get('/admin/nginx');
+    const anon = await request(app.getHttpServer()).get('/nginx');
     expect(anon.status).toBe(302);
-    const noCsrf = await agent.post('/admin/nginx/scan').type('form').send({ serverId });
+    const noCsrf = await agent.post('/nginx/scan').type('form').send({ serverId });
     expect(noCsrf.status).toBe(403);
   }, LONG);
 });

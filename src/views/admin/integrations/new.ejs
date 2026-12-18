@@ -8,13 +8,13 @@
 
   <header class="page-header">
     <div>
-      <ol class="crumbs"><li><a href="/admin/integrations">Integrations</a></li><li aria-current="page">New</li></ol>
+      <ol class="crumbs"><li><a href="/integrations">Integrations</a></li><li aria-current="page">New</li></ol>
       <h1>New Integration</h1>
       <p class="page-desc">A Discord or Slack webhook that Routes deliver Notifications to, or an Email (SMTP) or SMS gateway account that Projects send Messages through. Secrets are encrypted at rest and never shown again.</p>
     </div>
   </header>
 
-  <form action="/admin/integrations" method="POST" class="panel">
+  <form action="/integrations" method="POST" class="panel">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <div class="panel-body form">
       <div class="field-row">
@@ -50,7 +50,7 @@
       <%- include('_bot-fields', { providers: ['discord', 'slack'], config: {} }) %>
 
       <div class="form-actions">
-        <a href="/admin/integrations" class="btn btn-ghost">Cancel</a>
+        <a href="/integrations" class="btn btn-ghost">Cancel</a>
         <button type="submit" class="btn btn-primary" <%= projects.length === 0 ? 'disabled' : '' %>>Save Integration</button>
       </div>
     </div>

@@ -8,7 +8,7 @@
 
   <header class="page-header">
     <div>
-      <ol class="crumbs"><li><a href="/admin/projects">Projects</a></li><li aria-current="page"><%= project.name %></li></ol>
+      <ol class="crumbs"><li><a href="/projects">Projects</a></li><li aria-current="page"><%= project.name %></li></ol>
       <div class="page-title">
         <h1><%= project.name %></h1>
         <% if (project.enabled) { %>
@@ -20,11 +20,11 @@
       <div class="page-meta"><span class="ident">slug: <%= project.slug %></span></div>
     </div>
     <div class="page-actions">
-      <form action="/admin/projects/<%= project._id %>/toggle" method="POST" class="inline-form">
+      <form action="/projects/<%= project._id %>/toggle" method="POST" class="inline-form">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit" class="btn"><%= project.enabled ? 'Disable Project' : 'Enable Project' %></button>
       </form>
-      <a href="/admin/projects/<%= project._id %>/edit" class="btn">Edit Details</a>
+      <a href="/projects/<%= project._id %>/edit" class="btn">Edit Details</a>
     </div>
   </header>
 
@@ -76,7 +76,7 @@
                       <td class="actions">
                         <a href="#curl-<%= t._id %>" class="btn btn-ghost btn-sm" title="Jump to the curl example">curl</a>
                         <button type="button" class="btn btn-ghost btn-sm" data-toggle-row="#edit-type-<%= t._id %>" aria-expanded="false" aria-controls="edit-type-<%= t._id %>">Edit</button>
-                        <form action="/admin/projects/<%= project._id %>/notification-types/<%= t._id %>/toggle" method="POST" class="inline-form">
+                        <form action="/projects/<%= project._id %>/notification-types/<%= t._id %>/toggle" method="POST" class="inline-form">
                           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                           <button type="submit" class="btn btn-sm"><%= t.enabled ? 'Disable' : 'Enable' %></button>
                         </form>
@@ -85,7 +85,7 @@
                     </tr>
                     <tr class="edit-row" id="edit-type-<%= t._id %>" hidden>
                       <td colspan="4">
-                        <form action="/admin/projects/<%= project._id %>/notification-types/<%= t._id %>" method="POST" class="inline-edit">
+                        <form action="/projects/<%= project._id %>/notification-types/<%= t._id %>" method="POST" class="inline-edit">
                           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                           <div class="field">
                             <label class="label" for="type-name-<%= t._id %>">Name</label>
@@ -110,7 +110,7 @@
         <% } %>
 
         <div class="panel-foot">
-          <form action="/admin/projects/<%= project._id %>/notification-types" method="POST" class="inline-add" aria-label="Register a Notification Type">
+          <form action="/projects/<%= project._id %>/notification-types" method="POST" class="inline-add" aria-label="Register a Notification Type">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="field">
               <label class="label" for="new-type-key">Key</label>
@@ -143,7 +143,7 @@
               — <strong class="status is-error">the key is revoked, so these return 401 until you regenerate one.</strong>
             <% } %>
             A Notification is only delivered once its type has an enabled Route in the
-            <a href="/admin/routing?projectId=<%= project._id %>">Routing Matrix</a>.
+            <a href="/routing?projectId=<%= project._id %>">Routing Matrix</a>.
           </p>
           <% if (notificationTypes.length === 0) { %>
             <div class="snippet">
@@ -183,16 +183,16 @@
       <section class="panel" id="messaging">
         <div class="panel-head">
           <h2>Email &amp; SMS</h2>
-          <a class="link" href="/admin/messages?projectId=<%= project._id %>">Message log</a>
+          <a class="link" href="/messages?projectId=<%= project._id %>">Message log</a>
         </div>
         <% if (messaging.email.length === 0 && messaging.sms.length === 0) { %>
           <div class="empty">
             <span class="empty-title">No Email or SMS Integrations</span>
             <p>Add an Email (SMTP) or SMS gateway Integration and assign it to this Project. Then it can send through <code>/api/v1/emails</code> and <code>/api/v1/sms</code>.</p>
-            <a href="/admin/integrations/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add an Integration</a>
+            <a href="/integrations/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add an Integration</a>
           </div>
         <% } else { %>
-          <form action="/admin/projects/<%= project._id %>/messaging-defaults" method="POST" class="panel-body form" id="messaging-defaults">
+          <form action="/projects/<%= project._id %>/messaging-defaults" method="POST" class="panel-body form" id="messaging-defaults">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <p class="sm text-2">A request that names no <code>integration</code> goes through the default. Name a key to pick another, e.g. a school's own SMTP.</p>
             <div class="field-row">
@@ -217,8 +217,8 @@
             </div>
             <div class="row">
               <button type="submit" class="btn">Save defaults</button>
-              <a href="/admin/messages/new?channel=email&amp;projectId=<%= project._id %>" class="btn btn-ghost">Send email</a>
-              <a href="/admin/messages/new?channel=sms&amp;projectId=<%= project._id %>" class="btn btn-ghost">Send SMS</a>
+              <a href="/messages/new?channel=email&amp;projectId=<%= project._id %>" class="btn btn-ghost">Send email</a>
+              <a href="/messages/new?channel=sms&amp;projectId=<%= project._id %>" class="btn btn-ghost">Send SMS</a>
             </div>
           </form>
           <div class="panel-section panel-body">
@@ -249,7 +249,7 @@
       <section class="panel" id="services">
         <div class="panel-head">
           <h2>Services</h2>
-          <a href="/admin/services/new?projectId=<%= project._id %>" class="btn btn-sm"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>New Service</a>
+          <a href="/services/new?projectId=<%= project._id %>" class="btn btn-sm"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>New Service</a>
         </div>
         <% if (services.length === 0) { %>
           <div class="panel-body"><p class="sm muted" id="project-services">No Services yet. A Service is an app Dev Pulse builds from a repo and runs on your servers with Docker Compose.</p></div>
@@ -258,12 +258,12 @@
             <% services.forEach(function(s) { %>
               <li>
                 <span class="cell-stack">
-                  <a href="/admin/services/<%= s._id %>" class="name"><%= s.name %></a>
+                  <a href="/services/<%= s._id %>" class="name"><%= s.name %></a>
                   <span class="ident"><%= s.repo.branch %><%= s.domains && s.domains.length ? ' · ' + s.domains[0] : '' %></span>
                 </span>
                 <span class="row">
-                  <% if (s.latest) { %><a href="/admin/deployments/<%= s.latest.id %>"><%- include('../../partials/deployment-status', { status: s.latest.status }) %></a><% } else { %><span class="status is-off">Never deployed</span><% } %>
-                  <form action="/admin/services/<%= s._id %>/deploy" method="POST" class="inline-form">
+                  <% if (s.latest) { %><a href="/deployments/<%= s.latest.id %>"><%- include('../../partials/deployment-status', { status: s.latest.status }) %></a><% } else { %><span class="status is-off">Never deployed</span><% } %>
+                  <form action="/services/<%= s._id %>/deploy" method="POST" class="inline-form">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <button type="submit" class="btn btn-sm">Deploy</button>
                   </form>
@@ -288,7 +288,7 @@
                 <dt>API key</dt>
                 <dd class="stack-sm">
                   <% if (apiKeyKept) { %>
-                    <code class="key api-key-value" id="api-key-value" data-api-key="/admin/projects/<%= project._id %>/api-key" data-csrf="<%= csrfToken %>" data-masked="dr_live_<%= project.apiKeyId %>.••••••••">dr_live_<%= project.apiKeyId %>.••••••••</code>
+                    <code class="key api-key-value" id="api-key-value" data-api-key="/projects/<%= project._id %>/api-key" data-csrf="<%= csrfToken %>" data-masked="dr_live_<%= project.apiKeyId %>.••••••••">dr_live_<%= project.apiKeyId %>.••••••••</code>
                     <span class="row">
                       <button type="button" class="btn btn-sm" data-api-key-toggle aria-controls="api-key-value" aria-pressed="false"><span>Show</span></button>
                       <button type="button" class="btn btn-sm" data-api-key-copy><%- include('../../partials/icon', { name: 'copy', size: 14 }) %><span>Copy key</span></button>
@@ -324,7 +324,7 @@
               <%- include('../../partials/icon', { name: 'warning' }) %>
               <div class="callout-body"><strong>API Key Revoked:</strong> this Project has no active key, so its requests return 401.</div>
             </div>
-            <form action="/admin/projects/<%= project._id %>/regenerate-key" method="POST">
+            <form action="/projects/<%= project._id %>/regenerate-key" method="POST">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'key', size: 14 }) %>Generate New API Key</button>
             </form>
@@ -334,7 +334,7 @@
 
       <!-- Details -->
       <section class="panel">
-        <div class="panel-head"><h2>Details</h2><a class="link" href="/admin/projects/<%= project._id %>/edit">Edit</a></div>
+        <div class="panel-head"><h2>Details</h2><a class="link" href="/projects/<%= project._id %>/edit">Edit</a></div>
         <div class="panel-body">
           <dl class="kv">
             <div class="full"><dt>Description</dt><dd class="<%= project.description ? '' : 'muted' %>"><%= project.description || 'No description provided.' %></dd></div>
@@ -386,7 +386,7 @@
     </div>
     <div class="dialog-foot">
       <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
-      <form action="/admin/projects/<%= project._id %>/rotate-key" method="POST" class="inline-form">
+      <form action="/projects/<%= project._id %>/rotate-key" method="POST" class="inline-form">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit" class="btn btn-primary">Rotate key</button>
       </form>
@@ -400,7 +400,7 @@
     </div>
     <div class="dialog-foot">
       <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
-      <form action="/admin/projects/<%= project._id %>/revoke-key" method="POST" class="inline-form">
+      <form action="/projects/<%= project._id %>/revoke-key" method="POST" class="inline-form">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit" class="btn btn-danger">Revoke key</button>
       </form>
@@ -414,7 +414,7 @@
     </div>
     <div class="dialog-foot">
       <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
-      <form action="/admin/projects/<%= project._id %>/delete" method="POST" class="inline-form">
+      <form action="/projects/<%= project._id %>/delete" method="POST" class="inline-form">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit" class="btn btn-danger">Delete permanently</button>
       </form>
@@ -429,7 +429,7 @@
       </div>
       <div class="dialog-foot">
         <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
-        <form action="/admin/projects/<%= project._id %>/notification-types/<%= t._id %>/delete" method="POST" class="inline-form">
+        <form action="/projects/<%= project._id %>/notification-types/<%= t._id %>/delete" method="POST" class="inline-form">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button type="submit" class="btn btn-danger">Delete type</button>
         </form>

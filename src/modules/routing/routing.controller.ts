@@ -28,11 +28,11 @@ function redirectWithSession(req: Request, res: Response, url: string) {
 
 function matrixUrl(projectId?: string) {
   return projectId && isValidObjectId(projectId)
-    ? `/admin/routing?projectId=${projectId}`
-    : '/admin/routing';
+    ? `/routing?projectId=${projectId}`
+    : '/routing';
 }
 
-@Controller('admin/routing')
+@Controller('routing')
 @Area('notify')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class RoutingController {

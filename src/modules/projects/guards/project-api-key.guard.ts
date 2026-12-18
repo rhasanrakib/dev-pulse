@@ -53,8 +53,8 @@ export class ProjectApiKeyGuard implements CanActivate {
     const req = http.getRequest<Request>();
     const res = http.getResponse<Response>();
 
-    // Guard rule: Never grant access to /admin/* routes
-    if (req.path.startsWith('/admin')) {
+    // Guard rule: Project API keys only ever reach the backend under /api/
+    if (!req.path.startsWith('/api/')) {
       throw new ForbiddenException('Project API keys cannot access admin routes');
     }
 

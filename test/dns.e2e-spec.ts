@@ -99,10 +99,10 @@ describe('DNS with Cloudflare (e2e)', () => {
   let web1: Types.ObjectId;
   let web2: Types.ObjectId;
   let tokenId = '';
-  const zoneUrl = () => `/admin/dns/${tokenId}/zones/${ZONE}`;
+  const zoneUrl = () => `/dns/${tokenId}/zones/${ZONE}`;
   const records = () => cf.state.records.get(ZONE)!;
   const writes = () => cf.state.seen.filter((s) => s.method !== 'GET');
-  const followFlash = async () => (await agent.get('/admin/dns')).text;
+  const followFlash = async () => (await agent.get('/dns')).text;
 
   const cleanup = async () => {
     await tokens.deleteMany({ name: { $regex: `^${PREFIX}` } });
@@ -132,7 +132,7 @@ describe('DNS with Cloudflare (e2e)', () => {
   }, LONG);
 
   it('adds a token only after Cloudflare accepts it, and never shows or stores it in clear', async () => {
-    const bad = await agent.post('/admin/dns/tokens').type('form').send({ _csrf: csrf, name: `${PREFIX}Jatri`, token: `cfut_${'x'.repeat(32)}` });
+    const bad = await agent.post('/dns/tokens').type('form').send({ _csrf: csrf, name: `${PREFIX}Jatri`, token: `cfut_${'x'.repeat(32)}` });
     expect(bad.status).toBe(302);
     expect(await tokens.countDocuments({ name: `${PREFIX}Jatri` })).toBe(0);
     const afterBad = await followFlash();
@@ -140,7 +140,7 @@ describe('DNS with Cloudflare (e2e)', () => {
     expect(afterBad).toContain(`value="${PREFIX}Jatri"`); // the name is kept, the token is not
     expect(afterBad).not.toContain('x'.repeat(32));
 
-    await agent.post('/admin/dns/tokens').type('form').send({ _csrf: csrf, name: `${PREFIX}Jatri`, token: GOOD });
+    await agent.post('/dns/tokens').type('form').send({ _csrf: csrf, name: `${PREFIX}Jatri`, token: GOOD });
     const doc = await tokens.findOne({ name: `${PREFIX}Jatri` }).lean();
     expect(doc).toBeTruthy();
     tokenId = doc!._id.toString();
@@ -148,9 +148,9 @@ describe('DNS with Cloudflare (e2e)', () => {
     expect(doc!.tokenHint).toBe(GOOD.slice(-4));
     expect(doc!.lastCheck).toMatchObject({ ok: true, zones: 2 });
 
-    const page = await agent.get('/admin/dns');
+    const page = await agent.get('/dns');
     expect(page.text).toContain('can manage 2 zones');
-    expect(page.text).toContain(`href="/admin/dns/${tokenId}/zones/${ZONE}">school.com</a>`);
+    expect(page.text).toContain(`href="/dns/${tokenId}/zones/${ZONE}">school.com</a>`);
     expect(page.text).toMatch(/is-warn[^>]*>Pending nameservers/);
     expect(page.text).not.toContain(GOOD);
     expect(cf.state.seen.every((s) => !s.path.includes(GOOD) && !JSON.stringify(s.body ?? '').includes(GOOD))).toBe(true);
@@ -220,14 +220,14 @@ describe('DNS with Cloudflare (e2e)', () => {
   it('needs a login and the CSRF token; pages have no inline scripts or styles', async () => {
     const before = writes().length;
     expect((await agent.post(`${zoneUrl()}/records`).type('form').send({ type: 'A', name: 'x', content: '203.0.113.1' })).status).toBe(403);
-    expect((await agent.post(`/admin/dns/tokens/${tokenId}/delete`).type('form').send({})).status).toBe(403);
+    expect((await agent.post(`/dns/tokens/${tokenId}/delete`).type('form').send({})).status).toBe(403);
     expect(writes().length).toBe(before);
-    const anon = await request(app.getHttpServer()).get('/admin/dns');
+    const anon = await request(app.getHttpServer()).get('/dns');
     expect(anon.status).toBe(302);
-    expect(anon.headers.location).toBe('/admin/login');
+    expect(anon.headers.location).toBe('/login');
 
     const www = records().find((r) => r.name === 'www.school.com')!;
-    for (const url of ['/admin/dns', zoneUrl(), `${zoneUrl()}/records/${www.id}`]) {
+    for (const url of ['/dns', zoneUrl(), `${zoneUrl()}/records/${www.id}`]) {
       const res = await agent.get(url);
       expect(res.status).toBe(200);
       expect(res.text).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
@@ -235,7 +235,7 @@ describe('DNS with Cloudflare (e2e)', () => {
       expect(res.text).not.toMatch(/\sstyle=/i);
       expect(res.text).not.toContain(GOOD);
     }
-    const bogus = await agent.get(`/admin/dns/${tokenId}/zones/..%2F..%2Fuser`);
+    const bogus = await agent.get(`/dns/${tokenId}/zones/..%2F..%2Fuser`);
     expect(bogus.status).toBe(302);
   });
 
@@ -247,9 +247,9 @@ describe('DNS with Cloudflare (e2e)', () => {
       build: { serverId: web1 }, runServerIds: [web1],
       domains: ['school.com', 'api.school.com', 'www.school.com', 'shop.other.org'],
     });
-    const overview = async () => (await agent.get(`/admin/services/${svc._id}`)).text;
+    const overview = async () => (await agent.get(`/services/${svc._id}`)).text;
     const rowOf = (html: string, domain: string) => html.slice(html.indexOf(`data-domain="${domain}"`), html.indexOf('</li>', html.indexOf(`data-domain="${domain}"`)));
-    const fix = (domain: string, kind: string) => agent.post(`/admin/services/${svc._id}/dns`).type('form').send({ _csrf: csrf, domain, fix: kind });
+    const fix = (domain: string, kind: string) => agent.post(`/services/${svc._id}/dns`).type('form').send({ _csrf: csrf, domain, fix: kind });
 
     let page = await overview();
     expect(rowOf(page, 'school.com')).toMatch(/is-warn[^>]*>Points elsewhere/);
@@ -259,7 +259,7 @@ describe('DNS with Cloudflare (e2e)', () => {
     expect(rowOf(page, 'api.school.com')).toContain(`Point to ${PREFIX}web-1</button>`);
     expect(rowOf(page, 'www.school.com')).toMatch(/is-off[^>]*>Via CNAME/);
     expect(rowOf(page, 'shop.other.org')).toMatch(/is-off[^>]*>Not in Cloudflare/);
-    expect(rowOf(page, 'api.school.com')).toContain(`/admin/dns/${tokenId}/zones/${ZONE}?q=api.school.com`);
+    expect(rowOf(page, 'api.school.com')).toContain(`/dns/${tokenId}/zones/${ZONE}?q=api.school.com`);
 
     // No record: add one for the run server, DNS only
     await fix('api.school.com', 'add');
@@ -278,7 +278,7 @@ describe('DNS with Cloudflare (e2e)', () => {
     expect(await overview()).toContain('api.school.com changed since the page loaded');
     await fix('evil.com', 'add');
     expect(await overview()).toContain('That domain is not one of this Service&#39;s domains');
-    expect((await agent.post(`/admin/services/${svc._id}/dns`).type('form').send({ domain: 'school.com', fix: 'update' })).status).toBe(403);
+    expect((await agent.post(`/services/${svc._id}/dns`).type('form').send({ domain: 'school.com', fix: 'update' })).status).toBe(403);
     expect(writes().length).toBe(before);
 
     // Points elsewhere: move the one record, keeping its proxy setting
@@ -299,20 +299,20 @@ describe('DNS with Cloudflare (e2e)', () => {
 
   it('shows why a token stopped working, and removes it', async () => {
     cf.state.revoked = true;
-    const page = await agent.get('/admin/dns');
+    const page = await agent.get('/dns');
     cf.state.revoked = false;
     expect(page.text).toMatch(/is-error[^>]*>Not working/);
     expect(page.text).toContain('Cloudflare refused the token');
     expect((await tokens.findById(tokenId).lean())!.lastCheck).toMatchObject({ ok: false });
 
-    await agent.post(`/admin/dns/tokens/${tokenId}/delete`).type('form').send({ _csrf: csrf });
+    await agent.post(`/dns/tokens/${tokenId}/delete`).type('form').send({ _csrf: csrf });
     expect(await tokens.countDocuments({ _id: tokenId })).toBe(0);
     expect(await followFlash()).toContain('removed from Dev Pulse');
 
     // Without this token the Service page says how to turn the check on. (The
     // test database may hold other tokens, which can't reach this stand-in.)
     const svc = await services.findOne({ name: `${PREFIX}API` }).lean();
-    const svcPage = (await agent.get(`/admin/services/${svc!._id}`)).text;
+    const svcPage = (await agent.get(`/services/${svc!._id}`)).text;
     if ((await tokens.countDocuments()) === 0) {
       expect(svcPage).toContain('Add a Cloudflare token</a> to see where these domains point');
     } else {

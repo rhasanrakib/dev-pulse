@@ -8,7 +8,7 @@
 
   <header class="page-header">
     <div>
-      <ol class="crumbs"><li><a href="/admin/dns">DNS</a></li><li><%= token.name %></li><li aria-current="page"><%= zone.name %></li></ol>
+      <ol class="crumbs"><li><a href="/dns">DNS</a></li><li><%= token.name %></li><li aria-current="page"><%= zone.name %></li></ol>
       <h1><%= zone.name %></h1>
       <p class="page-desc"><%= total %> <%= total === 1 ? 'record' : 'records' %><% if (zone.account && zone.account.name) { %> · <%= zone.account.name %><% } %>. Changes go to Cloudflare at once.</p>
     </div>

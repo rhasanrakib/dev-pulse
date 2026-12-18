@@ -20,7 +20,7 @@
 
           <%- include('../partials/flash') %>
 
-          <form method="POST" action="/admin/login" class="form">
+          <form method="POST" action="/login" class="form">
             <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
 
             <div class="field">
@@ -29,7 +29,7 @@
             </div>
 
             <div class="field">
-              <div class="label-row"><label for="password" class="label">Password</label><a class="link xs" href="/admin/forgot-password">Forgot password?</a></div>
+              <div class="label-row"><label for="password" class="label">Password</label><a class="link xs" href="/forgot-password">Forgot password?</a></div>
               <input type="password" class="input" id="password" name="password" required <%= locals.email ? 'autofocus' : '' %> autocomplete="current-password" maxlength="1024">
             </div>
 

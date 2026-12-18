@@ -9,7 +9,7 @@
 
   <header class="page-header">
     <div>
-      <ol class="crumbs"><li><a href="/admin/servers">Servers</a></li><li aria-current="page"><%= server.name %></li></ol>
+      <ol class="crumbs"><li><a href="/servers">Servers</a></li><li aria-current="page"><%= server.name %></li></ol>
       <div class="page-title">
         <h1><%= server.name %></h1>
         <%- include('_status', { server: server, pill: true, id: 'server-status' }) %>
@@ -18,12 +18,12 @@
       <p class="page-meta"><span class="ident" id="server-address"><%= server.username %>@<%= server.host %><%= server.port !== 22 ? ':' + server.port : '' %></span><% if (c && c.os) { %><span><%= c.os %></span><% } %></p>
     </div>
     <div class="page-actions">
-      <a href="/admin/servers/<%= server._id %>/edit" class="btn">Edit</a>
+      <a href="/servers/<%= server._id %>/edit" class="btn">Edit</a>
       <% if (server.hostKey) { %>
-        <a href="/admin/terminal/<%= server._id %>" class="btn" id="open-terminal"><%- include('../../partials/icon', { name: 'terminal', size: 14 }) %>Terminal</a>
-        <a href="/admin/servers/<%= server._id %>/containers" class="btn">Containers</a>
-        <a href="/admin/nginx?serverId=<%= server._id %>" class="btn"><%- include('../../partials/icon', { name: 'nginx', size: 14 }) %>Nginx</a>
-        <form action="/admin/servers/<%= server._id %>/check" method="POST" class="inline-form">
+        <a href="/terminal/<%= server._id %>" class="btn" id="open-terminal"><%- include('../../partials/icon', { name: 'terminal', size: 14 }) %>Terminal</a>
+        <a href="/servers/<%= server._id %>/containers" class="btn">Containers</a>
+        <a href="/nginx?serverId=<%= server._id %>" class="btn"><%- include('../../partials/icon', { name: 'nginx', size: 14 }) %>Nginx</a>
+        <form action="/servers/<%= server._id %>/check" method="POST" class="inline-form">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'refresh', size: 14 }) %>Check server</button>
         </form>
@@ -57,19 +57,19 @@
                 <div class="full"><dt>Fingerprint</dt><dd class="mono sm" id="pending-fingerprint"><%= server.pendingHostKey.fingerprint %></dd></div>
               </dl>
               <div class="row">
-                <form action="/admin/servers/<%= server._id %>/host-key/confirm" method="POST" class="inline-form" id="confirm-host-key">
+                <form action="/servers/<%= server._id %>/host-key/confirm" method="POST" class="inline-form" id="confirm-host-key">
                   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                   <input type="hidden" name="fingerprint" value="<%= server.pendingHostKey.fingerprint %>">
                   <button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'lock', size: 14 }) %>It matches: pin and connect</button>
                 </form>
-                <form action="/admin/servers/<%= server._id %>/host-key" method="POST" class="inline-form">
+                <form action="/servers/<%= server._id %>/host-key" method="POST" class="inline-form">
                   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                   <button type="submit" class="btn btn-ghost">Read again</button>
                 </form>
               </div>
             <% } else { %>
               <p class="sm text-2">Dev Pulse reads the server's SSH host key so you can check it. Once pinned, a different key is always refused.</p>
-              <form action="/admin/servers/<%= server._id %>/host-key" method="POST" class="inline-form" id="fetch-host-key">
+              <form action="/servers/<%= server._id %>/host-key" method="POST" class="inline-form" id="fetch-host-key">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <button type="submit" class="btn btn-primary">Read host key</button>
               </form>
@@ -113,7 +113,7 @@
         <% } else { %>
           <ul class="list" id="server-services">
             <% services.forEach(function(s) { %>
-              <li><a href="/admin/services/<%= s._id %>" class="name"><%= s.name %></a></li>
+              <li><a href="/services/<%= s._id %>" class="name"><%= s.name %></a></li>
             <% }); %>
           </ul>
         <% } %>
@@ -125,7 +125,7 @@
         <div class="panel-head"><h2>Connection</h2></div>
         <div class="panel-body">
           <dl class="kv kv-1">
-            <div><dt>SSH key</dt><dd><% if (key) { %><a href="/admin/ssh-keys/<%= key._id %>"><%= key.name %></a><% } else { %>Missing<% } %></dd></div>
+            <div><dt>SSH key</dt><dd><% if (key) { %><a href="/ssh-keys/<%= key._id %>"><%= key.name %></a><% } else { %>Missing<% } %></dd></div>
             <div><dt>Host key</dt><dd class="mono sm" id="pinned-fingerprint"><%= server.hostKey ? server.hostKey.fingerprint : 'Not pinned' %></dd></div>
             <div><dt>Privileges</dt><dd><%= server.username === 'root' ? 'root' : server.useSudo ? 'sudo -n' : 'User only' %></dd></div>
             <div><dt>Deploy directory</dt><dd class="mono sm"><%= server.deployRoot %></dd></div>
@@ -150,7 +150,7 @@
     <div class="dialog-body"><p>Dev Pulse forgets this server and its scanned nginx sites and certificates. Nothing on the machine is changed.</p></div>
     <div class="dialog-foot">
       <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
-      <form action="/admin/servers/<%= server._id %>/delete" method="POST" class="inline-form">
+      <form action="/servers/<%= server._id %>/delete" method="POST" class="inline-form">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit" class="btn btn-danger">Remove server</button>
       </form>

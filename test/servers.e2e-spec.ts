@@ -47,7 +47,7 @@ describe('Servers and SSH keys (e2e)', () => {
   }, LONG);
 
   it('generates an SSH key: public key shown, private key encrypted', async () => {
-    const res = await agent.post('/admin/ssh-keys').type('form').send({ _csrf: csrf, mode: 'generate', name: `${PREFIX}main` });
+    const res = await agent.post('/ssh-keys').type('form').send({ _csrf: csrf, mode: 'generate', name: `${PREFIX}main` });
     expect(res.status).toBe(302);
     const key = await keys.findOne({ name: `${PREFIX}main` }).lean();
     expect(key).toBeTruthy();
@@ -57,14 +57,14 @@ describe('Servers and SSH keys (e2e)', () => {
     const plain = decryptSecret(key!.privateKeyEncrypted, app.get(AppConfigService).encryptionKey);
     expect(plain).toContain('BEGIN OPENSSH PRIVATE KEY');
 
-    const page = await agent.get(`/admin/ssh-keys/${keyId}`);
+    const page = await agent.get(`/ssh-keys/${keyId}`);
     expect(page.text).toContain(key!.publicKey);
     expect(page.text).not.toContain('PRIVATE KEY');
   });
 
   it('rejects an import that is not a private key', async () => {
     const res = await agent
-      .post('/admin/ssh-keys')
+      .post('/ssh-keys')
       .type('form')
       .send({ _csrf: csrf, mode: 'import', name: `${PREFIX}bad`, privateKey: 'ssh-ed25519 AAAA public' });
     expect(res.status).toBe(302);
@@ -86,7 +86,7 @@ describe('Servers and SSH keys (e2e)', () => {
       },
     });
 
-    const res = await agent.post('/admin/servers').type('form').send({
+    const res = await agent.post('/servers').type('form').send({
       _csrf: csrf,
       name: `${PREFIX}app-1`,
       host: fake.host,
@@ -102,21 +102,21 @@ describe('Servers and SSH keys (e2e)', () => {
     serverId = server!._id.toString();
     expect(server!.hostKey).toBeNull();
 
-    const page = await agent.get(`/admin/servers/${serverId}`);
+    const page = await agent.get(`/servers/${serverId}`);
     expect(page.text).toContain('Not connected');
     expect(page.text).toContain(key!.publicKey);
 
-    await agent.post(`/admin/servers/${serverId}/host-key`).type('form').send({ _csrf: csrf });
+    await agent.post(`/servers/${serverId}/host-key`).type('form').send({ _csrf: csrf });
     const pending = await servers.findById(serverId).lean();
     expect(pending!.pendingHostKey).toEqual({ algorithm: 'ssh-ed25519', fingerprint: fake.fingerprint });
     expect(pending!.hostKey).toBeNull();
-    expect((await agent.get(`/admin/servers/${serverId}`)).text).toContain(fake.fingerprint);
+    expect((await agent.get(`/servers/${serverId}`)).text).toContain(fake.fingerprint);
 
     // A fingerprint other than the one shown is refused
-    await agent.post(`/admin/servers/${serverId}/host-key/confirm`).type('form').send({ _csrf: csrf, fingerprint: 'SHA256:other' });
+    await agent.post(`/servers/${serverId}/host-key/confirm`).type('form').send({ _csrf: csrf, fingerprint: 'SHA256:other' });
     expect((await servers.findById(serverId).lean())!.hostKey).toBeNull();
 
-    await agent.post(`/admin/servers/${serverId}/host-key/confirm`).type('form').send({ _csrf: csrf, fingerprint: fake.fingerprint });
+    await agent.post(`/servers/${serverId}/host-key/confirm`).type('form').send({ _csrf: csrf, fingerprint: fake.fingerprint });
     const pinned = await servers.findById(serverId).lean();
     expect(pinned!.hostKey!.fingerprint).toBe(fake.fingerprint);
     expect(pinned!.pendingHostKey).toBeNull();
@@ -124,7 +124,7 @@ describe('Servers and SSH keys (e2e)', () => {
 
   it('checks tools through sudo; a missing nginx is optional', async () => {
     fake.reset();
-    await agent.post(`/admin/servers/${serverId}/check`).type('form').send({ _csrf: csrf });
+    await agent.post(`/servers/${serverId}/check`).type('form').send({ _csrf: csrf });
     const server = await servers.findById(serverId).lean();
     expect(server!.lastCheck!.error).toBeNull();
     expect(server!.lastCheck!.ok).toBe(true);
@@ -137,7 +137,7 @@ describe('Servers and SSH keys (e2e)', () => {
     expect(server!.lastCheck!.items.find((i) => i.key === 'deployRoot')).toMatchObject({ ok: true, optional: false, detail: 'Writable: /opt/devpulse' });
     expect(fake.find(`sudo -n sh -c 'mkdir -p -- "$1" && test -w "$1"' sh /opt/devpulse`)).toHaveLength(1);
 
-    const page = await agent.get(`/admin/servers/${serverId}`);
+    const page = await agent.get(`/servers/${serverId}`);
     expect(page.text).toMatch(/id="server-status">Ready</);
     expect(page.text).toContain('27.3.1');
   }, LONG);
@@ -148,7 +148,7 @@ describe('Servers and SSH keys (e2e)', () => {
         ? { stdout: JSON.stringify({ Names: 'devpulse-school-api-app-1', State: 'running', Status: 'Up 2 hours', Image: 'devpulse/school-api:abc', Ports: '127.0.0.1:3001->3000/tcp' }) + '\n' }
         : undefined,
     );
-    const page = await agent.get(`/admin/servers/${serverId}/containers`);
+    const page = await agent.get(`/servers/${serverId}/containers`);
     expect(page.status).toBe(200);
     expect(page.text).toContain('devpulse-school-api-app-1');
     expect(page.text).toContain('Running');
@@ -156,24 +156,24 @@ describe('Servers and SSH keys (e2e)', () => {
 
   it('refuses to connect when the host key changes', async () => {
     await servers.updateOne({ _id: serverId }, { $set: { 'hostKey.fingerprint': 'SHA256:somethingElse' } });
-    await agent.post(`/admin/servers/${serverId}/check`).type('form').send({ _csrf: csrf });
+    await agent.post(`/servers/${serverId}/check`).type('form').send({ _csrf: csrf });
     const server = await servers.findById(serverId).lean();
     expect(server!.lastCheck!.error).toMatch(/Host key of 127\.0\.0\.1 changed/);
-    expect((await agent.get(`/admin/servers/${serverId}`)).text).toMatch(/id="server-status">Unreachable</);
+    expect((await agent.get(`/servers/${serverId}`)).text).toMatch(/id="server-status">Unreachable</);
     await servers.updateOne({ _id: serverId }, { $set: { 'hostKey.fingerprint': fake.fingerprint } });
   }, LONG);
 
   it('reports a key the server does not accept', async () => {
-    await agent.post('/admin/ssh-keys').type('form').send({ _csrf: csrf, mode: 'generate', name: `${PREFIX}other` });
+    await agent.post('/ssh-keys').type('form').send({ _csrf: csrf, mode: 'generate', name: `${PREFIX}other` });
     const other = await keys.findOne({ name: `${PREFIX}other` }).lean();
     await servers.updateOne({ _id: serverId }, { $set: { sshKeyId: other!._id } });
-    await agent.post(`/admin/servers/${serverId}/check`).type('form').send({ _csrf: csrf });
+    await agent.post(`/servers/${serverId}/check`).type('form').send({ _csrf: csrf });
     expect((await servers.findById(serverId).lean())!.lastCheck!.error).toMatch(/rejected the SSH key/);
     await servers.updateOne({ _id: serverId }, { $set: { sshKeyId: keyId } });
   }, LONG);
 
   it('changing the host unpins the host key', async () => {
-    await agent.post(`/admin/servers/${serverId}`).type('form').send({
+    await agent.post(`/servers/${serverId}`).type('form').send({
       _csrf: csrf, name: `${PREFIX}app-1`, host: '127.0.0.2', port: String(fake.port), username: 'deploy',
       sshKeyId: keyId, useSudo: 'on', roles: ['run'], deployRoot: '/srv/apps',
     });
@@ -190,7 +190,7 @@ describe('Servers and SSH keys (e2e)', () => {
       { host: '10.0.0.1', username: 'deploy', deployRoot: 'relative/dir' },
       { host: '10.0.0.1', username: 'deploy', roles: [] },
     ]) {
-      await agent.post('/admin/servers').type('form').send({
+      await agent.post('/servers').type('form').send({
         _csrf: csrf, name: `${PREFIX}bad`, port: '22', sshKeyId: keyId, roles: ['run'], deployRoot: '/opt/devpulse', ...bad,
       });
       expect(await servers.countDocuments({ name: `${PREFIX}bad` })).toBe(0);
@@ -198,7 +198,7 @@ describe('Servers and SSH keys (e2e)', () => {
   });
 
   it('keeps a key that a Server uses', async () => {
-    await agent.post(`/admin/ssh-keys/${keyId}/delete`).type('form').send({ _csrf: csrf });
+    await agent.post(`/ssh-keys/${keyId}/delete`).type('form').send({ _csrf: csrf });
     expect(await keys.countDocuments({ _id: keyId })).toBe(1);
   });
 
@@ -207,21 +207,21 @@ describe('Servers and SSH keys (e2e)', () => {
     const own = utils.generateKeyPairSync('ed25519');
     const pastedFake = await startFakeSshServer({ authorizedKeys: [own.private] });
     try {
-      const form = await agent.get('/admin/servers/new');
+      const form = await agent.get('/servers/new');
       expect(form.text).toContain('Paste an existing private key');
       expect(form.text).toContain('id="privateKey"');
 
-      const bad = await agent.post('/admin/servers').type('form').send({
+      const bad = await agent.post('/servers').type('form').send({
         _csrf: csrf, name: `${PREFIX}pasted`, host: pastedFake.host, port: pastedFake.port, username: 'deploy', sshKeyId: 'import',
         privateKey: 'ssh-ed25519 AAAAC3Nza public-half-only', roles: ['run'],
       });
-      expect(bad.headers.location).toBe('/admin/servers/new');
+      expect(bad.headers.location).toBe('/servers/new');
       expect(await servers.countDocuments({ name: `${PREFIX}pasted` })).toBe(0);
-      const again = await agent.get('/admin/servers/new');
+      const again = await agent.get('/servers/new');
       expect(again.text).toContain('Paste the key again');
       expect(again.text).toMatch(/<option value="import" selected>/);
 
-      const send = (name: string) => agent.post('/admin/servers').type('form').send({
+      const send = (name: string) => agent.post('/servers').type('form').send({
         _csrf: csrf, name, host: pastedFake.host, port: pastedFake.port, username: 'deploy', sshKeyId: 'import',
         privateKey: own.private.replace(/\n/g, '\r\n'), roles: ['run'],
       });
@@ -237,9 +237,9 @@ describe('Servers and SSH keys (e2e)', () => {
       expect(page.text).not.toContain('PRIVATE KEY');
 
       // It really signs in with the pasted key
-      await agent.post(`/admin/servers/${server._id}/host-key`).type('form').send({ _csrf: csrf });
+      await agent.post(`/servers/${server._id}/host-key`).type('form').send({ _csrf: csrf });
       const pending = (await servers.findById(server._id).lean())!.pendingHostKey!;
-      await agent.post(`/admin/servers/${server._id}/host-key/confirm`).type('form').send({ _csrf: csrf, fingerprint: pending.fingerprint });
+      await agent.post(`/servers/${server._id}/host-key/confirm`).type('form').send({ _csrf: csrf, fingerprint: pending.fingerprint });
       expect((await servers.findById(server._id).lean())!.lastCheck).toMatchObject({ error: null });
 
       // Pasting the same key for another Server keeps one copy
@@ -255,39 +255,39 @@ describe('Servers and SSH keys (e2e)', () => {
   }, LONG);
 
   it('deletes an unused key from the list; a key in use says what uses it', async () => {
-    await agent.post('/admin/ssh-keys').type('form').send({ _csrf: csrf, mode: 'generate', name: `${PREFIX}spare` });
+    await agent.post('/ssh-keys').type('form').send({ _csrf: csrf, mode: 'generate', name: `${PREFIX}spare` });
     const spare = (await keys.findOne({ name: `${PREFIX}spare` }).lean())!;
-    const list = await agent.get('/admin/ssh-keys');
+    const list = await agent.get('/ssh-keys');
     expect(list.text).toContain(`data-dialog-open="#delete-key-${spare._id}"`);
-    expect(list.text).toContain(`action="/admin/ssh-keys/${spare._id}/delete"`);
-    expect(list.text).toContain(`href="/admin/ssh-keys/${keyId}#key-usage"`); // used by a Server
-    expect((await agent.get(`/admin/ssh-keys/${keyId}`)).text).toContain('id="delete-key-blocked"');
+    expect(list.text).toContain(`action="/ssh-keys/${spare._id}/delete"`);
+    expect(list.text).toContain(`href="/ssh-keys/${keyId}#key-usage"`); // used by a Server
+    expect((await agent.get(`/ssh-keys/${keyId}`)).text).toContain('id="delete-key-blocked"');
 
-    const del = await agent.post(`/admin/ssh-keys/${spare._id}/delete`).type('form').send({ _csrf: csrf });
-    expect(del.headers.location).toBe('/admin/ssh-keys');
+    const del = await agent.post(`/ssh-keys/${spare._id}/delete`).type('form').send({ _csrf: csrf });
+    expect(del.headers.location).toBe('/ssh-keys');
     expect(await keys.countDocuments({ _id: spare._id })).toBe(0);
   });
 
   it('pages have no inline scripts, handlers or styles and need a login', async () => {
-    for (const url of ['/admin/servers', '/admin/servers/new', `/admin/servers/${serverId}`, `/admin/servers/${serverId}/edit`, '/admin/ssh-keys', `/admin/ssh-keys/${keyId}`]) {
+    for (const url of ['/servers', '/servers/new', `/servers/${serverId}`, `/servers/${serverId}/edit`, '/ssh-keys', `/ssh-keys/${keyId}`]) {
       const res = await agent.get(url);
       expect(res.status).toBe(200);
       expect(res.text).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
       expect(res.text).not.toMatch(/\son[a-z]+=/i);
       expect(res.text).not.toMatch(/\sstyle=/i);
     }
-    const anon = await (await import('supertest')).default(app.getHttpServer()).get('/admin/servers');
+    const anon = await (await import('supertest')).default(app.getHttpServer()).get('/servers');
     expect(anon.status).toBe(302);
-    const noCsrf = await agent.post(`/admin/servers/${serverId}/check`).type('form').send({});
+    const noCsrf = await agent.post(`/servers/${serverId}/check`).type('form').send({});
     expect(noCsrf.status).toBe(403);
   });
 
   it('deletes a Server that no Service uses', async () => {
-    const res = await agent.post(`/admin/servers/${serverId}/delete`).type('form').send({ _csrf: csrf });
+    const res = await agent.post(`/servers/${serverId}/delete`).type('form').send({ _csrf: csrf });
     expect(await servers.countDocuments({ _id: serverId })).toBe(0);
     // Its key is now unused: the message says so, and the list offers Delete
     const list = await agent.get(res.headers.location);
     expect(list.text).toContain('is no longer used; you can delete it');
-    expect((await agent.get('/admin/ssh-keys')).text).toContain(`data-dialog-open="#delete-key-${keyId}"`);
+    expect((await agent.get('/ssh-keys')).text).toContain(`data-dialog-open="#delete-key-${keyId}"`);
   });
 });

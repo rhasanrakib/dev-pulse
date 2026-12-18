@@ -1,7 +1,7 @@
 <% var fromRepo = service.composeSource === 'repo'; %>
 <div class="stack source-switch">
 <div class="cols cols-main">
-  <form action="/admin/services/<%= service._id %>/compose" method="POST" class="panel" id="compose-form">
+  <form action="/services/<%= service._id %>/compose" method="POST" class="panel" id="compose-form">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <div class="panel-head"><h2>Compose file</h2><span class="sm muted">Project <code>devpulse-<%= project ? project.slug : '' %>-<%= service.slug %></code></span></div>
     <div class="panel-body form">

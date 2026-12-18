@@ -15,7 +15,7 @@
   %>
   <header class="page-header">
     <div>
-      <ol class="crumbs"><li><a href="/admin/users">Users</a></li><li aria-current="page"><%= editing ? (user.name || user.email || user.username) : 'Invite' %></li></ol>
+      <ol class="crumbs"><li><a href="/users">Users</a></li><li aria-current="page"><%= editing ? (user.name || user.email || user.username) : 'Invite' %></li></ol>
       <h1><%= editing ? (user.name || user.email || user.username) : 'Invite a User' %></h1>
       <p class="page-desc">
         <% if (editing) { %>Access changes on their next click.<% } else if (mail.ready) { %>Dev Pulse emails them a link to choose a password. It works once, for <%= inviteDays %> days.<% } else { %>You get a link to send them yourself. It works once, for <%= inviteDays %> days.<% } %>
@@ -23,7 +23,7 @@
     </div>
   </header>
 
-  <form action="<%= editing ? '/admin/users/' + user._id : '/admin/users' %>" method="POST" class="panel" id="user-form">
+  <form action="<%= editing ? '/users/' + user._id : '/users' %>" method="POST" class="panel" id="user-form">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <div class="panel-body form">
       <div class="field-row">
@@ -79,7 +79,7 @@
       </fieldset>
     </div>
     <div class="panel-foot form-actions">
-      <a href="/admin/users" class="btn btn-ghost">Cancel</a>
+      <a href="/users" class="btn btn-ghost">Cancel</a>
       <% if (!locked) { %>
         <button type="submit" class="btn btn-primary"><%= editing ? 'Save' : (mail.ready ? 'Send invitation' : 'Create invitation link') %></button>
       <% } %>

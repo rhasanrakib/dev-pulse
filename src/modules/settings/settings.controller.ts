@@ -22,7 +22,7 @@ import { ConfigCacheService } from '../cache/config-cache.service';
 import { AppConfigService } from '../config/app-config.service';
 import { RedisService } from '../redis/redis.service';
 
-@Controller('admin/settings')
+@Controller('settings')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 @Area('admin')
 export class SettingsController {
@@ -82,7 +82,7 @@ export class SettingsController {
     } catch (err) {
       setFlash(req, { error: errorText(err, 'The choice could not be saved') });
     }
-    return redirectWithSession(req, res, '/admin/settings#account-email');
+    return redirectWithSession(req, res, '/settings#account-email');
   }
 
   @Post('account-email/test')
@@ -94,7 +94,7 @@ export class SettingsController {
       const problem = await this.accountMail.send(me.email, testEmail(), `test for user ${me.id}`);
       setFlash(req, problem ? { error: problem } : { success: `Test email sent to ${me.email}.` });
     }
-    return redirectWithSession(req, res, '/admin/settings#account-email');
+    return redirectWithSession(req, res, '/settings#account-email');
   }
 
   @Post('flush-cache')
@@ -110,6 +110,6 @@ export class SettingsController {
         error: `Failed to flush config cache: ${(err as Error).message}`,
       };
     }
-    return res.redirect('/admin/settings');
+    return res.redirect('/settings');
   }
 }

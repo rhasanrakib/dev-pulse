@@ -157,7 +157,7 @@ describe('Notification Types & Rate Limiting (E2E)', () => {
 
   it('supports full Notification Type management on Admin Project details page', async () => {
     // 1. View Project 1 details page
-    const showPage = await adminAgent.get(`/admin/projects/${project1Id}`);
+    const showPage = await adminAgent.get(`/projects/${project1Id}`);
     expect(showPage.status).toBe(200);
     expect(showPage.text).toContain('Notification Types');
     expect(showPage.text).toContain('deploy.success');
@@ -167,7 +167,7 @@ describe('Notification Types & Rate Limiting (E2E)', () => {
 
     // 2. Create a notification type via Admin UI
     const createRes = await adminAgent
-      .post(`/admin/projects/${project1Id}/notification-types`)
+      .post(`/projects/${project1Id}/notification-types`)
       .type('form')
       .send({
         key: 'auth.lockout',
@@ -177,7 +177,7 @@ describe('Notification Types & Rate Limiting (E2E)', () => {
       });
 
     expect(createRes.status).toBe(302);
-    expect(createRes.headers.location).toBe(`/admin/projects/${project1Id}`);
+    expect(createRes.headers.location).toBe(`/projects/${project1Id}`);
 
     const createdDoc = await notificationTypesService.findByKey(
       project1Id,
@@ -193,7 +193,7 @@ describe('Notification Types & Rate Limiting (E2E)', () => {
 
     const editRes = await adminAgent
       .post(
-        `/admin/projects/${project1Id}/notification-types/${createdDoc!._id}`,
+        `/projects/${project1Id}/notification-types/${createdDoc!._id}`,
       )
       .type('form')
       .send({
@@ -213,7 +213,7 @@ describe('Notification Types & Rate Limiting (E2E)', () => {
     // 3. Toggle enabled
     const toggleRes = await adminAgent
       .post(
-        `/admin/projects/${project1Id}/notification-types/${createdDoc!._id}/toggle`,
+        `/projects/${project1Id}/notification-types/${createdDoc!._id}/toggle`,
       )
       .type('form')
       .send({ _csrf: adminCsrf });
@@ -227,7 +227,7 @@ describe('Notification Types & Rate Limiting (E2E)', () => {
     // 4. Delete notification type
     const deleteRes = await adminAgent
       .post(
-        `/admin/projects/${project1Id}/notification-types/${createdDoc!._id}/delete`,
+        `/projects/${project1Id}/notification-types/${createdDoc!._id}/delete`,
       )
       .type('form')
       .send({ _csrf: adminCsrf });

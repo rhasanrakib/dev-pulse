@@ -75,7 +75,7 @@ describe('Security regressions: CSP, secret exposure, payload logging (E2E)', ()
 
     // Project via the admin UI: the raw key appears once, in the flash banner
     const created = await agent
-      .post('/admin/projects')
+      .post('/projects')
       .type('form')
       .send({ name: `${PREFIX}Project`, slug: SLUG, _csrf: csrf });
     expect(created.status).toBe(302);
@@ -91,7 +91,7 @@ describe('Security regressions: CSP, secret exposure, payload logging (E2E)', ()
       ['Gone', 'discord', 'gone'],
     ] as const) {
       await agent
-        .post('/admin/integrations')
+        .post('/integrations')
         .type('form')
         .send({
           name: PREFIX + name,
@@ -135,13 +135,13 @@ describe('Security regressions: CSP, secret exposure, payload logging (E2E)', ()
 
     // Synchronous admin test against a failing Integration
     await agent
-      .post(`/admin/integrations/${integrationIds[2]}/test`)
+      .post(`/integrations/${integrationIds[2]}/test`)
       .type('form')
       .send({ _csrf: csrf });
 
     // A failed admin login (password must never be logged)
     await request(app.getHttpServer())
-      .post('/admin/login')
+      .post('/login')
       .type('form')
       .send({ email: 'e2e-owner@example.test', password: `wrong-${marker}` });
   }, LONG);
@@ -156,7 +156,7 @@ describe('Security regressions: CSP, secret exposure, payload logging (E2E)', ()
   }, LONG);
 
   describe('Helmet CSP', () => {
-    it.each(['/admin/login', '/admin/dashboard', '/health'])(
+    it.each(['/login', '/dashboard', '/api/health'])(
       'sends a strict CSP on %s',
       async (path) => {
         const res = await agent.get(path);
@@ -171,20 +171,20 @@ describe('Security regressions: CSP, secret exposure, payload logging (E2E)', ()
 
     it('renders no inline scripts or inline event handlers on any admin page', async () => {
       const pages = [
-        '/admin/dashboard',
-        '/admin/projects',
-        `/admin/projects/${projectId}`,
-        `/admin/projects/${projectId}/edit`,
-        '/admin/projects/new',
-        '/admin/integrations',
-        `/admin/integrations/${integrationIds[0]}`,
-        `/admin/integrations/${integrationIds[0]}/edit`,
-        '/admin/integrations/new',
-        `/admin/routing?projectId=${projectId}`,
-        '/admin/queue',
-        '/admin/settings',
+        '/dashboard',
+        '/projects',
+        `/projects/${projectId}`,
+        `/projects/${projectId}/edit`,
+        '/projects/new',
+        '/integrations',
+        `/integrations/${integrationIds[0]}`,
+        `/integrations/${integrationIds[0]}/edit`,
+        '/integrations/new',
+        `/routing?projectId=${projectId}`,
+        '/queue',
+        '/settings',
       ];
-      const login = await request(app.getHttpServer()).get('/admin/login');
+      const login = await request(app.getHttpServer()).get('/login');
       for (const html of [login.text, ...(await Promise.all(pages.map((p) => agent.get(p)))).map((r) => r.text)]) {
         expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
         expect(html).not.toMatch(/\son[a-z]+\s*=/i);
@@ -195,7 +195,7 @@ describe('Security regressions: CSP, secret exposure, payload logging (E2E)', ()
 
   describe('secret exposure', () => {
     it('keeps the raw API key out of later pages and stores it only as an HMAC plus ciphertext (ADR 0007)', async () => {
-      const secondView = await agent.get(`/admin/projects/${projectId}`);
+      const secondView = await agent.get(`/projects/${projectId}`);
       expect(secondView.text).not.toContain(rawApiKey);
 
       const secretPart = rawApiKey.split('.')[1];
@@ -205,12 +205,12 @@ describe('Security regressions: CSP, secret exposure, payload logging (E2E)', ()
 
       // The admin can fetch it again, but only with a session and the CSRF token
       const revealed = await agent
-        .post(`/admin/projects/${projectId}/api-key`)
+        .post(`/projects/${projectId}/api-key`)
         .type('form')
         .send({ _csrf: csrf });
       expect(revealed.body).toEqual({ apiKey: rawApiKey });
       expect(revealed.headers['cache-control']).toBe('no-store');
-      const forged = await agent.post(`/admin/projects/${projectId}/api-key`).type('form').send({});
+      const forged = await agent.post(`/projects/${projectId}/api-key`).type('form').send({});
       expect(forged.status).toBe(403);
       expect(forged.text).not.toContain(secretPart);
 
@@ -223,20 +223,20 @@ describe('Security regressions: CSP, secret exposure, payload logging (E2E)', ()
 
     it('never renders decrypted webhook credentials', async () => {
       const pages = [
-        '/admin/dashboard',
-        '/admin/integrations',
-        `/admin/integrations/${integrationIds[0]}`,
-        `/admin/integrations/${integrationIds[0]}/edit`,
-        `/admin/integrations/${integrationIds[2]}`,
-        `/admin/routing?projectId=${projectId}`,
-        '/admin/settings',
+        '/dashboard',
+        '/integrations',
+        `/integrations/${integrationIds[0]}`,
+        `/integrations/${integrationIds[0]}/edit`,
+        `/integrations/${integrationIds[2]}`,
+        `/routing?projectId=${projectId}`,
+        '/settings',
       ];
       for (const p of pages) {
         const res = await agent.get(p);
         expect(res.text).not.toContain(webhookSecret);
         expect(res.text).not.toContain(webhook.baseUrl);
       }
-      const health = await request(app.getHttpServer()).get('/health');
+      const health = await request(app.getHttpServer()).get('/api/health');
       expect(Object.keys(health.body).sort()).toEqual(['services', 'status']);
     });
   });

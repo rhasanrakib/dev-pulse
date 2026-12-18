@@ -15,7 +15,7 @@ import { UsersService } from './services/users.service';
 const current = (req: Request): CurrentUser => (req as any).currentUser;
 
 /** The signed-in User's own name, email, password and sessions. */
-@Controller('admin/account')
+@Controller('account')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 @Area(null)
 export class AccountController {
@@ -41,7 +41,7 @@ export class AccountController {
 
   private codesPage(req: Request, res: Response, codes: string[]) {
     res.setHeader('Cache-Control', 'no-store');
-    return res.render('auth/recovery-codes', { title: 'Your recovery codes — Dev Pulse', csrfToken: session(req)?.csrfToken, flash: {}, codes, next: '/admin/account' });
+    return res.render('auth/recovery-codes', { title: 'Your recovery codes — Dev Pulse', csrfToken: session(req)?.csrfToken, flash: {}, codes, next: '/account' });
   }
 
   @Post('recovery-codes')
@@ -49,7 +49,7 @@ export class AccountController {
     const problem = await this.confirm(current(req), body);
     if (problem) {
       setFlash(req, { error: problem });
-      return redirectWithSession(req, res, '/admin/account#account-authenticator');
+      return redirectWithSession(req, res, '/account#account-authenticator');
     }
     return this.codesPage(req, res, await this.twoFactor.renewRecoveryCodes(current(req).id));
   }
@@ -60,10 +60,10 @@ export class AccountController {
     const problem = await this.confirm(current(req), body);
     if (problem) {
       setFlash(req, { error: problem });
-      return redirectWithSession(req, res, '/admin/account#account-authenticator');
+      return redirectWithSession(req, res, '/account#account-authenticator');
     }
     session(req).newAuthenticator = { secretEncrypted: this.twoFactor.newSetup(), at: Date.now() };
-    return redirectWithSession(req, res, '/admin/account/authenticator');
+    return redirectWithSession(req, res, '/account/authenticator');
   }
 
   private newSetup(req: Request): string | null {
@@ -74,22 +74,22 @@ export class AccountController {
   @Get('authenticator')
   async newAuthenticatorPage(@Req() req: Request, @Res() res: Response) {
     const secret = this.newSetup(req);
-    if (!secret) return res.redirect('/admin/account');
+    if (!secret) return res.redirect('/account');
     res.setHeader('Cache-Control', 'no-store');
     return res.render('auth/setup', {
       title: 'Set up a new authenticator — Dev Pulse',
       csrfToken: session(req)?.csrfToken,
       flash: {},
       ...(await this.twoFactor.setupView(secret, current(req).email || 'Dev Pulse')),
-      action: '/admin/account/authenticator',
-      cancelHref: '/admin/account',
+      action: '/account/authenticator',
+      cancelHref: '/account',
     });
   }
 
   @Post('authenticator')
   async saveNewAuthenticator(@Req() req: Request, @Res() res: Response, @Body() body: Record<string, string>) {
     const secret = this.newSetup(req);
-    if (!secret) return res.redirect('/admin/account');
+    if (!secret) return res.redirect('/account');
     try {
       const codes = await this.twoFactor.enable(current(req).id, secret, body.code);
       delete session(req).newAuthenticator;
@@ -101,8 +101,8 @@ export class AccountController {
         csrfToken: session(req)?.csrfToken,
         flash: { error: errorText(err, 'That code did not match') },
         ...(await this.twoFactor.setupView(secret, current(req).email || 'Dev Pulse')),
-        action: '/admin/account/authenticator',
-        cancelHref: '/admin/account',
+        action: '/account/authenticator',
+        cancelHref: '/account',
       });
     }
   }
@@ -127,7 +127,7 @@ export class AccountController {
   async name(@Req() req: Request, @Res() res: Response, @Body() body: Record<string, string>) {
     await this.users.setName(current(req).id, body.name);
     setFlash(req, { success: 'Name saved.' });
-    return redirectWithSession(req, res, '/admin/account');
+    return redirectWithSession(req, res, '/account');
   }
 
   @Post('email')
@@ -138,10 +138,10 @@ export class AccountController {
       s.adminUser = { ...s.adminUser, email };
       delete s.adminUser.needsEmail;
       setFlash(req, { success: `You now sign in with ${email}.` });
-      return redirectWithSession(req, res, s.adminUser && current(req).needsEmail ? '/admin/dashboard' : '/admin/account');
+      return redirectWithSession(req, res, s.adminUser && current(req).needsEmail ? '/dashboard' : '/account');
     } catch (err) {
       setFlash(req, { error: errorText(err, 'The email could not be changed') });
-      return redirectWithSession(req, res, '/admin/account');
+      return redirectWithSession(req, res, '/account');
     }
   }
 
@@ -151,17 +151,17 @@ export class AccountController {
     const problem = newPasswordProblem(body.newPassword, body.confirmPassword, me.email);
     if (problem || !body.currentPassword) {
       setFlash(req, { error: problem ?? 'Enter your current password' });
-      return redirectWithSession(req, res, '/admin/account');
+      return redirectWithSession(req, res, '/account');
     }
     const version = await this.auth.changePassword(me.id, body.currentPassword, body.newPassword);
     if (version === null) {
       setFlash(req, { error: 'Your current password is wrong' });
-      return redirectWithSession(req, res, '/admin/account');
+      return redirectWithSession(req, res, '/account');
     }
     // This session stays signed in; every other one is signed out
     session(req).adminUser = { ...session(req).adminUser, v: version };
     setFlash(req, { success: 'Password changed. Your other sessions were signed out.' });
-    return redirectWithSession(req, res, '/admin/account');
+    return redirectWithSession(req, res, '/account');
   }
 
   @Post('sign-out-others')
@@ -169,6 +169,6 @@ export class AccountController {
     const version = await this.users.signOutOthers(current(req).id);
     session(req).adminUser = { ...session(req).adminUser, v: version };
     setFlash(req, { success: 'Signed out of every other session.' });
-    return redirectWithSession(req, res, '/admin/account');
+    return redirectWithSession(req, res, '/account');
   }
 }

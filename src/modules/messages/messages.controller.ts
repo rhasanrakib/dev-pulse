@@ -43,7 +43,7 @@ interface ComposeDraft {
   message?: string;
 }
 
-@Controller('admin/messages')
+@Controller('messages')
 @Area('notify')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class MessagesController {
@@ -129,7 +129,7 @@ export class MessagesController {
       to: str(body.to), cc: str(body.cc), bcc: str(body.bcc), replyTo: str(body.replyTo),
       subject: str(body.subject), text: str(body.text), html: str(body.html),
     };
-    const back = `/admin/messages/new?channel=email&projectId=${encodeURIComponent(draft.projectId)}`;
+    const back = `/messages/new?channel=email&projectId=${encodeURIComponent(draft.projectId)}`;
     const fail = (error: string) => {
       session.composeDraft = draft;
       session.flash = { error };
@@ -161,7 +161,7 @@ export class MessagesController {
         'admin',
       );
       session.flash = { success: 'Email queued.' };
-      return redirectWithSession(req, res, `/admin/messages/${accepted.messageId}`);
+      return redirectWithSession(req, res, `/messages/${accepted.messageId}`);
     } catch (err) {
       return fail(err instanceof HttpException ? err.message : 'The email could not be queued.');
     }
@@ -180,7 +180,7 @@ export class MessagesController {
     const fail = (error: string) => {
       session.composeDraft = draft;
       session.flash = { error };
-      return redirectWithSession(req, res, `/admin/messages/new?channel=sms&projectId=${encodeURIComponent(draft.projectId)}`);
+      return redirectWithSession(req, res, `/messages/new?channel=sms&projectId=${encodeURIComponent(draft.projectId)}`);
     };
 
     const phones = parseAddressList(draft.to).map(normalizePhone);
@@ -193,7 +193,7 @@ export class MessagesController {
       const integration = await this.integrationKeyFor(draft.projectId, 'sms', draft.integrationId);
       const accepted = await this.messages.acceptSms(draft.projectId, { integration, to: phones, message: draft.message }, 'admin');
       session.flash = { success: `${accepted.messages.length} SMS queued.` };
-      return redirectWithSession(req, res, `/admin/messages?channel=sms&projectId=${encodeURIComponent(draft.projectId)}`);
+      return redirectWithSession(req, res, `/messages?channel=sms&projectId=${encodeURIComponent(draft.projectId)}`);
     } catch (err) {
       return fail(err instanceof HttpException ? err.message : 'The SMS could not be queued.');
     }
@@ -214,7 +214,7 @@ export class MessagesController {
     const message = await this.messages.findById(id);
     if (!message) {
       (req as any).session.flash = { error: 'Message not found. It may have expired from the log.' };
-      return redirectWithSession(req, res, '/admin/messages');
+      return redirectWithSession(req, res, '/messages');
     }
     const project = await this.projects.findById(message.projectId.toString()).catch(() => null);
     return res.render('admin/messages/show', {
@@ -233,6 +233,6 @@ export class MessagesController {
     } catch (err) {
       session.flash = { error: err instanceof HttpException ? err.message : 'Retry failed.' };
     }
-    return redirectWithSession(req, res, `/admin/messages/${id}`);
+    return redirectWithSession(req, res, `/messages/${id}`);
   }
 }

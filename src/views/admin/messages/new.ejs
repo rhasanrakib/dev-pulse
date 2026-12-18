@@ -10,13 +10,13 @@
 
   <header class="page-header">
     <div>
-      <ol class="crumbs"><li><a href="/admin/messages">Messages</a></li><li aria-current="page"><%= isEmail ? 'Send email' : 'Send SMS' %></li></ol>
+      <ol class="crumbs"><li><a href="/messages">Messages</a></li><li aria-current="page"><%= isEmail ? 'Send email' : 'Send SMS' %></li></ol>
       <h1><%= isEmail ? 'Send email' : 'Send SMS' %></h1>
       <p class="page-desc">Sends through one of a Project's <%= isEmail ? 'Email (SMTP)' : 'SMS gateway' %> Integrations, exactly as the API would, and records it in the Message log.</p>
     </div>
     <nav class="seg" aria-label="Channel">
-      <a href="/admin/messages/new?channel=email<%= pid ? '&projectId=' + pid : '' %>" <%- isEmail ? 'aria-current="page"' : '' %>>Email</a>
-      <a href="/admin/messages/new?channel=sms<%= pid ? '&projectId=' + pid : '' %>" <%- !isEmail ? 'aria-current="page"' : '' %>>SMS</a>
+      <a href="/messages/new?channel=email<%= pid ? '&projectId=' + pid : '' %>" <%- isEmail ? 'aria-current="page"' : '' %>>Email</a>
+      <a href="/messages/new?channel=sms<%= pid ? '&projectId=' + pid : '' %>" <%- !isEmail ? 'aria-current="page"' : '' %>>SMS</a>
     </nav>
   </header>
 
@@ -25,11 +25,11 @@
       <div class="empty">
         <span class="empty-title">No Projects yet</span>
         <p>Messages are sent on behalf of a Project. Create one, then add an <%= isEmail ? 'Email (SMTP)' : 'SMS gateway' %> Integration for it.</p>
-        <a href="/admin/projects/new" class="btn btn-primary">Create a Project</a>
+        <a href="/projects/new" class="btn btn-primary">Create a Project</a>
       </div>
     </section>
   <% } else { %>
-    <form method="GET" action="/admin/messages/new" class="panel" id="compose-project">
+    <form method="GET" action="/messages/new" class="panel" id="compose-project">
       <input type="hidden" name="channel" value="<%= channel %>">
       <div class="panel-body form">
         <div class="field">
@@ -51,11 +51,11 @@
         <div class="empty">
           <span class="empty-title"><%= project ? project.name : 'This Project' %> has no <%= isEmail ? 'Email' : 'SMS' %> Integration</span>
           <p>Add an <%= isEmail ? 'Email (SMTP)' : 'SMS (HTTP gateway)' %> Integration and assign it to this Project to send from here or from the API.</p>
-          <a href="/admin/integrations/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>New Integration</a>
+          <a href="/integrations/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>New Integration</a>
         </div>
       </section>
     <% } else if (isEmail) { %>
-      <form method="POST" action="/admin/messages/email" enctype="multipart/form-data" class="panel" id="compose-email">
+      <form method="POST" action="/messages/email" enctype="multipart/form-data" class="panel" id="compose-email">
         <%# _csrf must come first: the multipart body is parsed in order and checked before the files %>
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <input type="hidden" name="projectId" value="<%= pid %>">
@@ -107,13 +107,13 @@
             <span class="help">Up to <%= maxAttachments %> files, <%= maxAttachmentMb %> MB in total. Executables (.exe, .bat, .js, .msi …) are refused. Files are sent once and never stored, so an email with attachments cannot be retried from here.</span>
           </div>
           <div class="form-actions">
-            <a href="/admin/messages" class="btn btn-ghost">Cancel</a>
+            <a href="/messages" class="btn btn-ghost">Cancel</a>
             <button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'send', size: 14 }) %>Send email</button>
           </div>
         </div>
       </form>
     <% } else { %>
-      <form method="POST" action="/admin/messages/sms" class="panel" id="compose-sms">
+      <form method="POST" action="/messages/sms" class="panel" id="compose-sms">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <input type="hidden" name="projectId" value="<%= pid %>">
         <div class="panel-body form">
@@ -136,7 +136,7 @@
             <span class="help"><span class="counter" id="sms-count"><%= (draft.message || '').length %></span> / <%= maxSmsLength %> characters. Long texts are split into parts by the gateway and billed per part.</span>
           </div>
           <div class="form-actions">
-            <a href="/admin/messages" class="btn btn-ghost">Cancel</a>
+            <a href="/messages" class="btn btn-ghost">Cancel</a>
             <button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'send', size: 14 }) %>Send SMS</button>
           </div>
         </div>

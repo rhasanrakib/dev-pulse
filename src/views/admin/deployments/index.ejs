@@ -29,11 +29,11 @@
           <li class="<%= d.status === 'queued' ? '' : 'is-running' %>" data-deployment="<%= d._id %>">
             <span class="queue-pos num"><%= d.status === 'queued' ? i + 1 - running.length : '' %></span>
             <span class="cell-stack">
-              <a href="/admin/deployments/<%= d._id %>" class="name"><%= svcName(d) %></a>
+              <a href="/deployments/<%= d._id %>" class="name"><%= svcName(d) %></a>
               <span class="xs muted"><%= projName(d) %> · <%= triggers[d.trigger] %> by <%= d.triggeredBy %><%= d.commit && d.commit.sha ? ' · ' + d.commit.sha.slice(0, 7) : '' %> · queued <%= new Date(d.queuedAt).toLocaleTimeString() %></span>
             </span>
             <%- include('../../partials/deployment-status', { status: d.status }) %>
-            <form action="/admin/deployments/<%= d._id %>/cancel" method="POST" class="inline-form">
+            <form action="/deployments/<%= d._id %>/cancel" method="POST" class="inline-form">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-ghost btn-sm"><%= d.status === 'queued' ? 'Remove' : 'Cancel' %></button>
             </form>
@@ -45,7 +45,7 @@
 
   <section class="panel">
     <div class="panel-head"><h2>History</h2></div>
-    <form method="GET" action="/admin/deployments" class="filters" role="search">
+    <form method="GET" action="/deployments" class="filters" role="search">
       <label for="f-project" class="visually-hidden">Project</label>
       <select class="select" id="f-project" name="projectId" data-auto-submit>
         <option value="">All Projects</option>
@@ -62,7 +62,7 @@
         <% [['succeeded', 'Succeeded'], ['failed', 'Failed'], ['cancelled', 'Cancelled']].forEach(function(o) { %><option value="<%= o[0] %>" <%= filter.status === o[0] ? 'selected' : '' %>><%= o[1] %></option><% }); %>
       </select>
       <noscript><button type="submit" class="btn">Filter</button></noscript>
-      <% if (filterQuery) { %><a href="/admin/deployments" class="btn btn-ghost">Clear</a><% } %>
+      <% if (filterQuery) { %><a href="/deployments" class="btn btn-ghost">Clear</a><% } %>
     </form>
     <% if (items.length === 0) { %>
       <div class="empty"><span class="empty-title"><%= filterQuery ? 'No deployments match' : 'No finished deployments yet' %></span><p>Deploy a Service from its page, or push to a branch with the webhook on.</p></div>
@@ -73,8 +73,8 @@
           <tbody>
             <% items.forEach(function(d) { var secs = d.startedAt && d.finishedAt ? Math.round((new Date(d.finishedAt) - new Date(d.startedAt)) / 1000) : null; %>
               <tr>
-                <td><a href="/admin/deployments/<%= d._id %>"><%- include('../../partials/deployment-status', { status: d.status }) %></a></td>
-                <td><div class="cell-stack"><a href="/admin/services/<%= d.serviceId %>" class="name"><%= svcName(d) %></a><span class="xs muted"><%= projName(d) %></span></div></td>
+                <td><a href="/deployments/<%= d._id %>"><%- include('../../partials/deployment-status', { status: d.status }) %></a></td>
+                <td><div class="cell-stack"><a href="/services/<%= d.serviceId %>" class="name"><%= svcName(d) %></a><span class="xs muted"><%= projName(d) %></span></div></td>
                 <td class="sm"><% if (d.commit && d.commit.sha) { %><span class="ident"><%= d.commit.sha.slice(0, 7) %></span> <%= (d.commit.message || '').slice(0, 60) %><% } else { %><span class="muted"><%= d.trigger === 'stop' ? 'Stop' : d.branch %></span><% } %></td>
                 <td class="sm"><%= triggers[d.trigger] %> <span class="muted">· <%= d.triggeredBy %></span></td>
                 <td class="r sm num muted"><%= secs === null ? '—' : secs >= 60 ? Math.floor(secs / 60) + 'm ' + (secs % 60) + 's' : secs + 's' %></td>
@@ -88,8 +88,8 @@
         <span><%= total %> <%= total === 1 ? 'deployment' : 'deployments' %><% if (pages > 1) { %> · page <%= page %> of <%= pages %><% } %></span>
         <% if (pages > 1) { var qs = filterQuery ? filterQuery + '&' : ''; %>
           <span class="row">
-            <% if (page > 1) { %><a class="btn btn-sm" href="/admin/deployments?<%= qs %>page=<%= page - 1 %>" rel="prev">Newer</a><% } %>
-            <% if (page < pages) { %><a class="btn btn-sm" href="/admin/deployments?<%= qs %>page=<%= page + 1 %>" rel="next">Older</a><% } %>
+            <% if (page > 1) { %><a class="btn btn-sm" href="/deployments?<%= qs %>page=<%= page - 1 %>" rel="prev">Newer</a><% } %>
+            <% if (page < pages) { %><a class="btn btn-sm" href="/deployments?<%= qs %>page=<%= page + 1 %>" rel="next">Older</a><% } %>
           </span>
         <% } %>
       </div>

@@ -25,7 +25,7 @@ function redirectWithSession(req: Request, res: Response, url: string) {
   }
 }
 
-@Controller('admin/projects/:projectId/notification-types')
+@Controller('projects/:projectId/notification-types')
 @Area('notify')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class NotificationTypesAdminController {
@@ -66,7 +66,7 @@ export class NotificationTypesAdminController {
       }
     }
 
-    return redirectWithSession(req, res, `/admin/projects/${projectId}`);
+    return redirectWithSession(req, res, `/projects/${projectId}`);
   }
 
   @Post(':typeId')
@@ -102,7 +102,7 @@ export class NotificationTypesAdminController {
       }
     }
 
-    return redirectWithSession(req, res, `/admin/projects/${projectId}`);
+    return redirectWithSession(req, res, `/projects/${projectId}`);
   }
 
   @Post(':typeId/toggle')
@@ -133,7 +133,7 @@ export class NotificationTypesAdminController {
       }
     }
 
-    return redirectWithSession(req, res, `/admin/projects/${projectId}`);
+    return redirectWithSession(req, res, `/projects/${projectId}`);
   }
 
   @Post(':typeId/delete')
@@ -163,6 +163,6 @@ export class NotificationTypesAdminController {
       }
     }
 
-    return redirectWithSession(req, res, `/admin/projects/${projectId}`);
+    return redirectWithSession(req, res, `/projects/${projectId}`);
   }
 }

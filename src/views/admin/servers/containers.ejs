@@ -8,11 +8,11 @@
 
   <header class="page-header">
     <div>
-      <ol class="crumbs"><li><a href="/admin/servers">Servers</a></li><li><a href="/admin/servers/<%= server._id %>"><%= server.name %></a></li><li aria-current="page">Containers</li></ol>
+      <ol class="crumbs"><li><a href="/servers">Servers</a></li><li><a href="/servers/<%= server._id %>"><%= server.name %></a></li><li aria-current="page">Containers</li></ol>
       <h1>Containers</h1>
       <p class="page-desc">Live from <code>docker ps -a</code> on <%= server.name %>. Containers of Dev Pulse Services are named <code>devpulse-&lt;project&gt;-&lt;service&gt;-…</code>.</p>
     </div>
-    <div class="page-actions"><a href="/admin/servers/<%= server._id %>/containers" class="btn"><%- include('../../partials/icon', { name: 'refresh', size: 14 }) %>Refresh</a></div>
+    <div class="page-actions"><a href="/servers/<%= server._id %>/containers" class="btn"><%- include('../../partials/icon', { name: 'refresh', size: 14 }) %>Refresh</a></div>
   </header>
 
   <section class="panel">

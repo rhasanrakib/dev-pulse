@@ -19,7 +19,7 @@ const FORGOT_SENT = 'If that email has an account, a reset link is on its way. I
  * resetting a forgotten password. Links carry a secret token, so these pages
  * are never cached and never send a Referer.
  */
-@Controller('admin')
+@Controller()
 @UseGuards(CsrfGuard)
 export class PublicAuthController {
   constructor(
@@ -75,7 +75,7 @@ export class PublicAuthController {
       });
     }
     const user = await this.users.findInvite(body.token);
-    if (!user) return res.redirect(303, `/admin/invite/expired`);
+    if (!user) return res.redirect(303, `/invite/expired`);
     const problem = newPasswordProblem(body.password, body.confirmPassword, user.email);
     if (problem) {
       return this.page(req, res, 'auth/invite', 200, {
@@ -102,7 +102,7 @@ export class PublicAuthController {
         secretEncrypted: this.twoFactor.newSetup(),
       } satisfies PendingSignIn;
       await new Promise<void>((done) => s.save(() => done()));
-      return res.redirect(303, '/admin/login/setup');
+      return res.redirect(303, '/login/setup');
     } catch (err) {
       return this.page(req, res, 'auth/link-expired', 400, {
         title: 'Invitation — Dev Pulse',
@@ -142,7 +142,7 @@ export class PublicAuthController {
         const token = await this.users.startReset(user);
         await this.mail.send(
           email,
-          resetEmail({ url: this.mail.link(`/admin/reset-password/${token}`)!, minutes: RESET_MINUTES }),
+          resetEmail({ url: this.mail.link(`/reset-password/${token}`)!, minutes: RESET_MINUTES }),
           `password reset for user ${user._id}`,
         );
       }
@@ -158,7 +158,7 @@ export class PublicAuthController {
         title: 'Reset link expired — Dev Pulse',
         heading: 'This reset link has expired or was already used',
         message: 'Ask for a new one.',
-        retry: '/admin/forgot-password',
+        retry: '/forgot-password',
       });
     }
     return this.page(req, res, 'auth/reset', 200, { title: 'Choose a new password — Dev Pulse', token, email: user.email });
@@ -174,7 +174,7 @@ export class PublicAuthController {
       });
     }
     const user = await this.users.findReset(body.token);
-    if (!user) return res.redirect(303, '/admin/reset-password/expired');
+    if (!user) return res.redirect(303, '/reset-password/expired');
     const problem = newPasswordProblem(body.password, body.confirmPassword, user.email);
     if (problem) {
       return this.page(req, res, 'auth/reset', 200, {
@@ -195,13 +195,13 @@ export class PublicAuthController {
       );
       session(req).flash = { success: 'Password changed, and every session signed out. Sign in with your new password.' };
       await new Promise<void>((done) => session(req).save(() => done()));
-      return res.redirect(303, '/admin/login');
+      return res.redirect(303, '/login');
     } catch (err) {
       return this.page(req, res, 'auth/link-expired', 400, {
         title: 'Reset link — Dev Pulse',
         heading: 'The password could not be changed',
         message: errorText(err, 'Ask for a new reset link.'),
-        retry: '/admin/forgot-password',
+        retry: '/forgot-password',
       });
     }
   }

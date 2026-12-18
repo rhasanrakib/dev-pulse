@@ -47,7 +47,7 @@
           </ol>
         </div>
       </div>
-      <% if (locals.cancelHref) { %><p class="auth-foot"><a class="link" href="<%= cancelHref %>">Cancel</a></p><% } else { %><form method="POST" action="/admin/logout" class="auth-foot"><input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>"><button type="submit" class="btn btn-ghost btn-sm">Cancel and sign out</button></form><% } %>
+      <% if (locals.cancelHref) { %><p class="auth-foot"><a class="link" href="<%= cancelHref %>">Cancel</a></p><% } else { %><form method="POST" action="/logout" class="auth-foot"><input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>"><button type="submit" class="btn btn-ghost btn-sm">Cancel and sign out</button></form><% } %>
     </div>
   </main>
   <%- include('../partials/footer') %>

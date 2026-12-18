@@ -8,7 +8,7 @@
 
   <header class="page-header">
     <div>
-      <ol class="crumbs"><li><a href="/admin/nginx">Nginx</a></li><li><a href="/admin/nginx?serverId=<%= op.serverId %>"><%= op.serverName %></a></li><li aria-current="page">certbot</li></ol>
+      <ol class="crumbs"><li><a href="/nginx">Nginx</a></li><li><a href="/nginx?serverId=<%= op.serverId %>"><%= op.serverName %></a></li><li aria-current="page">certbot</li></ol>
       <div class="page-title">
         <h1><%= op.title %></h1>
         <%- include('../../partials/status', {
@@ -20,12 +20,12 @@
       <p class="page-meta"><span><%= op.serverName %></span><span>Started <%= new Date(op.startedAt).toLocaleString() %> by <%= op.by %></span></p>
     </div>
     <div class="page-actions">
-      <a href="/admin/nginx?serverId=<%= op.serverId %>" class="btn"><%- include('../../partials/icon', { name: 'nginx', size: 14 }) %>Back to nginx</a>
+      <a href="/nginx?serverId=<%= op.serverId %>" class="btn"><%- include('../../partials/icon', { name: 'nginx', size: 14 }) %>Back to nginx</a>
     </div>
   </header>
 
   <section class="panel">
-    <%- include('../../partials/log-viewer', { id: 'op-log', src: '/admin/nginx/ops/' + op.id + '/stream', follow: true, empty: 'Waiting for output…', reloadOnEnd: op.status === 'running' }) %>
+    <%- include('../../partials/log-viewer', { id: 'op-log', src: '/nginx/ops/' + op.id + '/stream', follow: true, empty: 'Waiting for output…', reloadOnEnd: op.status === 'running' }) %>
   </section>
 
   <%- include('../../partials/shell-end') %>

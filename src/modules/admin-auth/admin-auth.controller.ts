@@ -34,7 +34,7 @@ export interface PendingSignIn {
   secretEncrypted?: string;
 }
 
-@Controller('admin')
+@Controller()
 @UseGuards(CsrfGuard)
 export class AdminAuthController {
   constructor(
@@ -58,7 +58,7 @@ export class AdminAuthController {
   getLogin(@Req() req: Request, @Res() res: Response) {
     const session = (req as any).session;
     if (session?.adminUser) {
-      return res.redirect('/admin/dashboard');
+      return res.redirect('/dashboard');
     }
     const flash = session?.flash || {};
     if (session) delete session.flash;
@@ -111,7 +111,7 @@ export class AdminAuthController {
       account: perAccount,
       ...(user.totp ? { step: 'verify' } : { step: 'setup', secretEncrypted: this.twoFactor.newSetup() }),
     } satisfies PendingSignIn;
-    session.save(() => res.redirect(user.totp ? '/admin/login/verify' : '/admin/login/setup'));
+    session.save(() => res.redirect(user.totp ? '/login/verify' : '/login/setup'));
   }
 
   /** The half-finished sign-in in this session, if it is still fresh. */
@@ -142,14 +142,14 @@ export class AdminAuthController {
 
   @Get('login/verify')
   verifyPage(@Req() req: Request, @Res() res: Response) {
-    if (!this.pending(req, 'verify')) return res.redirect('/admin/login');
+    if (!this.pending(req, 'verify')) return res.redirect('/login');
     return this.authPage(req, res, 'auth/verify', 200, { title: 'Authenticator code — Dev Pulse' });
   }
 
   @Post('login/verify')
   async verify(@Req() req: Request, @Res() res: Response, @Body() body: Record<string, string>) {
     const p = this.pending(req, 'verify');
-    if (!p) return res.redirect('/admin/login');
+    if (!p) return res.redirect('/login');
     const kind = await this.twoFactor.verify(p.id, body.code);
     if (!kind) {
       p.tries += 1;
@@ -157,7 +157,7 @@ export class AdminAuthController {
       if (p.tries >= MAX_CODE_TRIES) {
         delete (req as any).session.pendingSignIn;
         (req as any).session.flash = { error: 'Too many wrong codes. Sign in again.' };
-        return (req as any).session.save(() => res.redirect('/admin/login'));
+        return (req as any).session.save(() => res.redirect('/login'));
       }
       return this.authPage(req, res, 'auth/verify', 200, {
         title: 'Authenticator code — Dev Pulse',
@@ -173,26 +173,26 @@ export class AdminAuthController {
         ? { warning: `You used a recovery code; ${left} left. If your phone is gone, set up a new authenticator under Account.` }
         : undefined,
     );
-    return res.redirect(ok ? '/admin/dashboard' : '/admin/login');
+    return res.redirect(ok ? '/dashboard' : '/login');
   }
 
   @Get('login/setup')
   async setupPage(@Req() req: Request, @Res() res: Response) {
     const p = this.pending(req, 'setup');
-    if (!p?.secretEncrypted) return res.redirect('/admin/login');
+    if (!p?.secretEncrypted) return res.redirect('/login');
     const user = await this.authService.findById(p.id);
-    if (!user) return res.redirect('/admin/login');
+    if (!user) return res.redirect('/login');
     return this.authPage(req, res, 'auth/setup', 200, {
       title: 'Set up your authenticator — Dev Pulse',
       ...(await this.twoFactor.setupView(p.secretEncrypted, user.email || user.username || 'Dev Pulse')),
-      action: '/admin/login/setup',
+      action: '/login/setup',
     });
   }
 
   @Post('login/setup')
   async setup(@Req() req: Request, @Res() res: Response, @Body() body: Record<string, string>) {
     const p = this.pending(req, 'setup');
-    if (!p?.secretEncrypted) return res.redirect('/admin/login');
+    if (!p?.secretEncrypted) return res.redirect('/login');
     let codes: string[];
     try {
       codes = await this.twoFactor.enable(p.id, p.secretEncrypted, body.code);
@@ -201,15 +201,15 @@ export class AdminAuthController {
       return this.authPage(req, res, 'auth/setup', 200, {
         title: 'Set up your authenticator — Dev Pulse',
         ...(await this.twoFactor.setupView(p.secretEncrypted, user?.email || user?.username || 'Dev Pulse')),
-        action: '/admin/login/setup',
+        action: '/login/setup',
         flash: { error: err instanceof Error ? err.message : 'That code did not match' },
       });
     }
-    if (!(await this.finish(req, p))) return res.redirect('/admin/login');
+    if (!(await this.finish(req, p))) return res.redirect('/login');
     return this.authPage(req, res, 'auth/recovery-codes', 200, {
       title: 'Your recovery codes — Dev Pulse',
       codes,
-      next: '/admin/dashboard',
+      next: '/dashboard',
     });
   }
 
@@ -219,10 +219,10 @@ export class AdminAuthController {
     if (session) {
       session.destroy(() => {
         res.clearCookie('connect.sid');
-        return res.redirect('/admin/login');
+        return res.redirect('/login');
       });
     } else {
-      return res.redirect('/admin/login');
+      return res.redirect('/login');
     }
   }
 }

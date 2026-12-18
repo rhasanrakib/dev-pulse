@@ -12,7 +12,7 @@
       <p class="page-desc">Apps Dev Pulse builds and deploys, grouped by Project. Each one is built from its repo's Dockerfile on a build server and runs with Docker Compose on its run servers.</p>
     </div>
     <div class="page-actions">
-      <a href="/admin/services/new<%= projectId ? '?projectId=' + projectId : '' %>" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>New Service</a>
+      <a href="/services/new<%= projectId ? '?projectId=' + projectId : '' %>" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>New Service</a>
     </div>
   </header>
 
@@ -22,16 +22,16 @@
         <span class="empty-title">No Services yet</span>
         <% if (!hasServers) { %>
           <p>First add a server with the build role and one with the run role (a server can be both).</p>
-          <a href="/admin/servers/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add server</a>
+          <a href="/servers/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add server</a>
         <% } else { %>
           <p>A Service is one deployable app: a repo and branch, a Dockerfile, a compose file and its env files.</p>
-          <a href="/admin/services/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>New Service</a>
+          <a href="/services/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>New Service</a>
         <% } %>
       </div>
     </section>
   <% } else { %>
     <section class="panel">
-      <form method="GET" action="/admin/services" class="filters" role="search">
+      <form method="GET" action="/services" class="filters" role="search">
         <label for="filter-project" class="visually-hidden">Project</label>
         <select class="select" id="filter-project" name="projectId" data-auto-submit>
           <option value="">All Projects</option>
@@ -46,19 +46,19 @@
           <thead><tr><th>Service</th><th>Last deployment</th><th>Runs on</th><th>Domains</th><th class="r"></th></tr></thead>
           <tbody>
             <% groups.forEach(function(g) { %>
-              <tr class="group-row"><td colspan="5"><a href="/admin/projects/<%= g.project._id %>#services"><%= g.project.name %></a> <span class="muted num">· <%= g.services.length %></span></td></tr>
+              <tr class="group-row"><td colspan="5"><a href="/projects/<%= g.project._id %>#services"><%= g.project.name %></a> <span class="muted num">· <%= g.services.length %></span></td></tr>
               <% g.services.forEach(function(s) { var d = latest[s._id.toString()]; %>
                 <tr>
                   <td>
                     <div class="cell-stack">
-                      <a href="/admin/services/<%= s._id %>" class="name"><%= s.name %></a>
+                      <a href="/services/<%= s._id %>" class="name"><%= s.name %></a>
                       <span class="ident"><%= s.repo.branch %> · <%= s.slug %></span>
                     </div>
                   </td>
                   <td>
                     <% if (d) { %>
                       <div class="cell-stack">
-                        <a href="/admin/deployments/<%= d._id %>"><%- include('../../partials/deployment-status', { status: d.status }) %></a>
+                        <a href="/deployments/<%= d._id %>"><%- include('../../partials/deployment-status', { status: d.status }) %></a>
                         <span class="xs muted num"><%= d.commit && d.commit.sha ? d.commit.sha.slice(0, 7) + ' · ' : '' %><%= new Date(d.createdAt).toLocaleString() %></span>
                       </div>
                     <% } else { %><span class="muted sm">Never deployed</span><% } %>
@@ -66,7 +66,7 @@
                   <td class="sm"><%= s.runServerIds.map(function(id) { var sv = serversById[id.toString()]; return sv ? sv.name : '?'; }).join(', ') %></td>
                   <td class="sm"><% if (s.domains.length) { %><a href="https://<%= s.domains[0] %>" rel="noopener noreferrer" target="_blank"><%= s.domains[0] %></a><%= s.domains.length > 1 ? ' +' + (s.domains.length - 1) : '' %><% } else { %><span class="muted">None</span><% } %></td>
                   <td class="r">
-                    <form action="/admin/services/<%= s._id %>/deploy" method="POST" class="inline-form">
+                    <form action="/services/<%= s._id %>/deploy" method="POST" class="inline-form">
                       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                       <button type="submit" class="btn btn-sm"><%- include('../../partials/icon', { name: 'deployments', size: 14 }) %>Deploy</button>
                     </form>

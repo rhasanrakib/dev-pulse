@@ -19,7 +19,7 @@
           </div>
 
           <%- include('../partials/flash') %>
-          <form method="POST" action="/admin/reset-password" class="form" id="reset-password">
+          <form method="POST" action="/reset-password" class="form" id="reset-password">
             <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
             <input type="hidden" name="token" value="<%= token %>">
             <input type="email" name="username" value="<%= email %>" autocomplete="username" hidden>
@@ -36,7 +36,7 @@
           </form>
         </div>
       </div>
-      <p class="auth-foot"><a class="link" href="/admin/login">Back to sign in</a></p>
+      <p class="auth-foot"><a class="link" href="/login">Back to sign in</a></p>
     </div>
   </main>
   <%- include('../partials/footer') %>

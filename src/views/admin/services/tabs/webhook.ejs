@@ -1,7 +1,7 @@
 <% var wh = service.webhook || {}; var secret = flash && flash.webhookSecret; %>
 <div class="cols cols-main">
   <div class="stack">
-    <form action="/admin/services/<%= service._id %>/webhook" method="POST" class="panel" id="webhook-form">
+    <form action="/services/<%= service._id %>/webhook" method="POST" class="panel" id="webhook-form">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="panel-head">
         <h2>Deploy on push</h2>
@@ -72,7 +72,7 @@
   <div class="dialog-body"><p>The current URL and secret stop working at once. Pushes are ignored until you update the hook in GitHub or GitLab.</p></div>
   <div class="dialog-foot">
     <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
-    <form action="/admin/services/<%= service._id %>/webhook/regenerate" method="POST" class="inline-form">
+    <form action="/services/<%= service._id %>/webhook/regenerate" method="POST" class="inline-form">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <button type="submit" class="btn btn-danger">Regenerate</button>
     </form>

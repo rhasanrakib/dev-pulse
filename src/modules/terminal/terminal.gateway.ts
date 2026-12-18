@@ -15,7 +15,7 @@ import { AdminAuthService } from '../admin-auth/services/admin-auth.service';
 import type { SessionUser } from '../admin-auth/interfaces/admin-user.interface';
 import { allows } from '../../common/methods/access';
 
-export const TERMINAL_WS_PATH = '/admin/terminal/ws';
+export const TERMINAL_WS_PATH = '/terminal/ws';
 const MAX_TERMINALS = 20;
 const IDLE_MS = 30 * 60_000;
 const MAX_SESSION_MS = 12 * 60 * 60_000;
@@ -42,7 +42,7 @@ export function terminalSize(cols: unknown, rows: unknown) {
 }
 
 /**
- * Browser terminals to Servers over a WebSocket at /admin/terminal/ws.
+ * Browser terminals to Servers over a WebSocket at /terminal/ws.
  * The socket must come from this site (Origin), carry a one-time ticket the
  * terminal page got with its CSRF token, and belong to a session that is
  * still signed in. Keystrokes go to an SSH shell; its output comes back as

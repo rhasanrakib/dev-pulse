@@ -10,7 +10,7 @@
 
   <header class="page-header">
     <div>
-      <ol class="crumbs"><li><a href="/admin/integrations">Integrations</a></li><li aria-current="page"><%= integration.name %></li></ol>
+      <ol class="crumbs"><li><a href="/integrations">Integrations</a></li><li aria-current="page"><%= integration.name %></li></ol>
       <div class="page-title">
         <h1><%= integration.name %></h1>
         <% if (integration.enabled) { %>
@@ -23,13 +23,13 @@
       <% if (isMessaging) { %><p class="page-meta"><span>Key <code id="integration-key"><%= integration.key %></code></span></p><% } %>
     </div>
     <div class="page-actions">
-      <form action="/admin/integrations/<%= integration._id %>/toggle" method="POST" class="inline-form">
+      <form action="/integrations/<%= integration._id %>/toggle" method="POST" class="inline-form">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit" class="btn"><%= integration.enabled ? 'Disable' : 'Enable' %></button>
       </form>
-      <a href="/admin/integrations/<%= integration._id %>/edit" class="btn">Edit Details</a>
+      <a href="/integrations/<%= integration._id %>/edit" class="btn">Edit Details</a>
       <% if (!isMessaging) { %>
-      <form action="/admin/integrations/<%= integration._id %>/test" method="POST" class="inline-form">
+      <form action="/integrations/<%= integration._id %>/test" method="POST" class="inline-form">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'send', size: 14 }) %>Test Integration</button>
       </form>
@@ -42,14 +42,14 @@
       <section class="panel">
         <div class="panel-head">
           <h2>Projects</h2>
-          <a class="link" href="/admin/integrations/<%= integration._id %>/edit">Change</a>
+          <a class="link" href="/integrations/<%= integration._id %>/edit">Change</a>
         </div>
         <% var assigned = (integration.projectIds || []).map(function(id) { return projectsById[id.toString()]; }).filter(Boolean); %>
         <% if (assigned.length === 0) { %>
           <div class="panel-body" id="integration-projects">
             <div class="callout is-warn">
               <%- include('../../partials/icon', { name: 'warning' }) %>
-              <div class="callout-body">Not assigned to any Project, so <%= isMessaging ? 'no Project can send through it' : 'nothing can route to it' %>. <a href="/admin/integrations/<%= integration._id %>/edit">Assign a Project</a>.</div>
+              <div class="callout-body">Not assigned to any Project, so <%= isMessaging ? 'no Project can send through it' : 'nothing can route to it' %>. <a href="/integrations/<%= integration._id %>/edit">Assign a Project</a>.</div>
             </div>
           </div>
         <% } else { %>
@@ -57,7 +57,7 @@
             <% assigned.forEach(function(p) { %>
               <li>
                 <span class="cell-stack">
-                  <a href="/admin/projects/<%= p._id %>" class="name"><%= p.name %></a>
+                  <a href="/projects/<%= p._id %>" class="name"><%= p.name %></a>
                   <span class="ident"><%= p.slug %></span>
                 </span>
                 <% if (isMessaging) { %>
@@ -65,10 +65,10 @@
                   <% if (defaultId && defaultId.toString() === integration._id.toString()) { %>
                     <span class="tag is-accent">Default</span>
                   <% } else { %>
-                    <a href="/admin/projects/<%= p._id %>#messaging" class="btn btn-ghost btn-sm">Set as default</a>
+                    <a href="/projects/<%= p._id %>#messaging" class="btn btn-ghost btn-sm">Set as default</a>
                   <% } %>
                 <% } else { %>
-                  <a href="/admin/routing?projectId=<%= p._id %>" class="btn btn-sm"><%- include('../../partials/icon', { name: 'routing', size: 14 }) %>Routes</a>
+                  <a href="/routing?projectId=<%= p._id %>" class="btn btn-sm"><%- include('../../partials/icon', { name: 'routing', size: 14 }) %>Routes</a>
                 <% } %>
               </li>
             <% }); %>
@@ -126,7 +126,7 @@
       <% if (isMessaging) { %>
       <section class="panel" id="test-message">
         <div class="panel-head"><h2><%= integration.provider === 'smtp' ? 'Test email' : 'Test SMS' %></h2></div>
-        <form action="/admin/integrations/<%= integration._id %>/test" method="POST" class="panel-body form">
+        <form action="/integrations/<%= integration._id %>/test" method="POST" class="panel-body form">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <div class="field">
             <label for="recipient" class="label"><%= integration.provider === 'smtp' ? 'Send a test to' : 'Phone number' %><% if (integration.provider === 'smtp') { %><span class="opt">optional</span><% } %></label>
@@ -166,7 +166,7 @@
     <div class="dialog-body"><p><%= isMessaging ? 'Projects using it as their default will have none.' : 'Its Routes will be removed.' %> This action cannot be undone.</p></div>
     <div class="dialog-foot">
       <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
-      <form action="/admin/integrations/<%= integration._id %>/delete" method="POST" class="inline-form">
+      <form action="/integrations/<%= integration._id %>/delete" method="POST" class="inline-form">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit" class="btn btn-danger">Delete permanently</button>
       </form>

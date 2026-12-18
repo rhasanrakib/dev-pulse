@@ -44,7 +44,7 @@ function formInput(body: Record<string, any>): UserInput {
   return { email: body.email, name: body.name, role: body.role, access };
 }
 
-@Controller('admin/users')
+@Controller('users')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 @Area('admin')
 export class UsersController {
@@ -122,18 +122,18 @@ export class UsersController {
       await this.deliver(
         req,
         user.email!,
-        `/admin/invite/${token}`,
+        `/invite/${token}`,
         (url) => inviteEmail({ inviter, role: ROLE_LABELS[user.role], url, days: INVITE_DAYS }),
         `invitation for user ${user._id}`,
         `Invited ${user.email}.`,
         'Invitation link',
       );
-      return redirectWithSession(req, res, '/admin/users');
+      return redirectWithSession(req, res, '/users');
     } catch (err) {
       const s = session(req);
       if (s) s.userDraft = { email: str(input.email), name: str(input.name), role: str(input.role), access: input.access };
       setFlash(req, { error: errorText(err, 'The invitation could not be created') });
-      return redirectWithSession(req, res, '/admin/users/new');
+      return redirectWithSession(req, res, '/users/new');
     }
   }
 
@@ -158,10 +158,10 @@ export class UsersController {
     try {
       const user = await this.users.update(current(req), id, formInput(body));
       setFlash(req, { success: `Saved ${user.name || user.email}. Their access changes on their next click.` });
-      return redirectWithSession(req, res, '/admin/users');
+      return redirectWithSession(req, res, '/users');
     } catch (err) {
       setFlash(req, { error: errorText(err, 'The User could not be saved') });
-      return redirectWithSession(req, res, `/admin/users/${encodeURIComponent(id)}`);
+      return redirectWithSession(req, res, `/users/${encodeURIComponent(id)}`);
     }
   }
 
@@ -173,7 +173,7 @@ export class UsersController {
       await this.deliver(
         req,
         user.email!,
-        `/admin/invite/${token}`,
+        `/invite/${token}`,
         (url) => inviteEmail({ inviter, role: ROLE_LABELS[user.role], url, days: INVITE_DAYS }),
         `invitation for user ${user._id}`,
         `New invitation for ${user.email}; the old link no longer works.`,
@@ -182,7 +182,7 @@ export class UsersController {
     } catch (err) {
       setFlash(req, { error: errorText(err, 'The invitation could not be renewed') });
     }
-    return redirectWithSession(req, res, '/admin/users');
+    return redirectWithSession(req, res, '/users');
   }
 
   @Post(':id/reset')
@@ -191,13 +191,13 @@ export class UsersController {
       const user = await this.users.get(id);
       if (user.role === 'owner' && current(req).role !== 'owner') {
         setFlash(req, { error: "Only an Owner can reset an Owner's password" });
-        return redirectWithSession(req, res, '/admin/users');
+        return redirectWithSession(req, res, '/users');
       }
       const token = await this.users.startReset(user);
       await this.deliver(
         req,
         user.email!,
-        `/admin/reset-password/${token}`,
+        `/reset-password/${token}`,
         (url) => resetEmail({ url, minutes: RESET_MINUTES }),
         `password reset for user ${user._id}`,
         `Password reset link for ${user.email}; it works once, for ${RESET_MINUTES} minutes.`,
@@ -206,7 +206,7 @@ export class UsersController {
     } catch (err) {
       setFlash(req, { error: errorText(err, 'The reset link could not be made') });
     }
-    return redirectWithSession(req, res, '/admin/users');
+    return redirectWithSession(req, res, '/users');
   }
 
   @Post(':id/authenticator/reset')
@@ -218,7 +218,7 @@ export class UsersController {
     } catch (err) {
       setFlash(req, { error: errorText(err, 'The authenticator could not be reset') });
     }
-    return redirectWithSession(req, res, '/admin/users');
+    return redirectWithSession(req, res, '/users');
   }
 
   @Post(':id/delete')
@@ -229,6 +229,6 @@ export class UsersController {
     } catch (err) {
       setFlash(req, { error: errorText(err, 'The User could not be removed') });
     }
-    return redirectWithSession(req, res, '/admin/users');
+    return redirectWithSession(req, res, '/users');
   }
 }

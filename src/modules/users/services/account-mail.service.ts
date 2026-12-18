@@ -73,7 +73,7 @@ export class AccountMailService {
     );
   }
 
-  /** The full link for a path like `/admin/invite/<token>`, or null without APP_URL. */
+  /** The full link for a path like `/invite/<token>`, or null without APP_URL. */
   link(path: string): string | null {
     const base = this.appUrl();
     return base ? `${base}${path}` : null;

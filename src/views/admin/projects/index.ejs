@@ -12,18 +12,18 @@
       <p class="page-desc">Services that send Notifications, each with its own API key and optional IP allowlist.</p>
     </div>
     <div class="page-actions">
-      <a href="/admin/projects/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>New Project</a>
+      <a href="/projects/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>New Project</a>
     </div>
   </header>
 
   <section class="panel">
     <div class="panel-head">
-      <form method="GET" action="/admin/projects" class="search" role="search">
+      <form method="GET" action="/projects" class="search" role="search">
         <label for="project-search" class="visually-hidden">Search projects</label>
         <input type="search" id="project-search" name="q" class="input" placeholder="Search by name, slug or description" value="<%= searchQuery %>">
         <button type="submit" class="btn">Search</button>
         <% if (searchQuery) { %>
-          <a href="/admin/projects" class="btn btn-ghost">Clear</a>
+          <a href="/projects" class="btn btn-ghost">Clear</a>
         <% } %>
       </form>
       <span class="sm muted num"><%= projects.length %> <%= projects.length === 1 ? 'project' : 'projects' %></span>
@@ -34,11 +34,11 @@
         <% if (searchQuery) { %>
           <span class="empty-title">No projects match “<%= searchQuery %>”</span>
           <p>Search looks at name, slug and description.</p>
-          <a href="/admin/projects" class="btn">Clear search</a>
+          <a href="/projects" class="btn">Clear search</a>
         <% } else { %>
           <span class="empty-title">No projects yet</span>
           <p>A Project is a service that sends Notifications with its own API key. Create one to get a key and a curl example.</p>
-          <a href="/admin/projects/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Create a project</a>
+          <a href="/projects/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Create a project</a>
         <% } %>
       </div>
     <% } else { %>
@@ -59,7 +59,7 @@
               <tr class="<%= p.enabled ? '' : 'is-disabled' %>">
                 <td>
                   <div class="cell-stack">
-                    <a href="/admin/projects/<%= p._id %>" class="name"><%= p.name %></a>
+                    <a href="/projects/<%= p._id %>" class="name"><%= p.name %></a>
                     <span class="ident"><%= p.slug %></span>
                   </div>
                 </td>
@@ -86,8 +86,8 @@
                 </td>
                 <td class="sm muted num"><%= new Date(p.createdAt).toLocaleDateString() %></td>
                 <td class="actions">
-                  <a href="/admin/projects/<%= p._id %>/edit" class="btn btn-ghost btn-sm">Edit</a>
-                  <a href="/admin/projects/<%= p._id %>" class="btn btn-sm">View</a>
+                  <a href="/projects/<%= p._id %>/edit" class="btn btn-ghost btn-sm">Edit</a>
+                  <a href="/projects/<%= p._id %>" class="btn btn-sm">View</a>
                 </td>
               </tr>
             <% }); %>

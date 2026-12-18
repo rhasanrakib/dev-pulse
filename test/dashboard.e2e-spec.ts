@@ -111,7 +111,7 @@ describe('Admin Dashboard overview & live Queue Status (E2E)', () => {
   }, LONG);
 
   it('shows live configuration counts that match MongoDB', async () => {
-    const page = await agent.get('/admin/dashboard');
+    const page = await agent.get('/dashboard');
     expect(page.status).toBe(200);
 
     expect(metric(page.text, 'metric-projects')).toBe(await projectModel.countDocuments());
@@ -133,13 +133,13 @@ describe('Admin Dashboard overview & live Queue Status (E2E)', () => {
     const before = metric(page.text, 'metric-integrations-enabled');
     const hang = await integrationModel.findOne({ name: `${PREFIX}Hang` });
     await app.get(IntegrationsService).toggleEnabled(hang!._id.toString());
-    const after = await agent.get('/admin/dashboard');
+    const after = await agent.get('/dashboard');
     expect(metric(after.text, 'metric-integrations-enabled')).toBe(before - 1);
     await app.get(IntegrationsService).toggleEnabled(hang!._id.toString());
   });
 
   it('contains no Notification or Delivery history or analytics', async () => {
-    const page = await agent.get('/admin/dashboard');
+    const page = await agent.get('/dashboard');
     expect(page.text).toContain('id="queue-summary"');
     for (const phrase of [
       /recent notifications/i,
@@ -166,31 +166,31 @@ describe('Admin Dashboard overview & live Queue Status (E2E)', () => {
     expect((await send()).body.queued).toBe(1);
     expect((await send()).body.queued).toBe(1);
 
-    let page = await agent.get('/admin/queue');
+    let page = await agent.get('/queue');
     expect(page.status).toBe(200);
     expect(metric(page.text, 'queue-waiting')).toBe(2);
     expect(metric(page.text, 'queue-active')).toBe(0);
     expect(page.text).toContain('Redis connected');
 
-    const dash = await agent.get('/admin/dashboard');
+    const dash = await agent.get('/dashboard');
     expect(metric(dash.text, 'queue-waiting')).toBe(2);
 
     // Resume: with concurrency 1, one Delivery hangs (active), one waits
     worker.worker.resume();
     await waitFor(() => webhook.receivedAt('/hang').length === 1);
-    page = await agent.get('/admin/queue');
+    page = await agent.get('/queue');
     expect(metric(page.text, 'queue-active')).toBe(1);
     expect(metric(page.text, 'queue-waiting')).toBe(1);
 
     // After the 3s timeout the first Delivery is retried with backoff → delayed
     await waitFor(
-      async () => metric((await agent.get('/admin/queue')).text, 'queue-delayed') >= 1,
+      async () => metric((await agent.get('/queue')).text, 'queue-delayed') >= 1,
       { timeoutMs: 8000, intervalMs: 200 },
     );
   }, LONG);
 
   it('explains why Completed and Failed stay at 0', async () => {
-    const page = await agent.get('/admin/queue');
+    const page = await agent.get('/queue');
     expect(page.text).toContain('id="pruning-notice"');
     expect(page.text).toContain('Why Completed and Failed normally read 0');
     expect(page.text).toContain('ADR 0001');
@@ -201,13 +201,13 @@ describe('Admin Dashboard overview & live Queue Status (E2E)', () => {
   it('degrades gracefully when Redis is unreachable', async () => {
     redis.setFaultInjected(true);
     try {
-      const queuePage = await agent.get('/admin/queue');
+      const queuePage = await agent.get('/queue');
       expect(queuePage.status).toBe(200);
       expect(queuePage.text).toContain('id="queue-unavailable"');
       expect(queuePage.text).toContain('Redis unreachable');
       expect(queuePage.text).toContain('id="pruning-notice"');
 
-      const dash = await agent.get('/admin/dashboard');
+      const dash = await agent.get('/dashboard');
       expect(dash.status).toBe(200);
       expect(dash.text).toContain('id="queue-unavailable"');
       expect(metric(dash.text, 'metric-projects')).toBeGreaterThan(0);

@@ -373,23 +373,23 @@ describe('Email & SMS Messages (E2E)', () => {
         integration: `${KEY}-a`, to: ['x@example.com'], subject: 'Escaping',
         html: '<p>hi</p><script>alert(1)</script>',
       });
-      const list = await admin.agent.get(`/admin/messages?projectId=${projectId}`);
+      const list = await admin.agent.get(`/messages?projectId=${projectId}`);
       expect(list.status).toBe(200);
       expect(list.text).toContain('Escaping');
 
-      const show = await admin.agent.get(`/admin/messages/${res.body.messageId}`);
+      const show = await admin.agent.get(`/messages/${res.body.messageId}`);
       expect(show.status).toBe(200);
       expect(show.text).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
       expect(show.text).not.toContain('<script>alert(1)');
     });
 
     it('sends an email with an uploaded file from Compose', async () => {
-      const page = await admin.agent.get(`/admin/messages/new?channel=email&projectId=${projectId}`);
+      const page = await admin.agent.get(`/messages/new?channel=email&projectId=${projectId}`);
       expect(page.status).toBe(200);
       const csrf = extractCsrf(page.text);
 
       const res = await admin.agent
-        .post('/admin/messages/email')
+        .post('/messages/email')
         .field('_csrf', csrf)
         .field('projectId', projectId)
         .field('integrationId', smtpAId)
@@ -410,7 +410,7 @@ describe('Email & SMS Messages (E2E)', () => {
 
     it('rejects a Compose upload without a CSRF token', async () => {
       const res = await admin.agent
-        .post('/admin/messages/email')
+        .post('/messages/email')
         .field('projectId', projectId)
         .field('integrationId', smtpAId)
         .field('to', 'a@example.com')
@@ -420,9 +420,9 @@ describe('Email & SMS Messages (E2E)', () => {
     });
 
     it('tests an SMTP Integration from its page', async () => {
-      const page = await admin.agent.get(`/admin/integrations/${smtpAId}`);
+      const page = await admin.agent.get(`/integrations/${smtpAId}`);
       const res = await admin.agent
-        .post(`/admin/integrations/${smtpAId}/test`)
+        .post(`/integrations/${smtpAId}/test`)
         .type('form')
         .send({ _csrf: extractCsrf(page.text), recipient: 'probe@example.com' });
       expect(res.status).toBe(302);
@@ -432,21 +432,21 @@ describe('Email & SMS Messages (E2E)', () => {
     }, LONG);
 
     it('leaves Email and SMS Integrations out of the Routing Matrix', async () => {
-      const page = await admin.agent.get(`/admin/routing?projectId=${projectId}`);
+      const page = await admin.agent.get(`/routing?projectId=${projectId}`);
       expect(page.status).toBe(200);
       expect(page.text).not.toContain(`${PREFIX}School A`);
       expect(page.text).not.toContain(`${PREFIX}SMS`);
     });
 
     it('shows the Email & SMS panel on the Project page', async () => {
-      const page = await admin.agent.get(`/admin/projects/${projectId}`);
+      const page = await admin.agent.get(`/projects/${projectId}`);
       expect(page.text).toContain('id="messaging"');
       expect(page.text).toContain('/api/v1/emails');
       expect(page.text).toContain(`${KEY}-b`);
     });
 
     it('has no inline scripts or event handlers on the new pages', async () => {
-      for (const url of ['/admin/messages', `/admin/messages/new?channel=email&projectId=${projectId}`, `/admin/messages/new?channel=sms&projectId=${projectId}`]) {
+      for (const url of ['/messages', `/messages/new?channel=email&projectId=${projectId}`, `/messages/new?channel=sms&projectId=${projectId}`]) {
         const page = await admin.agent.get(url);
         expect(page.status).toBe(200);
         expect(page.text).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);

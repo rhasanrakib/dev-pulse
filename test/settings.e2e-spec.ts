@@ -83,22 +83,22 @@ describe('Settings & Config Cache (E2E)', () => {
     await app.close();
   });
 
-  it('redirects unauthenticated requests from GET /admin/settings to /admin/login', async () => {
-    const res = await request(app.getHttpServer()).get('/admin/settings');
+  it('redirects unauthenticated requests from GET /settings to /login', async () => {
+    const res = await request(app.getHttpServer()).get('/settings');
     expect(res.status).toBe(302);
-    expect(res.headers.location).toBe('/admin/login');
+    expect(res.headers.location).toBe('/login');
   });
 
-  it('renders GET /admin/settings for authenticated admin with runtime config and no MongoDB settings collection', async () => {
+  it('renders GET /settings for authenticated admin with runtime config and no MongoDB settings collection', async () => {
     const { agent } = await loginAdmin(app);
 
     // 3. Access settings page
-    const settingsRes = await agent.get('/admin/settings');
+    const settingsRes = await agent.get('/settings');
     expect(settingsRes.status).toBe(200);
     expect(settingsRes.text).toContain('Runtime Configuration');
     expect(settingsRes.text).toContain('Flush Config Cache');
     expect(settingsRes.text).toContain('Account email');
-    expect(settingsRes.text).not.toContain('/admin/settings/password');
+    expect(settingsRes.text).not.toContain('/settings/password');
     expect(settingsRes.text).toContain('devrelay:config:v1:*');
   });
 
@@ -118,19 +118,19 @@ describe('Settings & Config Cache (E2E)', () => {
     await client.set(bullKey, 'job_data');
 
     // 3. Extract CSRF token from settings page
-    const settingsPage = await agent.get('/admin/settings');
+    const settingsPage = await agent.get('/settings');
     const settingsCsrf = settingsPage.text.match(
       /name="_csrf" value="([a-f0-9]+)"/,
     )?.[1];
 
     // 4. Trigger flush cache
     const flushRes = await agent
-      .post('/admin/settings/flush-cache')
+      .post('/settings/flush-cache')
       .type('form')
       .send({ _csrf: settingsCsrf });
 
     expect(flushRes.status).toBe(302);
-    expect(flushRes.headers.location).toBe('/admin/settings');
+    expect(flushRes.headers.location).toBe('/settings');
 
     // 5. Verify config keys are purged
     const configKey1 = await client.get(configKey1Name);
@@ -145,7 +145,7 @@ describe('Settings & Config Cache (E2E)', () => {
     expect(bullVal).toBe('job_data');
 
     // 7. Verify session is still valid
-    const postFlushSettings = await agent.get('/admin/settings');
+    const postFlushSettings = await agent.get('/settings');
     expect(postFlushSettings.status).toBe(200);
 
     // Clean up sample keys
@@ -158,27 +158,27 @@ describe('Settings & Config Cache (E2E)', () => {
     const { agent, csrf } = await loginAs(app, email, 'viewer', ROLE_PRESETS.viewer, initialPassword);
     const other = await loginAs(app, email, 'viewer', ROLE_PRESETS.viewer, initialPassword);
 
-    const tooShort = await agent.post('/admin/account/password').type('form')
+    const tooShort = await agent.post('/account/password').type('form')
       .send({ currentPassword: initialPassword, newPassword: 'short', confirmPassword: 'short', _csrf: csrf });
     expect(tooShort.status).toBe(302);
-    expect((await agent.get('/admin/account')).text).toContain('Use at least 12 characters');
+    expect((await agent.get('/account')).text).toContain('Use at least 12 characters');
 
     const newPassword = 'brand new password for e2e';
-    const changeRes = await agent.post('/admin/account/password').type('form')
+    const changeRes = await agent.post('/account/password').type('form')
       .send({ currentPassword: initialPassword, newPassword, confirmPassword: newPassword, _csrf: csrf });
     expect(changeRes.status).toBe(302);
     // This session stays; the other one is signed out
-    expect((await agent.get('/admin/account')).status).toBe(200);
-    expect((await other.agent.get('/admin/dashboard')).headers.location).toBe('/admin/login');
+    expect((await agent.get('/account')).status).toBe(200);
+    expect((await other.agent.get('/dashboard')).headers.location).toBe('/login');
 
     const fresh = request.agent(app.getHttpServer());
-    const csrf2 = extractCsrf((await fresh.get('/admin/login')).text);
-    const oldLoginRes = await fresh.post('/admin/login').type('form').send({ email, password: initialPassword, _csrf: csrf2 });
+    const csrf2 = extractCsrf((await fresh.get('/login')).text);
+    const oldLoginRes = await fresh.post('/login').type('form').send({ email, password: initialPassword, _csrf: csrf2 });
     expect(oldLoginRes.status).toBe(200);
     expect(oldLoginRes.text).toContain('Wrong email or password');
-    const newLoginRes = await fresh.post('/admin/login').type('form').send({ email, password: newPassword, _csrf: csrf2 });
+    const newLoginRes = await fresh.post('/login').type('form').send({ email, password: newPassword, _csrf: csrf2 });
     expect(newLoginRes.status).toBe(302);
-    expect(newLoginRes.headers.location).toBe('/admin/login/verify');
+    expect(newLoginRes.headers.location).toBe('/login/verify');
 
     await app.get<Model<AdminUserDocument>>(getModelToken(AdminUser.name)).deleteOne({ email });
   });

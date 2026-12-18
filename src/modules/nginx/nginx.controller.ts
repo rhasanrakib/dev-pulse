@@ -53,7 +53,7 @@ function templateValues(body: any): NginxTemplateValues {
   };
 }
 
-@Controller('admin/nginx')
+@Controller('nginx')
 @Area('network')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class NginxController {
@@ -117,7 +117,7 @@ export class NginxController {
     } catch (err) {
       setFlash(req, { error: errorText(err, 'The scan failed.') });
     }
-    return redirectWithSession(req, res, serverId ? `/admin/nginx?serverId=${encodeURIComponent(serverId)}` : '/admin/nginx');
+    return redirectWithSession(req, res, serverId ? `/nginx?serverId=${encodeURIComponent(serverId)}` : '/nginx');
   }
 
   // ---- New site ----
@@ -199,7 +199,7 @@ export class NginxController {
       }
       const site = (await this.nginx.findSites({ serverId: form.serverId })).find((s) => s.path === result.path);
       setResult(req, `Created ${result.path}`, result);
-      return redirectWithSession(req, res, site ? `/admin/nginx/sites/${site._id}` : `/admin/nginx?serverId=${form.serverId}`);
+      return redirectWithSession(req, res, site ? `/nginx/sites/${site._id}` : `/nginx?serverId=${form.serverId}`);
     } catch (err) {
       return this.renderNew(req, res, form, {
         preview: str(body.content),
@@ -215,7 +215,7 @@ export class NginxController {
     const site = await this.nginx.findSite(id);
     if (!site) {
       setFlash(req, { error: 'Nginx site not found. Scan the server again.' });
-      return redirectWithSession(req, res, '/admin/nginx');
+      return redirectWithSession(req, res, '/nginx');
     }
     const [server, service, certs] = await Promise.all([
       this.servers.findById(site.serverId),
@@ -251,7 +251,7 @@ export class NginxController {
     } catch (err) {
       setFlash(req, { error: errorText(err, 'The change could not be made.') });
     }
-    return redirectWithSession(req, res, `/admin/nginx/sites/${id}`);
+    return redirectWithSession(req, res, `/nginx/sites/${id}`);
   }
 
   @Post('sites/:id')
@@ -266,7 +266,7 @@ export class NginxController {
       setFlash(req, { error: errorText(err, 'The file could not be saved.') });
       session(req).nginxDraft = { siteId: id, content };
     }
-    return redirectWithSession(req, res, `/admin/nginx/sites/${id}`);
+    return redirectWithSession(req, res, `/nginx/sites/${id}`);
   }
 
   @Post('sites/:id/enable')
@@ -282,7 +282,7 @@ export class NginxController {
   @Post('sites/:id/delete')
   async remove(@Param('id') id: string, @Req() req: Request, @Res() res: Response) {
     const site = await this.nginx.findSite(id);
-    const back = site ? `/admin/nginx?serverId=${site.serverId}` : '/admin/nginx';
+    const back = site ? `/nginx?serverId=${site.serverId}` : '/nginx';
     return this.siteChange(req, res, id, `Deleted ${site?.path ?? 'the file'}`, () => this.nginx.delete(id), back);
   }
 
@@ -292,7 +292,7 @@ export class NginxController {
     try {
       const server = await this.servers.getById(serverId);
       const op = await this.ops.start(serverId, title, build(server.useSudo), adminName(req));
-      return redirectWithSession(req, res, `/admin/nginx/ops/${op.id}`);
+      return redirectWithSession(req, res, `/nginx/ops/${op.id}`);
     } catch (err) {
       setFlash(req, { error: err instanceof Error && !('getStatus' in err) ? err.message : errorText(err, 'certbot could not be started.') });
       return redirectWithSession(req, res, back);
@@ -304,7 +304,7 @@ export class NginxController {
     const serverId = str(body.serverId);
     const domains = splitList(str(body.domains));
     const email = str(body.email).trim() || this.config.certbotEmail || '';
-    const back = str(body.siteId) ? `/admin/nginx/sites/${str(body.siteId)}` : `/admin/nginx?serverId=${serverId}`;
+    const back = str(body.siteId) ? `/nginx/sites/${str(body.siteId)}` : `/nginx?serverId=${serverId}`;
     return this.startOp(req, res, serverId, `Get a certificate for ${domains.join(', ')}`,
       (useSudo) => certbot.issue(useSudo, domains, email, checked(body.redirect)), back);
   }
@@ -312,18 +312,18 @@ export class NginxController {
   @Post('certificates/:id/renew')
   async renew(@Param('id') id: string, @Req() req: Request, @Res() res: Response, @Body() body: any) {
     const cert = await this.nginx.findCertificate(id);
-    if (!cert) return redirectWithSession(req, res, '/admin/nginx');
+    if (!cert) return redirectWithSession(req, res, '/nginx');
     const dryRun = checked(body.dryRun);
     return this.startOp(req, res, cert.serverId.toString(), `${dryRun ? 'Test renewal of' : 'Renew'} ${cert.name}`,
-      (useSudo) => certbot.renew(useSudo, cert.name, dryRun), `/admin/nginx?serverId=${cert.serverId}`);
+      (useSudo) => certbot.renew(useSudo, cert.name, dryRun), `/nginx?serverId=${cert.serverId}`);
   }
 
   @Post('certificates/:id/delete')
   async deleteCert(@Param('id') id: string, @Req() req: Request, @Res() res: Response) {
     const cert = await this.nginx.findCertificate(id);
-    if (!cert) return redirectWithSession(req, res, '/admin/nginx');
+    if (!cert) return redirectWithSession(req, res, '/nginx');
     return this.startOp(req, res, cert.serverId.toString(), `Delete certificate ${cert.name}`,
-      (useSudo) => certbot.delete(useSudo, cert.name), `/admin/nginx?serverId=${cert.serverId}`);
+      (useSudo) => certbot.delete(useSudo, cert.name), `/nginx?serverId=${cert.serverId}`);
   }
 
   @Get('ops/:id')
@@ -331,7 +331,7 @@ export class NginxController {
     const op = await this.ops.get(id);
     if (!op) {
       setFlash(req, { error: 'That certbot run is no longer kept (runs are kept for a day).' });
-      return redirectWithSession(req, res, '/admin/nginx');
+      return redirectWithSession(req, res, '/nginx');
     }
     return res.render('admin/nginx/op', { ...pageLocals(req, op.title, 'nginx'), op });
   }

@@ -1,7 +1,7 @@
 <% var mainKey = keysById[service.repo.sshKeyId.toString()]; %>
 <div class="cols cols-main">
   <div class="stack">
-    <form action="/admin/services/<%= service._id %>/repo" method="POST" class="panel" id="main-repo">
+    <form action="/services/<%= service._id %>/repo" method="POST" class="panel" id="main-repo">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="panel-head"><h2>Main repo</h2></div>
       <div class="panel-body form">
@@ -48,9 +48,9 @@
                   <td class="mono sm"><%= r.path %></td>
                   <td class="mono sm"><%= r.url %></td>
                   <td class="mono sm"><%= r.branch %></td>
-                  <td class="sm"><% if (k) { %><a href="/admin/ssh-keys/<%= k._id %>"><%= k.name %></a><% } %></td>
+                  <td class="sm"><% if (k) { %><a href="/ssh-keys/<%= k._id %>"><%= k.name %></a><% } %></td>
                   <td class="r">
-                    <form action="/admin/services/<%= service._id %>/extra-repos/<%= r._id %>/delete" method="POST" class="inline-form">
+                    <form action="/services/<%= service._id %>/extra-repos/<%= r._id %>/delete" method="POST" class="inline-form">
                       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                       <button type="submit" class="btn btn-ghost-danger btn-sm">Remove</button>
                     </form>
@@ -61,7 +61,7 @@
           </table>
         </div>
       <% } %>
-      <form action="/admin/services/<%= service._id %>/extra-repos" method="POST" class="panel-section panel-body form">
+      <form action="/services/<%= service._id %>/extra-repos" method="POST" class="panel-section panel-body form">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <h3 class="section-title">Add extra repo</h3>
         <div class="field">
@@ -83,7 +83,7 @@
           <select class="select" id="x-key" name="sshKeyId">
             <% keys.forEach(function(k) { %><option value="<%= k._id %>" <%= k._id.toString() === service.repo.sshKeyId.toString() ? 'selected' : '' %>><%= k.name %></option><% }); %>
           </select>
-          <span class="help">GitHub allows a deploy key on one repo only; generate one per repo under <a href="/admin/ssh-keys">SSH keys</a>.</span>
+          <span class="help">GitHub allows a deploy key on one repo only; generate one per repo under <a href="/ssh-keys">SSH keys</a>.</span>
         </div>
         <div><button type="submit" class="btn">Add repo</button></div>
       </form>
@@ -95,7 +95,7 @@
       <div class="panel-head"><h2>Access</h2></div>
       <div class="panel-body stack">
         <p class="sm text-2">Runs <code>git ls-remote</code> on the build server with each repo's key.</p>
-        <form action="/admin/services/<%= service._id %>/repos/test" method="POST" class="inline-form">
+        <form action="/services/<%= service._id %>/repos/test" method="POST" class="inline-form">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button type="submit" class="btn btn-primary"><%- include('../../../partials/icon', { name: 'git', size: 14 }) %>Test access</button>
         </form>

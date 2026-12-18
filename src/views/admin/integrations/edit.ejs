@@ -9,15 +9,15 @@
   <header class="page-header">
     <div>
       <ol class="crumbs">
-        <li><a href="/admin/integrations">Integrations</a></li>
-        <li><a href="/admin/integrations/<%= integration._id %>"><%= integration.name %></a></li>
+        <li><a href="/integrations">Integrations</a></li>
+        <li><a href="/integrations/<%= integration._id %>"><%= integration.name %></a></li>
         <li aria-current="page">Edit</li>
       </ol>
       <h1>Edit Integration</h1>
     </div>
   </header>
 
-  <form action="/admin/integrations/<%= integration._id %>" method="POST" class="panel">
+  <form action="/integrations/<%= integration._id %>" method="POST" class="panel">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <div class="panel-body form">
       <div class="field-row">
@@ -56,7 +56,7 @@
       <%- include('_bot-fields', { providers: [integration.provider], config: integration.config || {} }) %>
 
       <div class="form-actions">
-        <a href="/admin/integrations/<%= integration._id %>" class="btn btn-ghost">Cancel</a>
+        <a href="/integrations/<%= integration._id %>" class="btn btn-ghost">Cancel</a>
         <button type="submit" class="btn btn-primary">Save Changes</button>
       </div>
     </div>

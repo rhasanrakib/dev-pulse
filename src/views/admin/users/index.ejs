@@ -12,14 +12,14 @@
       <p class="page-desc">People who can sign in to Dev Pulse, and what each may do. Invite someone by email; they choose their own password.</p>
     </div>
     <% if (can('admin', 'manage')) { %>
-      <a href="/admin/users/new" class="btn btn-primary" id="invite-user"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Invite</a>
+      <a href="/users/new" class="btn btn-primary" id="invite-user"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Invite</a>
     <% } %>
   </header>
 
   <% if (!mail.ready) { %>
     <p class="sm muted" id="mail-note">
       <%= mail.integrationId ? 'APP_URL is not set, so' : 'No account email is set, so' %> invitation and reset links are shown here for you to send.
-      <a class="link" href="/admin/settings#account-email">Account email settings</a>
+      <a class="link" href="/settings#account-email">Account email settings</a>
     </p>
   <% } %>
 
@@ -53,14 +53,14 @@
               <td class="r users-actions">
                 <% if (canTouch) { %>
                   <span class="row-actions">
-                    <a href="/admin/users/<%= id %>" class="btn btn-ghost btn-sm">Edit</a>
+                    <a href="/users/<%= id %>" class="btn btn-ghost btn-sm">Edit</a>
                     <% if (u.status === 'invited') { %>
-                      <form action="/admin/users/<%= id %>/invite" method="POST" class="inline-form">
+                      <form action="/users/<%= id %>/invite" method="POST" class="inline-form">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <button type="submit" class="btn btn-ghost btn-sm" data-resend="<%= u.email %>"><%= mail.ready ? 'Resend invite' : 'New invite link' %></button>
                       </form>
                     <% } else if (!isMe && u.email) { %>
-                      <form action="/admin/users/<%= id %>/reset" method="POST" class="inline-form">
+                      <form action="/users/<%= id %>/reset" method="POST" class="inline-form">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <button type="submit" class="btn btn-ghost btn-sm" data-reset="<%= u.email %>"><%= mail.ready ? 'Send reset link' : 'Reset link' %></button>
                       </form>
@@ -88,7 +88,7 @@
         <div class="dialog-body"><p>Do this when they lost their phone and their recovery codes. They are signed out everywhere and set up a new authenticator at their next sign-in, so make sure the request really comes from them.</p></div>
         <div class="dialog-foot">
           <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
-          <form action="/admin/users/<%= id %>/authenticator/reset" method="POST" class="inline-form">
+          <form action="/users/<%= id %>/authenticator/reset" method="POST" class="inline-form">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="btn btn-danger">Reset authenticator</button>
           </form>
@@ -100,7 +100,7 @@
       <div class="dialog-body"><p><%= u.status === 'invited' ? 'Their invitation link stops working.' : 'They are signed out on their next click and can no longer sign in.' %> You can invite them again later.</p></div>
       <div class="dialog-foot">
         <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
-        <form action="/admin/users/<%= id %>/delete" method="POST" class="inline-form">
+        <form action="/users/<%= id %>/delete" method="POST" class="inline-form">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button type="submit" class="btn btn-danger">Remove User</button>
         </form>

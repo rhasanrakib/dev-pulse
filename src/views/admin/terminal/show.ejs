@@ -8,7 +8,7 @@
 
   <header class="page-header">
     <div>
-      <ol class="crumbs"><li><a href="/admin/terminal">Terminal</a></li><li aria-current="page"><%= server.name %></li></ol>
+      <ol class="crumbs"><li><a href="/terminal">Terminal</a></li><li aria-current="page"><%= server.name %></li></ol>
       <div class="page-title">
         <h1><%= server.name %></h1>
         <%- include('../../partials/status', { tone: 'is-off', text: 'Connecting', pill: true, id: 'terminal-status' }) %>
@@ -16,7 +16,7 @@
       <p class="page-meta"><span class="ident"><%= server.username %>@<%= server.host %><%= server.port !== 22 ? ':' + server.port : '' %></span><span>Closes after 30 minutes without input</span></p>
     </div>
     <div class="page-actions">
-      <a href="/admin/servers/<%= server._id %>" class="btn btn-ghost">Server</a>
+      <a href="/servers/<%= server._id %>" class="btn btn-ghost">Server</a>
       <button type="button" class="btn" id="terminal-reconnect" hidden><%- include('../../partials/icon', { name: 'refresh', size: 14 }) %>Reconnect</button>
     </div>
   </header>
@@ -24,7 +24,7 @@
   <section class="terminal-shell">
     <div class="terminal" id="terminal"
          data-terminal
-         data-ticket-url="/admin/terminal/<%= server._id %>/ticket"
+         data-ticket-url="/terminal/<%= server._id %>/ticket"
          data-ws-path="<%= wsPath %>"
          data-csrf="<%= csrfToken %>"
          aria-label="Terminal on <%= server.name %>"></div>

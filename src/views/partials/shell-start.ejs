@@ -6,33 +6,33 @@
 <a class="visually-hidden" href="#main">Skip to content</a>
 <div class="app">
   <aside class="sidebar" aria-label="Primary">
-    <a class="brand" href="/admin/dashboard">
+    <a class="brand" href="/dashboard">
       <span class="brand-mark"><%- include('icon', { name: 'send', size: 14 }) %></span>
       <span class="brand-name">Dev Pulse</span>
     </a>
     <nav class="nav">
       <% var canView = function(area) { return !area || typeof locals.can !== 'function' || locals.can(area, 'view'); }; %>
       <% [
-           [null, [['dashboard', '/admin/dashboard', 'Dashboard', null]]],
+           [null, [['dashboard', '/dashboard', 'Dashboard', null]]],
            ['Notify', [
-             ['projects', '/admin/projects', 'Projects', 'notify'],
-             ['integrations', '/admin/integrations', 'Integrations', 'notify'],
-             ['routing', '/admin/routing', 'Routing Matrix', 'notify'],
-             ['messages', '/admin/messages', 'Messages', 'notify'],
+             ['projects', '/projects', 'Projects', 'notify'],
+             ['integrations', '/integrations', 'Integrations', 'notify'],
+             ['routing', '/routing', 'Routing Matrix', 'notify'],
+             ['messages', '/messages', 'Messages', 'notify'],
            ]],
            ['Deploy', [
-             ['services', '/admin/services', 'Services', 'deploy'],
-             ['deployments', '/admin/deployments', 'Deployments', 'deploy'],
-             ['servers', '/admin/servers', 'Servers', 'servers'],
-             ['terminal', '/admin/terminal', 'Terminal', 'servers', 'manage'],
-             ['ssh-keys', '/admin/ssh-keys', 'SSH keys', 'servers'],
-             ['nginx', '/admin/nginx', 'Nginx', 'network'],
-             ['dns', '/admin/dns', 'DNS', 'network'],
+             ['services', '/services', 'Services', 'deploy'],
+             ['deployments', '/deployments', 'Deployments', 'deploy'],
+             ['servers', '/servers', 'Servers', 'servers'],
+             ['terminal', '/terminal', 'Terminal', 'servers', 'manage'],
+             ['ssh-keys', '/ssh-keys', 'SSH keys', 'servers'],
+             ['nginx', '/nginx', 'Nginx', 'network'],
+             ['dns', '/dns', 'DNS', 'network'],
            ]],
            ['System', [
-             ['queue', '/admin/queue', 'Queue', null],
-             ['users', '/admin/users', 'Users', 'admin'],
-             ['settings', '/admin/settings', 'Settings', 'admin'],
+             ['queue', '/queue', 'Queue', null],
+             ['users', '/users', 'Users', 'admin'],
+             ['settings', '/settings', 'Settings', 'admin'],
            ]],
          ].forEach(function(group) {
            var items = group[1].filter(function(item) { return item[4] === 'manage' ? (typeof locals.can !== 'function' || locals.can(item[3], 'manage')) : canView(item[3]); });
@@ -48,11 +48,11 @@
     <% if (locals.adminUser) { %>
       <div class="sidebar-foot">
         <% var whoName = adminUser.name || adminUser.email || adminUser.username || 'Account'; %>
-        <a class="who" href="/admin/account" title="Your account" <%- locals.activeNav === 'account' ? 'aria-current="page"' : '' %>>
+        <a class="who" href="/account" title="Your account" <%- locals.activeNav === 'account' ? 'aria-current="page"' : '' %>>
           <span class="avatar"><%= whoName.slice(0, 1).toUpperCase() %></span>
           <span class="who-name"><%= whoName %></span>
         </a>
-        <form method="POST" action="/admin/logout" class="inline-form">
+        <form method="POST" action="/logout" class="inline-form">
           <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
           <button type="submit" class="btn btn-ghost btn-sm" title="Sign out">
             <%- include('icon', { name: 'logout', size: 14 }) %><span>Sign out</span>

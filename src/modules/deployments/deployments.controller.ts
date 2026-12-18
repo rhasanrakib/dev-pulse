@@ -12,6 +12,7 @@ import { ACTIVE_DEPLOYMENT_STATUSES } from './schemas/deployment.schema';
 import { errorText, pageLocals, redirectWithSession, session, setFlash, str } from '../../common/methods/admin-page';
 import { remote } from './remote-commands';
 import { LineBuffer } from './line-buffer';
+import { stripAnsi } from '../../common/methods/strip-ansi';
 import { openEventStream } from '../../common/methods/event-stream';
 import { Area } from '../../common/decorators/area.decorator';
 
@@ -22,7 +23,7 @@ function adminName(req: Request): string {
   return (session(req)?.adminUser?.name || session(req)?.adminUser?.email || 'admin');
 }
 
-@Controller('admin/deployments')
+@Controller('deployments')
 @Area('deploy')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class DeploymentsController {
@@ -67,7 +68,7 @@ export class DeploymentsController {
     const deployment = await this.deployments.findById(id);
     if (!deployment) {
       setFlash(req, { error: 'Deployment not found. Old deployments are deleted.' });
-      return redirectWithSession(req, res, '/admin/deployments');
+      return redirectWithSession(req, res, '/deployments');
     }
     const [service, project, view] = await Promise.all([
       this.services.findById(deployment.serviceId),
@@ -93,7 +94,7 @@ export class DeploymentsController {
     if (!d) return res.status(404).send('Not found');
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="deployment-${id}.log"`);
-    return res.send(d.log);
+    return res.send(stripAnsi(d.log ?? ''));
   }
 
   /**
@@ -163,12 +164,12 @@ export class DeploymentsController {
     } catch (err) {
       setFlash(req, { error: errorText(err, 'The deployment could not be cancelled.') });
     }
-    return redirectWithSession(req, res, `/admin/deployments/${id}`);
+    return redirectWithSession(req, res, `/deployments/${id}`);
   }
 }
 
 /** Deploy, redeploy, roll back and stop, from a Service's page; plus its container logs. */
-@Controller('admin/services')
+@Controller('services')
 @Area('deploy')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class ServiceDeployController {
@@ -183,10 +184,10 @@ export class ServiceDeployController {
     try {
       const queued = await action();
       setFlash(req, { success: queued.merged ? 'A deployment of this Service was already waiting; it will build the latest commit.' : `${what} queued.` });
-      return redirectWithSession(req, res, `/admin/deployments/${queued.id}`);
+      return redirectWithSession(req, res, `/deployments/${queued.id}`);
     } catch (err) {
       setFlash(req, { error: errorText(err, `${what} could not be queued.`) });
-      return redirectWithSession(req, res, `/admin/services/${serviceId}`);
+      return redirectWithSession(req, res, `/services/${serviceId}`);
     }
   }
 

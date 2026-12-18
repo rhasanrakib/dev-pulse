@@ -8,7 +8,7 @@
 
   <header class="page-header">
     <div>
-      <ol class="crumbs"><li><a href="/admin/nginx">Nginx</a></li><li aria-current="page">New site</li></ol>
+      <ol class="crumbs"><li><a href="/nginx">Nginx</a></li><li aria-current="page">New site</li></ol>
       <h1>New nginx site</h1>
       <p class="page-desc">Pick a server and a template, preview the file, then save. Dev Pulse writes it, runs <code>nginx -t</code> and reloads nginx; if the test fails the file is removed again.</p>
     </div>
@@ -19,7 +19,7 @@
       <div class="empty" id="new-site-blocked">
         <span class="empty-title">No connected server</span>
         <p>Add a server and confirm its host key first.</p>
-        <a href="/admin/servers/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add server</a>
+        <a href="/servers/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add server</a>
       </div>
     </section>
   <% } else { %>
@@ -28,7 +28,7 @@
       <div class="callout is-error" id="form-error"><%- include('../../partials/icon', { name: 'error' }) %><div class="callout-body"><%= formError %></div></div>
     <% } %>
 
-    <form action="/admin/nginx/new" method="POST" class="panel" id="nginx-site-form">
+    <form action="/nginx/new" method="POST" class="panel" id="nginx-site-form">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <input type="hidden" name="serviceId" value="<%= form.serviceId %>">
       <div class="panel-body form">
@@ -110,7 +110,7 @@
         <% } %>
 
         <div class="form-actions">
-          <a href="/admin/nginx" class="btn btn-ghost">Cancel</a>
+          <a href="/nginx" class="btn btn-ghost">Cancel</a>
           <button type="submit" name="action" value="preview" class="btn" id="preview-site"><%= preview !== null ? 'Preview again' : 'Preview' %></button>
           <button type="submit" name="action" value="save" class="btn btn-primary" id="save-site">Save and test</button>
         </div>

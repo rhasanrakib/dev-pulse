@@ -14,7 +14,7 @@ A Dev Pulse login can run commands on every Server and read every secret, so a s
 
 ## Showing Env Files
 
-- `POST /admin/services/:id/env-files/:fileId/reveal` needs Manage on Deploy, the CSRF token and the password. It answers JSON with `no-store`. The page fetches it on demand and clears it when the dialog closes.
+- `POST /services/:id/env-files/:fileId/reveal` needs Manage on Deploy, the CSRF token and the password. It answers JSON with `no-store`. The page fetches it on demand and clears it when the dialog closes.
 - Wrong passwords are limited to 5 per 15 minutes per User. The log records which User saw which file of which Service, never the values.
 - The password is asked for every time, not once per session, so an unattended signed-in browser does not expose them.
 

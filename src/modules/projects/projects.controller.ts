@@ -37,7 +37,7 @@ function redirectWithSession(req: Request, res: Response, url: string) {
   }
 }
 
-@Controller('admin/projects')
+@Controller('projects')
 @Area('notify')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class ProjectsController {
@@ -120,13 +120,13 @@ export class ProjectsController {
       return redirectWithSession(
         req,
         res,
-        `/admin/projects/${project._id.toString()}`,
+        `/projects/${project._id.toString()}`,
       );
     } catch (err: any) {
       session.flash = {
         error: err.message || 'Failed to create project.',
       };
-      return redirectWithSession(req, res, '/admin/projects/new');
+      return redirectWithSession(req, res, '/projects/new');
     }
   }
 
@@ -145,7 +145,7 @@ export class ProjectsController {
     const project = await this.projectsService.findById(id).catch(() => null);
     if (!project) {
       session.flash = { error: 'Project not found.' };
-      return redirectWithSession(req, res, '/admin/projects');
+      return redirectWithSession(req, res, '/projects');
     }
 
     const notificationTypes =
@@ -225,7 +225,7 @@ export class ProjectsController {
     } catch (err: any) {
       session.flash = { error: err?.message || 'Failed to save the defaults.' };
     }
-    return redirectWithSession(req, res, `/admin/projects/${id}#messaging`);
+    return redirectWithSession(req, res, `/projects/${id}#messaging`);
   }
 
   @Get(':id/edit')
@@ -243,7 +243,7 @@ export class ProjectsController {
     const project = await this.projectsService.findById(id).catch(() => null);
     if (!project) {
       session.flash = { error: 'Project not found.' };
-      return redirectWithSession(req, res, '/admin/projects');
+      return redirectWithSession(req, res, '/projects');
     }
 
     return res.render('admin/projects/edit', {
@@ -289,11 +289,11 @@ export class ProjectsController {
         session.flash = {
           error: err.message || 'Failed to update project.',
         };
-        return redirectWithSession(req, res, `/admin/projects/${id}/edit`);
+        return redirectWithSession(req, res, `/projects/${id}/edit`);
       }
     }
 
-    return redirectWithSession(req, res, `/admin/projects/${id}`);
+    return redirectWithSession(req, res, `/projects/${id}`);
   }
 
   @Post(':id/toggle')
@@ -322,7 +322,7 @@ export class ProjectsController {
       }
     }
 
-    return redirectWithSession(req, res, `/admin/projects/${id}`);
+    return redirectWithSession(req, res, `/projects/${id}`);
   }
 
   @Post(':id/rotate-key')
@@ -354,7 +354,7 @@ export class ProjectsController {
       }
     }
 
-    return redirectWithSession(req, res, `/admin/projects/${id}`);
+    return redirectWithSession(req, res, `/projects/${id}`);
   }
 
   @Post(':id/revoke-key')
@@ -383,7 +383,7 @@ export class ProjectsController {
       }
     }
 
-    return redirectWithSession(req, res, `/admin/projects/${id}`);
+    return redirectWithSession(req, res, `/projects/${id}`);
   }
 
   @Post(':id/regenerate-key')
@@ -415,7 +415,7 @@ export class ProjectsController {
       }
     }
 
-    return redirectWithSession(req, res, `/admin/projects/${id}`);
+    return redirectWithSession(req, res, `/projects/${id}`);
   }
 
   @Post(':id/delete')
@@ -444,6 +444,6 @@ export class ProjectsController {
       }
     }
 
-    return redirectWithSession(req, res, '/admin/projects');
+    return redirectWithSession(req, res, '/projects');
   }
 }

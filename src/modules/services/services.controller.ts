@@ -31,7 +31,7 @@ export const SERVICE_TABS = [
 ] as const;
 type Tab = (typeof SERVICE_TABS)[number][0];
 
-@Controller('admin/services')
+@Controller('services')
 @Area('deploy')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class ServicesController {
@@ -123,7 +123,7 @@ export class ServicesController {
       }
       const service = await this.services.create(input);
       setFlash(req, { success: 'Service created. Add its deploy key to the repo, then deploy.' });
-      return redirectWithSession(req, res, `/admin/services/${service._id}?tab=repos`);
+      return redirectWithSession(req, res, `/services/${service._id}?tab=repos`);
     } catch (err) {
       session(req).serviceDraft = {
         ...body,
@@ -132,7 +132,7 @@ export class ServicesController {
         sshKeyId: input.repo.sshKeyId === 'generate' ? '' : input.repo.sshKeyId,
       };
       setFlash(req, { error: errorText(err, 'The Service could not be created.') });
-      return redirectWithSession(req, res, `/admin/services/new${input.projectId ? `?projectId=${encodeURIComponent(input.projectId)}` : ''}`);
+      return redirectWithSession(req, res, `/services/new${input.projectId ? `?projectId=${encodeURIComponent(input.projectId)}` : ''}`);
     }
   }
 
@@ -141,7 +141,7 @@ export class ServicesController {
     const service = await this.services.findById(id);
     if (!service) {
       setFlash(req, { error: 'Service not found.' });
-      return redirectWithSession(req, res, '/admin/services');
+      return redirectWithSession(req, res, '/services');
     }
     const tab = (SERVICE_TABS.find((t) => t[0] === tabParam)?.[0] ?? 'overview') as Tab;
     const s = session(req);
@@ -234,7 +234,7 @@ export class ServicesController {
 
   private back(req: Request, res: Response, id: string, tab: Tab, flash: Parameters<typeof setFlash>[1]) {
     setFlash(req, flash);
-    return redirectWithSession(req, res, `/admin/services/${id}?tab=${tab}`);
+    return redirectWithSession(req, res, `/services/${id}?tab=${tab}`);
   }
 
   @Post(':id/settings')
@@ -398,7 +398,7 @@ export class ServicesController {
       const service = await this.services.getById(id);
       await this.services.delete(id);
       setFlash(req, { success: `Service "${service.name}" deleted. Its containers were left running; stop them first if needed.` });
-      return redirectWithSession(req, res, `/admin/projects/${service.projectId}#services`);
+      return redirectWithSession(req, res, `/projects/${service.projectId}#services`);
     } catch (err) {
       return this.back(req, res, id, 'settings', { error: errorText(err, 'The Service could not be deleted.') });
     }

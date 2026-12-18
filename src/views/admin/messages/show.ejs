@@ -13,7 +13,7 @@
 
   <header class="page-header">
     <div>
-      <ol class="crumbs"><li><a href="/admin/messages">Messages</a></li><li aria-current="page"><%= isEmail ? 'Email' : 'SMS' %></li></ol>
+      <ol class="crumbs"><li><a href="/messages">Messages</a></li><li aria-current="page"><%= isEmail ? 'Email' : 'SMS' %></li></ol>
       <div class="page-title">
         <h1><%= heading %></h1>
         <%- include('../../partials/message-status', { status: message.status, pill: true, id: 'message-status' }) %>
@@ -27,7 +27,7 @@
     </div>
     <div class="page-actions">
       <% if (canRetry) { %>
-        <form action="/admin/messages/<%= message._id %>/retry" method="POST" class="inline-form" id="retry-form">
+        <form action="/messages/<%= message._id %>/retry" method="POST" class="inline-form" id="retry-form">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'send', size: 14 }) %>Retry</button>
         </form>
@@ -122,7 +122,7 @@
       <section class="panel">
         <div class="panel-head"><h2>Delivery</h2></div>
         <ul class="list">
-          <li><span class="k">Project</span><span class="v"><% if (project) { %><a href="/admin/projects/<%= project._id %>"><%= project.name %></a><% } else { %>Deleted<% } %></span></li>
+          <li><span class="k">Project</span><span class="v"><% if (project) { %><a href="/projects/<%= project._id %>"><%= project.name %></a><% } else { %>Deleted<% } %></span></li>
           <li><span class="k">Integration</span><span class="v"><code><%= message.integrationKey %></code></span></li>
           <li><span class="k">Created</span><span class="v"><%= fmt(message.createdAt) %></span></li>
           <li><span class="k">Sent</span><span class="v"><%= fmt(message.sentAt) %></span></li>

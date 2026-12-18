@@ -33,7 +33,7 @@ function adminName(req: Request): string {
   return (session(req)?.adminUser?.name || session(req)?.adminUser?.email || 'admin');
 }
 
-@Controller('admin/dns')
+@Controller('dns')
 @Area('network')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class DnsController {
@@ -50,7 +50,7 @@ export class DnsController {
   }
 
   private zoneUrl(tokenId: string, zoneId: string) {
-    return `/admin/dns/${encodeURIComponent(tokenId)}/zones/${encodeURIComponent(zoneId)}`;
+    return `/dns/${encodeURIComponent(tokenId)}/zones/${encodeURIComponent(zoneId)}`;
   }
 
   @Get()
@@ -79,7 +79,7 @@ export class DnsController {
       session(req).dnsTokenDraft = str(body.name);
       setFlash(req, { error: errorText(err, 'The token could not be added.') });
     }
-    return redirectWithSession(req, res, '/admin/dns');
+    return redirectWithSession(req, res, '/dns');
   }
 
   @Post('tokens/:id/check')
@@ -90,7 +90,7 @@ export class DnsController {
     } catch (err) {
       setFlash(req, { error: errorText(err, 'The token could not be checked.') });
     }
-    return redirectWithSession(req, res, '/admin/dns');
+    return redirectWithSession(req, res, '/dns');
   }
 
   @Post('tokens/:id/delete')
@@ -101,7 +101,7 @@ export class DnsController {
     } catch (err) {
       setFlash(req, { error: errorText(err, 'The token could not be removed.') });
     }
-    return redirectWithSession(req, res, '/admin/dns');
+    return redirectWithSession(req, res, '/dns');
   }
 
   @Get(':tokenId/zones/:zoneId')
@@ -118,7 +118,7 @@ export class DnsController {
       data = await this.dns.zone(tokenId, zoneId);
     } catch (err) {
       setFlash(req, { error: errorText(err, 'The zone could not be read.') });
-      return redirectWithSession(req, res, '/admin/dns');
+      return redirectWithSession(req, res, '/dns');
     }
     const s = session(req);
     const draft = s?.dnsRecordDraft?.zoneId === zoneId ? s.dnsRecordDraft.input : null;

@@ -19,32 +19,32 @@
   </header>
 
   <section class="stats" aria-label="Configuration">
-    <a class="panel stat" href="/admin/projects">
+    <a class="panel stat" href="/projects">
       <span class="stat-label">Projects</span>
       <span class="stat-value" id="metric-projects"><%= locals.projectCount ?? 0 %></span>
       <span class="stat-sub">
         <span class="status <%= (locals.enabledProjectCount ?? 0) > 0 ? 'is-live' : 'is-off' %>"><span><span id="metric-projects-enabled"><%= locals.enabledProjectCount ?? 0 %></span> enabled</span></span>
       </span>
     </a>
-    <a class="panel stat" href="/admin/integrations">
+    <a class="panel stat" href="/integrations">
       <span class="stat-label">Integrations</span>
       <span class="stat-value" id="metric-integrations"><%= locals.integrationCount ?? 0 %></span>
       <span class="stat-sub">
         <span class="status <%= (locals.enabledIntegrationCount ?? 0) > 0 ? 'is-live' : 'is-off' %>"><span><span id="metric-integrations-enabled"><%= locals.enabledIntegrationCount ?? 0 %></span> enabled</span></span>
       </span>
     </a>
-    <a class="panel stat" href="/admin/projects">
+    <a class="panel stat" href="/projects">
       <span class="stat-label">Notification Types</span>
       <span class="stat-value" id="metric-types"><%= locals.typeCount ?? 0 %></span>
       <span class="stat-sub">across all Projects</span>
     </a>
-    <a class="panel stat" href="/admin/routing">
+    <a class="panel stat" href="/routing">
       <span class="stat-label">Active Routes</span>
       <span class="stat-value" id="metric-routes"><%= locals.enabledRouteCount ?? 0 %></span>
       <span class="stat-sub">enabled delivery paths</span>
     </a>
     <% var m24 = locals.messages24h || { sent: 0, failed: 0, pending: 0 }; %>
-    <a class="panel stat" href="/admin/messages<%= m24.failed > 0 ? '?status=failed' : '' %>">
+    <a class="panel stat" href="/messages<%= m24.failed > 0 ? '?status=failed' : '' %>">
       <span class="stat-label">Messages (24h)</span>
       <span class="stat-value" id="metric-messages"><%= m24.sent + m24.failed + m24.pending %></span>
       <span class="stat-sub">
@@ -58,7 +58,7 @@
       </span>
     </a>
     <% var d24 = locals.deployments24h || { succeeded: 0, failed: 0, active: 0 }; %>
-    <a class="panel stat" href="/admin/deployments<%= d24.failed > 0 ? '?status=failed' : '' %>">
+    <a class="panel stat" href="/deployments<%= d24.failed > 0 ? '?status=failed' : '' %>">
       <span class="stat-label">Deployments (24h)</span>
       <span class="stat-value" id="metric-deployments"><%= d24.succeeded + d24.failed %></span>
       <span class="stat-sub">
@@ -79,7 +79,7 @@
     <section class="panel" id="queue-summary">
       <div class="panel-head">
         <h2>Live queue <span class="ident">devrelay-notifications</span></h2>
-        <a class="link" href="/admin/queue">Queue status</a>
+        <a class="link" href="/queue">Queue status</a>
       </div>
       <% if (queue.available) { %>
         <% var c = queue.counts;
@@ -120,13 +120,13 @@
     <section class="panel">
       <div class="panel-head">
         <h2>Projects</h2>
-        <a class="link" href="/admin/projects">All projects</a>
+        <a class="link" href="/projects">All projects</a>
       </div>
       <% if (projectRows.length === 0) { %>
         <div class="empty">
           <span class="empty-title">No Projects yet</span>
           <p>A Project is a service that sends Notifications with its own API key. Create one to get a key and a curl example.</p>
-          <a class="btn btn-primary" href="/admin/projects/new"><%- include('../partials/icon', { name: 'plus', size: 14 }) %>New Project</a>
+          <a class="btn btn-primary" href="/projects/new"><%- include('../partials/icon', { name: 'plus', size: 14 }) %>New Project</a>
         </div>
       <% } else { %>
         <div class="table-wrap">
@@ -139,7 +139,7 @@
                 <tr class="<%= p.enabled ? '' : 'is-disabled' %>">
                   <td>
                     <div class="cell-stack">
-                      <a class="name" href="/admin/projects/<%= p.id %>"><%= p.name %></a>
+                      <a class="name" href="/projects/<%= p.id %>"><%= p.name %></a>
                       <span class="ident"><%= p.slug %></span>
                     </div>
                   </td>
@@ -160,7 +160,7 @@
           </table>
         </div>
         <% if (moreProjects > 0) { %>
-          <div class="panel-foot"><a href="/admin/projects">and <%= moreProjects %> more</a></div>
+          <div class="panel-foot"><a href="/projects">and <%= moreProjects %> more</a></div>
         <% } %>
       <% } %>
     </section>

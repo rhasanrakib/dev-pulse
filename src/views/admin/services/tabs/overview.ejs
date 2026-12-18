@@ -17,7 +17,7 @@
     </section>
 
     <section class="panel">
-      <div class="panel-head"><h2>Recent deployments</h2><a class="link" href="/admin/services/<%= service._id %>?tab=deployments">All</a></div>
+      <div class="panel-head"><h2>Recent deployments</h2><a class="link" href="/services/<%= service._id %>?tab=deployments">All</a></div>
       <%- include('_deployment-rows', { rows: deployments.slice(0, 6), showActions: false }) %>
     </section>
   </div>
@@ -28,7 +28,7 @@
       <ul class="list" id="run-servers">
         <% service.runServerIds.forEach(function(id) { var sv = serversById[id.toString()]; %>
           <li>
-            <% if (sv) { %><a href="/admin/servers/<%= sv._id %>" class="name"><%= sv.name %></a><%- include('../../servers/_status', { server: sv }) %><% } else { %><span class="muted">Deleted server</span><% } %>
+            <% if (sv) { %><a href="/servers/<%= sv._id %>" class="name"><%= sv.name %></a><%- include('../../servers/_status', { server: sv }) %><% } else { %><span class="muted">Deleted server</span><% } %>
           </li>
         <% }); %>
       </ul>
@@ -38,9 +38,9 @@
       <div class="panel-body">
         <% var bs = serversById[service.build.serverId.toString()]; %>
         <dl class="kv kv-1">
-          <div><dt>Build server</dt><dd><% if (bs) { %><a href="/admin/servers/<%= bs._id %>"><%= bs.name %></a><% } else { %>Deleted<% } %></dd></div>
+          <div><dt>Build server</dt><dd><% if (bs) { %><a href="/servers/<%= bs._id %>"><%= bs.name %></a><% } else { %>Deleted<% } %></dd></div>
           <% if (service.composeSource === 'repo') { %>
-            <div><dt>Compose file</dt><dd class="mono sm"><a href="/admin/services/<%= service._id %>?tab=compose"><%= service.composePath || 'from the repo' %></a><% if (service.composeService) { %> · <%= service.composeService %><% } %></dd></div>
+            <div><dt>Compose file</dt><dd class="mono sm"><a href="/services/<%= service._id %>?tab=compose"><%= service.composePath || 'from the repo' %></a><% if (service.composeService) { %> · <%= service.composeService %><% } %></dd></div>
           <% } else { %>
             <div><dt>Dockerfile</dt><dd class="mono sm"><%= service.build.dockerfile %></dd></div>
             <div><dt>Context</dt><dd class="mono sm"><%= service.build.context %></dd></div>
@@ -50,7 +50,7 @@
       </div>
     </section>
     <section class="panel">
-      <div class="panel-head"><h2>Domains</h2><a class="link" href="/admin/nginx/new?serviceId=<%= service._id %>">Add nginx site</a></div>
+      <div class="panel-head"><h2>Domains</h2><a class="link" href="/nginx/new?serviceId=<%= service._id %>">Add nginx site</a></div>
       <% if (service.domains.length === 0) { %>
         <div class="panel-body"><p class="sm muted">None set. Add them in Settings to prefill nginx templates.</p></div>
       <% } else { %>
@@ -60,7 +60,7 @@
                var row = dd ? dd.rows.find(function(r) { return r.domain === d; }) : null;
                var c = row && row.check;
                var servers = function(ts) { return Array.from(new Set(ts.map(function(t) { return t.server; }))).join(', '); };
-               var zoneLink = row && row.zone ? '/admin/dns/' + row.zone.tokenId + '/zones/' + row.zone.id + '?q=' + encodeURIComponent(d) : null;
+               var zoneLink = row && row.zone ? '/dns/' + row.zone.tokenId + '/zones/' + row.zone.id + '?q=' + encodeURIComponent(d) : null;
                var tone, word, detail;
                if (!row) { tone = null; }
                else if (!row.zone) { tone = 'is-off'; word = 'Not in Cloudflare'; detail = row.error || 'No zone of your Cloudflare tokens holds it'; }
@@ -81,7 +81,7 @@
                 <% if (c && c.fix || zoneLink) { %>
                   <span class="row">
                     <% if (c && c.fix && c.fix.kind === 'add') { %>
-                      <form action="/admin/services/<%= service._id %>/dns" method="POST" class="inline-form">
+                      <form action="/services/<%= service._id %>/dns" method="POST" class="inline-form">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <input type="hidden" name="domain" value="<%= d %>">
                         <input type="hidden" name="fix" value="add">
@@ -104,7 +104,7 @@
             <div class="dialog-body"><p>Changes the <%= f.record.type %> record from <code><%= f.record.content %></code> to <code><%= f.target.address %></code> (<%= f.target.server %>). Visitors move to <%= f.target.server %> as resolvers pick up the change; whatever runs at <%= f.record.content %> stops getting this domain's traffic.</p></div>
             <div class="dialog-foot">
               <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
-              <form action="/admin/services/<%= service._id %>/dns" method="POST" class="inline-form">
+              <form action="/services/<%= service._id %>/dns" method="POST" class="inline-form">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <input type="hidden" name="domain" value="<%= row.domain %>">
                 <input type="hidden" name="fix" value="update">
@@ -116,7 +116,7 @@
         <% if (dd === null || (dd && dd.tokens === 0) || (dd && dd.unresolved.length)) { %>
           <div class="panel-body">
             <% if (dd === null) { %><p class="sm muted" id="dns-note">DNS could not be checked just now.</p>
-            <% } else if (dd.tokens === 0) { %><p class="sm muted" id="dns-note"><a href="/admin/dns">Add a Cloudflare token</a> to see where these domains point and fix them here.</p>
+            <% } else if (dd.tokens === 0) { %><p class="sm muted" id="dns-note"><a href="/dns">Add a Cloudflare token</a> to see where these domains point and fix them here.</p>
             <% } else { %><p class="sm muted" id="dns-note">Couldn't look up the address of <%= dd.unresolved.join(', ') %>.</p><% } %>
           </div>
         <% } %>
@@ -125,7 +125,7 @@
         <ul class="list" id="service-nginx-sites">
           <% nginxSites.forEach(function(ns) { var sv = serversById[ns.serverId.toString()]; %>
             <li>
-              <span class="cell-stack"><a href="/admin/nginx/sites/<%= ns._id %>" class="name"><%= ns.name %></a><span class="xs muted"><%= sv ? sv.name : 'nginx' %> · <%= ns.dir.replace('/etc/nginx/', '') %></span></span>
+              <span class="cell-stack"><a href="/nginx/sites/<%= ns._id %>" class="name"><%= ns.name %></a><span class="xs muted"><%= sv ? sv.name : 'nginx' %> · <%= ns.dir.replace('/etc/nginx/', '') %></span></span>
               <%- include('../../../partials/status', { tone: ns.enabled ? 'is-live' : 'is-off', text: ns.enabled ? 'Enabled' : 'Disabled' }) %>
             </li>
           <% }); %>

@@ -118,7 +118,7 @@ describe('Discord & Slack Providers with synchronous Integration testing (E2E)',
     extra: Record<string, string> = {},
   ): Promise<string> {
     const res = await adminAgent
-      .post('/admin/integrations')
+      .post('/integrations')
       .type('form')
       .send({
         name: NAME_PREFIX + name,
@@ -139,11 +139,11 @@ describe('Discord & Slack Providers with synchronous Integration testing (E2E)',
   /** Clicks "Test integration" and returns the rendered show page. */
   async function runAdminTest(id: string) {
     const post = await adminAgent
-      .post(`/admin/integrations/${id}/test`)
+      .post(`/integrations/${id}/test`)
       .type('form')
       .send({ _csrf: adminCsrf });
     expect(post.status).toBe(302);
-    expect(post.headers.location).toBe(`/admin/integrations/${id}`);
+    expect(post.headers.location).toBe(`/integrations/${id}`);
     const page = await adminAgent.get(post.headers.location);
     expect(page.status).toBe(200);
     return page.text;
@@ -254,7 +254,7 @@ describe('Discord & Slack Providers with synchronous Integration testing (E2E)',
       const doc = await integrationModel.findById(id).lean();
       expect(doc!.config).toEqual({ username: 'Deploy Bot', iconEmoji: ':rocket:' });
 
-      const page = await adminAgent.get(`/admin/integrations/${id}`);
+      const page = await adminAgent.get(`/integrations/${id}`);
       expect(page.text).toContain('id="slack-bot-identity"');
       expect(page.text).toContain(':rocket:');
 
@@ -273,12 +273,12 @@ describe('Discord & Slack Providers with synchronous Integration testing (E2E)',
       await runAdminTest(id);
       expect(webhook.received[0].body.icon_url).toBe('https://cdn.example.com/slack.png');
 
-      const edit = await adminAgent.get(`/admin/integrations/${id}/edit`);
+      const edit = await adminAgent.get(`/integrations/${id}/edit`);
       expect(edit.text).toContain('name="slackIconUrl"');
       expect(edit.text).not.toContain('name="avatarUrl"');
 
       const res = await adminAgent
-        .post(`/admin/integrations/${id}`)
+        .post(`/integrations/${id}`)
         .type('form')
         .send({
           name: NAME_PREFIX + 'Slack Icon',
@@ -304,7 +304,7 @@ describe('Discord & Slack Providers with synchronous Integration testing (E2E)',
     ])('rejects a Slack Integration with %s', async (_label, extra, message) => {
       const name = NAME_PREFIX + `Slack Invalid ${_label}`;
       const res = await adminAgent
-        .post('/admin/integrations')
+        .post('/integrations')
         .type('form')
         .send({
           name,
@@ -314,14 +314,14 @@ describe('Discord & Slack Providers with synchronous Integration testing (E2E)',
           ...extra,
           _csrf: adminCsrf,
         });
-      expect(res.headers.location).toBe('/admin/integrations/new');
-      const page = await adminAgent.get('/admin/integrations/new');
+      expect(res.headers.location).toBe('/integrations/new');
+      const page = await adminAgent.get('/integrations/new');
       expect(page.text).toContain(message);
       expect(await integrationModel.countDocuments({ name })).toBe(0);
     });
 
     it('renders a bot identity section per Provider on the new Integration form', async () => {
-      const page = await adminAgent.get('/admin/integrations/new');
+      const page = await adminAgent.get('/integrations/new');
       expect(page.text).toContain('data-provider-fields="discord"');
       expect(page.text).toContain('data-provider-fields="slack"');
       expect(page.text).toContain('<script src="/js/provider-fields.js"></script>');
@@ -378,7 +378,7 @@ describe('Discord & Slack Providers with synchronous Integration testing (E2E)',
     it('rejects a Test without a CSRF token and sends nothing', async () => {
       const id = await createIntegration('CSRF', 'discord', url('discord-ok'));
       const res = await adminAgent
-        .post(`/admin/integrations/${id}/test`)
+        .post(`/integrations/${id}/test`)
         .type('form')
         .send({});
       expect(res.status).toBe(403);
@@ -387,11 +387,11 @@ describe('Discord & Slack Providers with synchronous Integration testing (E2E)',
 
     it('redirects to the list with an error for an unknown Integration', async () => {
       const res = await adminAgent
-        .post('/admin/integrations/000000000000000000000000/test')
+        .post('/integrations/000000000000000000000000/test')
         .type('form')
         .send({ _csrf: adminCsrf });
-      expect(res.headers.location).toBe('/admin/integrations');
-      const list = await adminAgent.get('/admin/integrations');
+      expect(res.headers.location).toBe('/integrations');
+      const list = await adminAgent.get('/integrations');
       expect(list.text).toContain('Integration not found.');
     });
   });

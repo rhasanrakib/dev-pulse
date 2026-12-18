@@ -58,7 +58,7 @@ function pickMessaging(body: any): MessagingIntegrationInput {
   return Object.fromEntries(keys.map((k) => [k, pick(body[k])])) as MessagingIntegrationInput;
 }
 
-@Controller('admin/integrations')
+@Controller('integrations')
 @Area('notify')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class IntegrationsController {
@@ -147,12 +147,12 @@ export class IntegrationsController {
       session.flash = {
         success: `Integration "${integration.name}" created with AES-256-GCM encrypted credentials.`,
       };
-      return redirectWithSession(req, res, '/admin/integrations');
+      return redirectWithSession(req, res, '/integrations');
     } catch (err: any) {
       session.flash = {
         error: err.message || 'Failed to create integration.',
       };
-      return redirectWithSession(req, res, '/admin/integrations/new');
+      return redirectWithSession(req, res, '/integrations/new');
     }
   }
 
@@ -174,7 +174,7 @@ export class IntegrationsController {
 
     if (!integration) {
       session.flash = { error: 'Integration not found.' };
-      return redirectWithSession(req, res, '/admin/integrations');
+      return redirectWithSession(req, res, '/integrations');
     }
 
     const { projectsById } = await this.projectLookup();
@@ -209,7 +209,7 @@ export class IntegrationsController {
 
     if (!integration) {
       session.flash = { error: 'Integration not found.' };
-      return redirectWithSession(req, res, '/admin/integrations');
+      return redirectWithSession(req, res, '/integrations');
     }
 
     const { projects } = await this.projectLookup();
@@ -250,19 +250,19 @@ export class IntegrationsController {
       session.flash = {
         success: 'Integration updated successfully.',
       };
-      return redirectWithSession(req, res, '/admin/integrations');
+      return redirectWithSession(req, res, '/integrations');
     } catch (err: any) {
       if (err instanceof ConfigCacheInvalidationError) {
         session.flash = {
           warning:
             'Saved in MongoDB, but Redis cache invalidation failed. Flush config cache in Settings.',
         };
-        return redirectWithSession(req, res, '/admin/integrations');
+        return redirectWithSession(req, res, '/integrations');
       }
       session.flash = {
         error: err.message || 'Failed to update integration.',
       };
-      return redirectWithSession(req, res, `/admin/integrations/${id}/edit`);
+      return redirectWithSession(req, res, `/integrations/${id}/edit`);
     }
   }
 
@@ -292,7 +292,7 @@ export class IntegrationsController {
       }
     }
 
-    return redirectWithSession(req, res, '/admin/integrations');
+    return redirectWithSession(req, res, '/integrations');
   }
 
   @Post(':id/delete')
@@ -321,7 +321,7 @@ export class IntegrationsController {
       }
     }
 
-    return redirectWithSession(req, res, '/admin/integrations');
+    return redirectWithSession(req, res, '/integrations');
   }
 
   @Post(':id/test')
@@ -344,7 +344,7 @@ export class IntegrationsController {
     } catch (err) {
       if (err instanceof BadRequestException) {
         session.flash = { error: `Test failed: ${err.message}` };
-        return redirectWithSession(req, res, `/admin/integrations/${id}`);
+        return redirectWithSession(req, res, `/integrations/${id}`);
       }
       session.flash = {
         error:
@@ -352,7 +352,7 @@ export class IntegrationsController {
             ? 'Integration not found.'
             : 'Test failed: unexpected error.',
       };
-      return redirectWithSession(req, res, '/admin/integrations');
+      return redirectWithSession(req, res, '/integrations');
     }
 
     session.flash = result.success
@@ -367,6 +367,6 @@ export class IntegrationsController {
         }
       : { error: `Test failed: ${result.error}.` };
 
-    return redirectWithSession(req, res, `/admin/integrations/${id}`);
+    return redirectWithSession(req, res, `/integrations/${id}`);
   }
 }

@@ -13,12 +13,12 @@
     </div>
     <div class="page-actions">
       <% if (allServers.length) { %>
-        <form action="/admin/nginx/scan" method="POST" class="inline-form">
+        <form action="/nginx/scan" method="POST" class="inline-form">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <% if (serverId) { %><input type="hidden" name="serverId" value="<%= serverId %>"><% } %>
           <button type="submit" class="btn" id="scan-all"><%- include('../../partials/icon', { name: 'refresh', size: 14 }) %><%= serverId ? 'Scan server' : 'Scan all' %></button>
         </form>
-        <a href="/admin/nginx/new<%= serverId ? '?serverId=' + serverId : '' %>" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>New site</a>
+        <a href="/nginx/new<%= serverId ? '?serverId=' + serverId : '' %>" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>New site</a>
       <% } %>
     </div>
   </header>
@@ -30,12 +30,12 @@
       <div class="empty" id="nginx-empty">
         <span class="empty-title">No servers yet</span>
         <p>Add a server and confirm its host key; then scan it to see its nginx sites.</p>
-        <a href="/admin/servers/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add server</a>
+        <a href="/servers/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add server</a>
       </div>
     </section>
   <% } else { %>
     <% if (allServers.length > 1) { %>
-      <form method="GET" action="/admin/nginx" class="filters filters-bare" role="search">
+      <form method="GET" action="/nginx" class="filters filters-bare" role="search">
         <label for="filter-server" class="visually-hidden">Server</label>
         <select class="select" id="filter-server" name="serverId" data-auto-submit>
           <option value="">All servers</option>
@@ -50,7 +50,7 @@
     <% groups.forEach(function(g) { var sv = g.server; var scan = sv.nginxScan; %>
       <section class="panel" id="server-<%= sv._id %>" data-server="<%= sv.name %>">
         <div class="panel-head">
-          <h2><a href="/admin/servers/<%= sv._id %>"><%= sv.name %></a> <span class="ident"><%= sv.host %></span></h2>
+          <h2><a href="/servers/<%= sv._id %>"><%= sv.name %></a> <span class="ident"><%= sv.host %></span></h2>
           <div class="row">
             <% if (!sv.hostKey) { %>
               <%- include('../../partials/status', { tone: 'is-off', text: 'Not connected' }) %>
@@ -62,7 +62,7 @@
               <span class="xs muted">Scanned <%= new Date(scan.at).toLocaleString() %></span>
             <% } %>
             <% if (sv.hostKey) { %>
-              <form action="/admin/nginx/scan" method="POST" class="inline-form">
+              <form action="/nginx/scan" method="POST" class="inline-form">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <input type="hidden" name="serverId" value="<%= sv._id %>">
                 <button type="submit" class="btn btn-sm" data-scan="<%= sv._id %>"><%- include('../../partials/icon', { name: 'refresh', size: 14 }) %>Scan</button>
@@ -72,7 +72,7 @@
         </div>
 
         <% if (!sv.hostKey) { %>
-          <div class="panel-body"><p class="sm muted">Confirm this server's host key on <a href="/admin/servers/<%= sv._id %>">its page</a> before scanning.</p></div>
+          <div class="panel-body"><p class="sm muted">Confirm this server's host key on <a href="/servers/<%= sv._id %>">its page</a> before scanning.</p></div>
         <% } else if (!scan) { %>
           <div class="panel-body"><p class="sm muted">Not scanned yet. Scan reads <code>/etc/nginx/sites-available</code>, <code>sites-enabled</code>, <code>conf.d</code> and <code>certbot certificates</code>; it changes nothing.</p></div>
         <% } else { %>
@@ -90,8 +90,8 @@
                     <tr data-site="<%= site.path %>">
                       <td>
                         <div class="cell-stack">
-                          <a href="/admin/nginx/sites/<%= site._id %>" class="name"><%= site.name %></a>
-                          <span class="ident"><%= site.dir.replace('/etc/nginx/', '') %><%= svc ? ' · ' : '' %><% if (svc) { %><a href="/admin/services/<%= svc._id %>"><%= svc.name %></a><% } %></span>
+                          <a href="/nginx/sites/<%= site._id %>" class="name"><%= site.name %></a>
+                          <span class="ident"><%= site.dir.replace('/etc/nginx/', '') %><%= svc ? ' · ' : '' %><% if (svc) { %><a href="/services/<%= svc._id %>"><%= svc.name %></a><% } %></span>
                         </div>
                       </td>
                       <td class="sm hide-sm"><% if (site.serverNames.length) { %><%= site.serverNames.slice(0, 2).join(', ') %><%= site.serverNames.length > 2 ? ' +' + (site.serverNames.length - 2) : '' %><% } else { %><span class="muted">None</span><% } %></td>
@@ -104,7 +104,7 @@
               </table>
             </div>
           <% } else if (scan.ok) { %>
-            <div class="panel-body"><p class="sm muted">No site files. <a href="/admin/nginx/new?serverId=<%= sv._id %>">Create one from a template</a>.</p></div>
+            <div class="panel-body"><p class="sm muted">No site files. <a href="/nginx/new?serverId=<%= sv._id %>">Create one from a template</a>.</p></div>
           <% } %>
 
           <div class="panel-section">
@@ -128,12 +128,12 @@
                     </span>
                     <span class="row cert-actions">
                       <%- include('_cert-status', { cert: c }) %>
-                      <form action="/admin/nginx/certificates/<%= c._id %>/renew" method="POST" class="inline-form">
+                      <form action="/nginx/certificates/<%= c._id %>/renew" method="POST" class="inline-form">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <input type="hidden" name="dryRun" value="1">
                         <button type="submit" class="btn btn-ghost btn-sm">Test renewal</button>
                       </form>
-                      <form action="/admin/nginx/certificates/<%= c._id %>/renew" method="POST" class="inline-form">
+                      <form action="/nginx/certificates/<%= c._id %>/renew" method="POST" class="inline-form">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <button type="submit" class="btn btn-sm">Renew</button>
                       </form>
@@ -155,7 +155,7 @@
           </div>
           <div class="dialog-foot">
             <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
-            <form action="/admin/nginx/certificates/<%= c._id %>/delete" method="POST" class="inline-form">
+            <form action="/nginx/certificates/<%= c._id %>/delete" method="POST" class="inline-form">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-danger">Delete certificate</button>
             </form>

@@ -15,7 +15,7 @@
 
   <div class="stack">
     <% if (!user.email) { %>
-      <form action="/admin/account/email" method="POST" class="panel" id="add-email">
+      <form action="/account/email" method="POST" class="panel" id="add-email">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="panel-head"><h2>Add your email</h2></div>
         <div class="panel-body form">
@@ -34,7 +34,7 @@
         </div>
       </form>
     <% } else { %>
-      <form action="/admin/account/name" method="POST" class="panel" id="account-name">
+      <form action="/account/name" method="POST" class="panel" id="account-name">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="panel-head"><h2>Name</h2></div>
         <div class="panel-body form">
@@ -46,7 +46,7 @@
         </div>
       </form>
 
-      <form action="/admin/account/password" method="POST" class="panel" id="account-password">
+      <form action="/account/password" method="POST" class="panel" id="account-password">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="panel-head"><h2>Password</h2></div>
         <div class="panel-body form">
@@ -71,7 +71,7 @@
         </div>
       </form>
 
-      <form action="/admin/account/email" method="POST" class="panel" id="account-email">
+      <form action="/account/email" method="POST" class="panel" id="account-email">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="panel-head"><h2>Email</h2></div>
         <div class="panel-body form">
@@ -109,8 +109,8 @@
               </div>
             </div>
             <div class="row">
-              <button type="submit" class="btn btn-sm" formaction="/admin/account/recovery-codes">New recovery codes</button>
-              <button type="submit" class="btn btn-sm" formaction="/admin/account/authenticator/start">Move to a new phone</button>
+              <button type="submit" class="btn btn-sm" formaction="/account/recovery-codes">New recovery codes</button>
+              <button type="submit" class="btn btn-sm" formaction="/account/authenticator/start">Move to a new phone</button>
             </div>
             <p class="help">Both need your password and a current code. Lost the phone? Sign in with a recovery code, or ask an Owner to reset your authenticator.</p>
           </form>
@@ -121,7 +121,7 @@
         <div class="panel-head"><h2>Sessions</h2></div>
         <div class="panel-body row-between">
           <p class="sm text-2">Signed in on another computer you no longer use? Sign out everywhere but here.</p>
-          <form action="/admin/account/sign-out-others" method="POST" class="inline-form">
+          <form action="/account/sign-out-others" method="POST" class="inline-form">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="btn btn-sm">Sign out other sessions</button>
           </form>

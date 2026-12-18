@@ -9,7 +9,7 @@ import { pageLocals, redirectWithSession, session, setFlash } from '../../common
 import { terminalCsp } from '../../common/methods/terminal-csp';
 import { Area } from '../../common/decorators/area.decorator';
 
-@Controller('admin/terminal')
+@Controller('terminal')
 @Area('servers', 'manage')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class TerminalController {
@@ -30,11 +30,11 @@ export class TerminalController {
     const server = await this.servers.findById(serverId);
     if (!server) {
       setFlash(req, { error: 'Server not found.' });
-      return redirectWithSession(req, res, '/admin/terminal');
+      return redirectWithSession(req, res, '/terminal');
     }
     if (!server.hostKey) {
       setFlash(req, { warning: `Confirm ${server.name}'s host key before opening a terminal.` });
-      return redirectWithSession(req, res, `/admin/servers/${server._id}`);
+      return redirectWithSession(req, res, `/servers/${server._id}`);
     }
     const csp = res.getHeader('Content-Security-Policy');
     if (typeof csp === 'string') res.setHeader('Content-Security-Policy', terminalCsp(csp, req.get('host') ?? ''));

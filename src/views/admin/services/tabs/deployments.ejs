@@ -2,7 +2,7 @@
   <div class="panel-head">
     <h2>Deployments</h2>
     <% if (service.currentImageTag) { %>
-      <form action="/admin/services/<%= service._id %>/redeploy" method="POST" class="inline-form">
+      <form action="/services/<%= service._id %>/redeploy" method="POST" class="inline-form">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit" class="btn btn-sm" title="Start the current image again without building">Redeploy current image</button>
       </form>

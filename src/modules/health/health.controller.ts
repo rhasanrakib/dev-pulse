@@ -5,7 +5,7 @@ import type { Connection } from 'mongoose';
 import { Response } from 'express';
 import { RedisService } from '../redis/redis.service';
 
-@Controller('health')
+@Controller('api/health')
 export class HealthController {
   constructor(
     @InjectConnection() private readonly mongoConnection: Connection,

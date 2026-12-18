@@ -27,7 +27,7 @@ function draftOf(input: ServerInput, sshKeyChoice: string) {
   return { ...input, sshKeyId: sshKeyChoice === 'generate' ? '' : sshKeyChoice };
 }
 
-@Controller('admin/servers')
+@Controller('servers')
 @Area('servers')
 @UseGuards(AdminAuthGuard, CsrfGuard)
 export class ServersController {
@@ -92,12 +92,12 @@ export class ServersController {
       setFlash(req, choice === 'import'
         ? { success: 'Server added with your key. If its public key is already in authorized_keys on the server, go straight to confirming the host key.' }
         : { success: 'Server added. Authorize its key, then confirm the host key.' });
-      return redirectWithSession(req, res, `/admin/servers/${server._id}`);
+      return redirectWithSession(req, res, `/servers/${server._id}`);
     } catch (err) {
       await this.dropKey(madeKey);
       (req as any).session.serverDraft = draftOf(input, choice);
       setFlash(req, { error: errorText(err, 'The Server could not be saved.') + (choice === 'import' ? ' Paste the key again.' : '') });
-      return redirectWithSession(req, res, '/admin/servers/new');
+      return redirectWithSession(req, res, '/servers/new');
     }
   }
 
@@ -106,7 +106,7 @@ export class ServersController {
     const server = await this.servers.findById(id);
     if (!server) {
       setFlash(req, { error: 'Server not found.' });
-      return redirectWithSession(req, res, '/admin/servers');
+      return redirectWithSession(req, res, '/servers');
     }
     const [key, services] = await Promise.all([
       this.keys.findById(server.sshKeyId.toString()),
@@ -118,7 +118,7 @@ export class ServersController {
   @Get(':id/edit')
   async editForm(@Param('id') id: string, @Req() req: Request, @Res() res: Response) {
     const server = await this.servers.findById(id);
-    if (!server) return redirectWithSession(req, res, '/admin/servers');
+    if (!server) return redirectWithSession(req, res, '/servers');
     const s = (req as any).session;
     const draft = s?.serverDraft ?? null;
     if (s?.serverDraft) delete s.serverDraft;
@@ -141,12 +141,12 @@ export class ServersController {
       setFlash(req, unpinned
         ? { warning: 'Saved. The address or key changed, so the host key was unpinned: confirm it again.' }
         : { success: 'Server saved.' });
-      return redirectWithSession(req, res, `/admin/servers/${id}`);
+      return redirectWithSession(req, res, `/servers/${id}`);
     } catch (err) {
       await this.dropKey(madeKey);
       (req as any).session.serverDraft = draftOf(input, choice);
       setFlash(req, { error: errorText(err, 'The Server could not be saved.') + (choice === 'import' ? ' Paste the key again.' : '') });
-      return redirectWithSession(req, res, `/admin/servers/${id}/edit`);
+      return redirectWithSession(req, res, `/servers/${id}/edit`);
     }
   }
 
@@ -157,7 +157,7 @@ export class ServersController {
     } catch (err) {
       setFlash(req, { error: errorText(err, 'Could not read the host key.') });
     }
-    return redirectWithSession(req, res, `/admin/servers/${id}#host-key`);
+    return redirectWithSession(req, res, `/servers/${id}#host-key`);
   }
 
   @Post(':id/host-key/confirm')
@@ -173,7 +173,7 @@ export class ServersController {
     } catch (err) {
       setFlash(req, { error: errorText(err, 'Could not pin the host key.') });
     }
-    return redirectWithSession(req, res, `/admin/servers/${id}`);
+    return redirectWithSession(req, res, `/servers/${id}`);
   }
 
   @Post(':id/check')
@@ -186,14 +186,14 @@ export class ServersController {
     } catch (err) {
       setFlash(req, { error: errorText(err, 'The check failed.') });
     }
-    return redirectWithSession(req, res, `/admin/servers/${id}`);
+    return redirectWithSession(req, res, `/servers/${id}`);
   }
 
   /** Every container on the Server, live from `docker ps`. */
   @Get(':id/containers')
   async containers(@Param('id') id: string, @Req() req: Request, @Res() res: Response) {
     const server = await this.servers.findById(id);
-    if (!server) return redirectWithSession(req, res, '/admin/servers');
+    if (!server) return redirectWithSession(req, res, '/servers');
     let containers: Record<string, string>[] = [];
     let error: string | null = null;
     try {
@@ -224,10 +224,10 @@ export class ServersController {
             ? ` Its SSH key "${key.name}" is no longer used; you can delete it under Servers → SSH keys.`
             : ''),
       });
-      return redirectWithSession(req, res, '/admin/servers');
+      return redirectWithSession(req, res, '/servers');
     } catch (err) {
       setFlash(req, { error: errorText(err, 'The Server could not be deleted.') });
-      return redirectWithSession(req, res, `/admin/servers/${id}`);
+      return redirectWithSession(req, res, `/servers/${id}`);
     }
   }
 }

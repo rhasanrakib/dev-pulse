@@ -12,13 +12,13 @@
       <p class="page-desc">Every email and SMS sent through Dev Pulse, by the API or from Compose. Entries are deleted after the retention period; attachment files are never stored.</p>
     </div>
     <div class="page-actions">
-      <a href="/admin/messages/new?channel=sms" class="btn">Send SMS</a>
-      <a href="/admin/messages/new?channel=email" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Send email</a>
+      <a href="/messages/new?channel=sms" class="btn">Send SMS</a>
+      <a href="/messages/new?channel=email" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Send email</a>
     </div>
   </header>
 
   <section class="panel">
-    <form method="GET" action="/admin/messages" class="filters" role="search" id="message-filters">
+    <form method="GET" action="/messages" class="filters" role="search" id="message-filters">
       <label for="filter-project" class="visually-hidden">Project</label>
       <select class="select" id="filter-project" name="projectId" data-auto-submit>
         <option value="">All Projects</option>
@@ -42,7 +42,7 @@
       <label for="filter-q" class="visually-hidden">Recipient</label>
       <input type="search" class="input" id="filter-q" name="q" value="<%= filter.q %>" placeholder="Recipient email or phone">
       <button type="submit" class="btn">Filter</button>
-      <% if (filterQuery) { %><a href="/admin/messages" class="btn btn-ghost">Clear</a><% } %>
+      <% if (filterQuery) { %><a href="/messages" class="btn btn-ghost">Clear</a><% } %>
     </form>
 
     <% if (items.length === 0) { %>
@@ -50,11 +50,11 @@
         <% if (filterQuery) { %>
           <span class="empty-title">No Messages match these filters</span>
           <p>Messages older than the retention period are deleted automatically.</p>
-          <a href="/admin/messages" class="btn">Clear filters</a>
+          <a href="/messages" class="btn">Clear filters</a>
         <% } else { %>
           <span class="empty-title">No Messages yet</span>
           <p>Add an Email (SMTP) or SMS gateway Integration, assign it to a Project, then send with the Project's API key or from Compose.</p>
-          <a href="/admin/messages/new?channel=email" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Send email</a>
+          <a href="/messages/new?channel=email" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Send email</a>
         <% } %>
       </div>
     <% } else { %>
@@ -75,7 +75,7 @@
                 <td><%- include('../../partials/message-status', { status: m.status }) %></td>
                 <td>
                   <div class="cell-stack">
-                    <a href="/admin/messages/<%= m._id %>" class="name">
+                    <a href="/messages/<%= m._id %>" class="name">
                       <%= m.channel === 'email' ? (m.subject || '(no subject)') : m.phone %>
                     </a>
                     <span class="xs muted">
@@ -87,7 +87,7 @@
                   </div>
                 </td>
                 <td><span class="ident"><%= m.integrationKey %></span></td>
-                <td><% if (p) { %><a href="/admin/projects/<%= p._id %>"><%= p.name %></a><% } else { %><span class="muted">Deleted</span><% } %></td>
+                <td><% if (p) { %><a href="/projects/<%= p._id %>"><%= p.name %></a><% } else { %><span class="muted">Deleted</span><% } %></td>
                 <td class="r sm muted num" title="<%= new Date(m.createdAt).toISOString() %>"><%= new Date(m.createdAt).toLocaleString() %></td>
               </tr>
             <% }); %>
@@ -98,8 +98,8 @@
         <span id="messages-total"><%= total %> <%= total === 1 ? 'Message' : 'Messages' %><% if (pages > 1) { %> · page <%= page %> of <%= pages %><% } %></span>
         <% if (pages > 1) { var qs = filterQuery ? filterQuery + '&' : ''; %>
           <span class="row">
-            <% if (page > 1) { %><a class="btn btn-sm" href="/admin/messages?<%= qs %>page=<%= page - 1 %>" rel="prev">Newer</a><% } %>
-            <% if (page < pages) { %><a class="btn btn-sm" href="/admin/messages?<%= qs %>page=<%= page + 1 %>" rel="next">Older</a><% } %>
+            <% if (page > 1) { %><a class="btn btn-sm" href="/messages?<%= qs %>page=<%= page - 1 %>" rel="prev">Newer</a><% } %>
+            <% if (page < pages) { %><a class="btn btn-sm" href="/messages?<%= qs %>page=<%= page + 1 %>" rel="next">Older</a><% } %>
           </span>
         <% } %>
       </div>

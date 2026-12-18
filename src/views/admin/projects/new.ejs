@@ -8,7 +8,7 @@
 
   <header class="page-header">
     <div>
-      <ol class="crumbs"><li><a href="/admin/projects">Projects</a></li><li aria-current="page">New</li></ol>
+      <ol class="crumbs"><li><a href="/projects">Projects</a></li><li aria-current="page">New</li></ol>
       <h1>Create Project</h1>
       <p class="page-desc">An API key is generated on creation. You can copy it again any time from the Project page.</p>
     </div>
@@ -16,9 +16,9 @@
 
   <%- include('_form', {
     project: null,
-    action: '/admin/projects',
+    action: '/projects',
     submitLabel: 'Create Project & Generate API Key',
-    cancelHref: '/admin/projects',
+    cancelHref: '/projects',
   }) %>
 
   <%- include('../../partials/shell-end') %>
