@@ -16,6 +16,14 @@
         <div class="field">
           <label for="buildServerId" class="label">Build server</label>
           <select class="select" id="buildServerId" name="buildServerId">
+            <%
+              // The saved build server may have lost the build role. Show it rather
+              // than letting the browser silently display the first option.
+              var savedBuildId = service.build.serverId.toString();
+              var savedBuild = servers.find(function(s) { return s._id.toString() === savedBuildId; });
+              var savedListed = buildServers.some(function(s) { return s._id.toString() === savedBuildId; });
+            %>
+            <% if (!savedListed) { %><option value="" selected disabled><%= savedBuild ? savedBuild.name + ' (no build role: choose a build server)' : 'Deleted server: choose a build server' %></option><% } %>
             <% buildServers.forEach(function(sv) { %><option value="<%= sv._id %>" <%= sv._id.toString() === service.build.serverId.toString() ? 'selected' : '' %>><%= sv.name %></option><% }); %>
           </select>
         </div>
