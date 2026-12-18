@@ -1,6 +1,5 @@
 import { parse } from 'yaml';
-
-export const IMAGE_VARIABLE = 'DEVPULSE_IMAGE';
+import { IMAGE_VARIABLE } from '../constants/compose-file.constants';
 const MAX_COMPOSE_BYTES = 64 * 1024;
 
 /** The compose file a new Service starts with. */

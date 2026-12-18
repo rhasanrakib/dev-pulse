@@ -7,7 +7,7 @@ import {
 import { Queue } from 'bullmq';
 import { AppConfigService } from '../config/app-config.service';
 import { RedisService } from '../redis/redis.service';
-import { BULLMQ_PRIORITY, DELIVERY_ATTEMPTS, DELIVERY_BACKOFF_BASE_MS, DELIVERY_BACKOFF_TYPE, DELIVERY_JOB_NAME, DELIVERY_QUEUE_NAME } from './queue.constants';
+import { BULLMQ_PRIORITY, DELIVERY_ATTEMPTS, DELIVERY_BACKOFF_BASE_MS, DELIVERY_BACKOFF_TYPE, DELIVERY_JOB_NAME, DELIVERY_QUEUE_NAME } from '../../common/constants/queue.constants';
 import type { DeliveryJobData } from './interfaces/delivery-job-data.interface';
 import type { QueueStatus } from './interfaces/queue-status.interface';
 

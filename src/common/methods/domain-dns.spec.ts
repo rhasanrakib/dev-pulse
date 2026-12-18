@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
-import { checkDomain, sameAddress, zoneFor, type DnsRecordLite, type RunTarget } from './domain-dns';
+import { checkDomain, sameAddress, zoneFor } from './domain-dns';
+import type { DnsRecordLite, RunTarget } from '../interfaces/domain-dns.interface';
 
 const rec = (id: string, type: string, name: string, content: string): DnsRecordLite => ({ id, type, name, content, ttl: 1, proxied: false });
 const WEB1: RunTarget = { server: 'web-1', address: '203.0.113.9' };

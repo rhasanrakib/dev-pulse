@@ -1,5 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
-import { AREA_LABELS, type AccessLevel, type Area } from '../../common/methods/access';
+import { AREA_LABELS } from '../../common/constants/access.constants';
+import type { AccessLevel, Area } from '../../common/interfaces/access.interface';
 
 /** The signed-in User lacks the Access Level a page needs. */
 export class AdminForbiddenException extends ForbiddenException {

@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document } from 'mongoose';
-import { AREAS, LEVELS, ROLES } from '../../../common/methods/access';
-import type { Access, Role } from '../../../common/methods/access';
+import { AREAS, LEVELS, ROLES } from '../../../common/constants/access.constants';
+import type { Access, Role } from '../../../common/interfaces/access.interface';
 import type { UserStatus } from '../interfaces/admin-user.interface';
 
 export type AdminUserDocument = AdminUser & Document;

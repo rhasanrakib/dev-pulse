@@ -2,26 +2,13 @@ import type {
   IntegrationChannel,
   IntegrationProvider,
 } from '../../modules/integrations/interfaces/integration-provider.interface';
-
-export const INTEGRATION_PROVIDERS: IntegrationProvider[] = [
-  'discord',
-  'slack',
-  'smtp',
-  'sms_http',
-];
+import { INTEGRATION_PROVIDERS } from '../constants/integration-channel.constants';
 
 const CHANNEL_BY_PROVIDER: Record<IntegrationProvider, IntegrationChannel> = {
   discord: 'chat',
   slack: 'chat',
   smtp: 'email',
   sms_http: 'sms',
-};
-
-export const PROVIDER_LABELS: Record<IntegrationProvider, string> = {
-  discord: 'Discord',
-  slack: 'Slack',
-  smtp: 'Email (SMTP)',
-  sms_http: 'SMS (HTTP gateway)',
 };
 
 export function isIntegrationProvider(value: unknown): value is IntegrationProvider {
@@ -40,7 +27,3 @@ export function channelOf(provider: IntegrationProvider): IntegrationChannel {
 export function isChatProvider(provider: IntegrationProvider): boolean {
   return channelOf(provider) === 'chat';
 }
-
-/** Lowercase kebab-case, 2–64 chars: `school-a-smtp`. */
-export const INTEGRATION_KEY_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-export const INTEGRATION_KEY_MAX = 64;

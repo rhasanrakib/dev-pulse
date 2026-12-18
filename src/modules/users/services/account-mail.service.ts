@@ -6,19 +6,10 @@ import { IntegrationsService } from '../../integrations/integrations.service';
 import { SmtpProvider } from '../../providers/smtp.provider';
 import { AppConfigService } from '../../config/app-config.service';
 import type { SmtpConfig, SmtpCredentials } from '../../integrations/interfaces/smtp-config.interface';
-import type { AccountEmail } from '../account-mail.templates';
+import type { AccountEmail } from '../interfaces/account-mail.interface';
+import type { AccountMailState } from '../interfaces/account-mail.interface';
 
 const KEY = 'account-email';
-
-export interface AccountMailState {
-  /** The Email Integration that sends account mail, if one is picked. */
-  integrationId: string | null;
-  integrationName: string | null;
-  /** APP_URL, which links in the emails are built from. */
-  appUrl: string | null;
-  /** Both are set, so invitations and resets can go by email. */
-  ready: boolean;
-}
 
 /**
  * Sends invitations and password resets through the Email Integration an

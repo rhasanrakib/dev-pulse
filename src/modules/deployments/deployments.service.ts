@@ -12,38 +12,20 @@ import { isValidObjectId, Model, Types } from 'mongoose';
 import type { QueryFilter } from 'mongoose';
 import { AppConfigService } from '../config/app-config.service';
 import { RedisService } from '../redis/redis.service';
-import { ServicesService } from '../services/services.service';
+import { ProjectAppsService } from '../projects/project-apps.service';
 import { ServersService } from '../servers/servers.service';
 import { DeployQueue } from './deploy-queue.service';
-import { cancelKey } from './deployments.constants';
-import {
-  ACTIVE_DEPLOYMENT_STATUSES,
-  Deployment,
-  DeploymentDocument,
-  type DeploymentStatus,
-  type DeploymentTrigger,
-} from './schemas/deployment.schema';
+import { cancelKey } from '../../common/constants/deployments.constants';
+import { Deployment, DeploymentDocument } from './schemas/deployment.schema';
+import { ACTIVE_DEPLOYMENT_STATUSES } from '../../common/constants/deployments.constants';
+import type { DeploymentStatus, DeploymentTrigger } from './interfaces/deployment.interface';
 import type { DeploymentListFilter } from './interfaces/deployment-list-filter.interface';
 import type { RequestedCommit } from './interfaces/requested-commit.interface';
+import type { QueuedDeployment } from './interfaces/deployments.interface';
+import { STOP_STEPS, REUSE_STEPS, BUILD_STEPS } from '../../common/constants/deployments.constants';
 
 const PAGE_SIZE = 30;
 const RUNNING: DeploymentStatus[] = ['building', 'transferring', 'deploying'];
-
-export const BUILD_STEPS = [
-  { key: 'clone', label: 'Clone' },
-  { key: 'build', label: 'Build image' },
-  { key: 'transfer', label: 'Copy image' },
-  { key: 'deploy', label: 'Start containers' },
-  { key: 'cleanup', label: 'Clean up' },
-];
-export const REUSE_STEPS = BUILD_STEPS.filter((s) => !['clone', 'build'].includes(s.key));
-export const STOP_STEPS = [{ key: 'stop', label: 'Stop containers' }];
-
-/** What was queued, and whether it joined a deployment already waiting. */
-export interface QueuedDeployment {
-  id: string;
-  merged: boolean;
-}
 
 @Injectable()
 export class DeploymentsService implements OnApplicationBootstrap {
@@ -51,7 +33,7 @@ export class DeploymentsService implements OnApplicationBootstrap {
 
   constructor(
     @InjectModel(Deployment.name) private readonly model: Model<DeploymentDocument>,
-    private readonly services: ServicesService,
+    private readonly apps: ProjectAppsService,
     private readonly servers: ServersService,
     private readonly queue: DeployQueue,
     private readonly redis: RedisService,
@@ -79,56 +61,56 @@ export class DeploymentsService implements OnApplicationBootstrap {
     return this.model.findById(id).lean().exec();
   }
 
-  /** Queues a build of the Service's branch (or `commit`, from a push). */
-  async deploy(serviceId: string, by: string, trigger: 'manual' | 'webhook' = 'manual', commit?: RequestedCommit): Promise<QueuedDeployment> {
-    const service = await this.services.getById(serviceId);
+  /** Queues a build of the Project app's branch (or `commit`, from a push). */
+  async deploy(projectId: string, by: string, trigger: 'manual' | 'webhook' = 'manual', commit?: RequestedCommit): Promise<QueuedDeployment> {
+    const app = await this.apps.getById(projectId);
     // A build already waiting will pick up the newest commit: join it
     const waiting = await this.model
-      .findOne({ serviceId: service._id, status: 'queued', skipBuild: false, trigger: { $in: ['manual', 'webhook'] } })
+      .findOne({ projectId: app._id, status: 'queued', skipBuild: false, trigger: { $in: ['manual', 'webhook'] } })
       .lean()
       .exec();
     if (waiting) {
       await this.model
         .updateOne(
           { _id: waiting._id, status: 'queued' },
-          { $set: { commit: commit ?? { sha: null, message: null, author: null }, branch: service.repo.branch, ...(trigger === 'webhook' ? {} : { triggeredBy: by }) } },
+          { $set: { commit: commit ?? { sha: null, message: null, author: null }, branch: app.repo.branch, ...(trigger === 'webhook' ? {} : { triggeredBy: by }) } },
         )
         .exec();
       return { id: waiting._id.toString(), merged: true };
     }
-    return this.create(service, { trigger, by, commit, skipBuild: false, imageTag: null });
+    return this.create(app, { trigger, by, commit, skipBuild: false, imageTag: null });
   }
 
   /** Starts the image that is deployed now again, without building. */
-  async redeploy(serviceId: string, by: string): Promise<QueuedDeployment> {
-    const service = await this.services.getById(serviceId);
-    if (!service.currentImageTag) throw new BadRequestException('Nothing has been deployed yet');
-    const current = service.currentDeploymentId ? await this.model.findById(service.currentDeploymentId).lean().exec() : null;
-    return this.create(service, {
-      trigger: 'redeploy', by, skipBuild: true, imageTag: service.currentImageTag, commit: current?.commit, composeFile: current?.composeFile ?? null,
+  async redeploy(projectId: string, by: string): Promise<QueuedDeployment> {
+    const app = await this.apps.getById(projectId);
+    if (!app.currentImageTag) throw new BadRequestException('Nothing has been deployed yet');
+    const current = app.currentDeploymentId ? await this.model.findById(app.currentDeploymentId).lean().exec() : null;
+    return this.create(app, {
+      trigger: 'redeploy', by, skipBuild: true, imageTag: app.currentImageTag, commit: current?.commit, composeFile: current?.composeFile ?? null,
     });
   }
 
   /** Starts the image of an earlier successful deployment. */
-  async rollback(serviceId: string, deploymentId: string, by: string): Promise<QueuedDeployment> {
-    const service = await this.services.getById(serviceId);
+  async rollback(projectId: string, deploymentId: string, by: string): Promise<QueuedDeployment> {
+    const app = await this.apps.getById(projectId);
     const earlier = await this.findById(deploymentId);
-    if (!earlier || earlier.serviceId.toString() !== service._id.toString() || earlier.status !== 'succeeded' || !earlier.imageTag || earlier.trigger === 'stop') {
-      throw new BadRequestException('Choose an earlier successful deployment of this Service');
+    if (!earlier || earlier.projectId.toString() !== app._id.toString() || earlier.status !== 'succeeded' || !earlier.imageTag || earlier.trigger === 'stop') {
+      throw new BadRequestException('Choose an earlier successful deployment of this Project');
     }
-    return this.create(service, {
+    return this.create(app, {
       trigger: 'rollback', by, skipBuild: true, imageTag: earlier.imageTag, commit: earlier.commit, composeFile: earlier.composeFile ?? null,
     });
   }
 
   /** Queues `docker compose down` on every run Server. */
-  async stop(serviceId: string, by: string): Promise<QueuedDeployment> {
-    const service = await this.services.getById(serviceId);
-    return this.create(service, { trigger: 'stop', by, skipBuild: true, imageTag: service.currentImageTag });
+  async stop(projectId: string, by: string): Promise<QueuedDeployment> {
+    const app = await this.apps.getById(projectId);
+    return this.create(app, { trigger: 'stop', by, skipBuild: true, imageTag: app.currentImageTag });
   }
 
   private async create(
-    service: Awaited<ReturnType<ServicesService['getById']>>,
+    app: Awaited<ReturnType<ProjectAppsService['getById']>>,
     opts: {
       trigger: DeploymentTrigger;
       by: string;
@@ -139,15 +121,14 @@ export class DeploymentsService implements OnApplicationBootstrap {
       composeFile?: string | null;
     },
   ): Promise<QueuedDeployment> {
-    const targets = await Promise.all(service.runServerIds.map((id) => this.servers.findById(id)));
-    if (targets.some((t) => !t)) throw new ConflictException('A run server of this Service was deleted; fix it in Settings');
+    const targets = await Promise.all(app.runServerIds.map((id) => this.servers.findById(id)));
+    if (targets.some((t) => !t)) throw new ConflictException('A run server of this Project was deleted; fix it in Deploy settings');
     const steps = opts.trigger === 'stop' ? STOP_STEPS : opts.skipBuild ? REUSE_STEPS : BUILD_STEPS;
     const doc = await this.model.create({
-      serviceId: service._id,
-      projectId: service.projectId,
+      projectId: app.projectId,
       trigger: opts.trigger,
       triggeredBy: opts.by,
-      branch: service.repo.branch,
+      branch: app.repo.branch,
       commit: opts.commit ?? {},
       imageTag: opts.imageTag,
       skipBuild: opts.skipBuild,
@@ -205,10 +186,10 @@ export class DeploymentsService implements OnApplicationBootstrap {
     await this.redis.getClient().del(cancelKey(id)).catch(() => undefined);
   }
 
-  /** Deletes a Service's oldest deployments beyond the configured number. */
-  async prune(serviceId: Types.ObjectId, keepId: Types.ObjectId | null) {
+  /** Deletes a Project's oldest deployments beyond the configured number. */
+  async prune(projectId: Types.ObjectId, keepId: Types.ObjectId | null) {
     const old = await this.model
-      .find({ serviceId, status: { $nin: ACTIVE_DEPLOYMENT_STATUSES } })
+      .find({ projectId, status: { $nin: ACTIVE_DEPLOYMENT_STATUSES } })
       .sort({ createdAt: -1 })
       .skip(this.config.deploymentsKeepPerService)
       .select('_id')
@@ -230,7 +211,6 @@ export class DeploymentsService implements OnApplicationBootstrap {
   async list(filter: DeploymentListFilter) {
     const query: QueryFilter<DeploymentDocument> = { status: { $nin: ['queued', ...RUNNING] } };
     if (filter.projectId && isValidObjectId(filter.projectId)) query.projectId = new Types.ObjectId(filter.projectId);
-    if (filter.serviceId && isValidObjectId(filter.serviceId)) query.serviceId = new Types.ObjectId(filter.serviceId);
     if (filter.status && ['succeeded', 'failed', 'cancelled'].includes(filter.status)) query.status = filter.status as DeploymentStatus;
     const page = Math.max(1, Math.floor(filter.page) || 1);
     const [items, total] = await Promise.all([

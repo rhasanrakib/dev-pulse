@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { composeDir, isComposePath, isComposeServiceName, parseReadCompose, planRepoCompose } from './repo-compose';
-import { READ_COMPOSE_SCRIPT } from '../../modules/deployments/remote-commands';
+import { READ_COMPOSE_SCRIPT } from '../constants/deployments.constants';
 
 const TAG = 'devpulse/school-api:abc1234-a1b2c3';
 const LABELS = { 'devpulse.service': 's1', 'devpulse.commit': 'abc' };

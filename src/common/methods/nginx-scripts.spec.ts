@@ -3,7 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { NGINX_APPLY_SCRIPT, NGINX_SCAN_SCRIPT, parseNginxScan, sha256 } from './nginx-conf';
+import { parseNginxScan, sha256 } from './nginx-conf';
+import { NGINX_APPLY_SCRIPT, NGINX_SCAN_SCRIPT } from '../constants/nginx-conf.constants';
 
 /**
  * Runs the real shell scripts against a throwaway directory standing in for

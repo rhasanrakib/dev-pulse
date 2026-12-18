@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
-import { dnsRecordBody, fullName, isCloudflareId, shortName, ttlLabel, type DnsRecordInput } from './dns-record';
+import { dnsRecordBody, fullName, isCloudflareId, shortName, ttlLabel } from './dns-record';
+import type { DnsRecordInput } from '../interfaces/dns-record.interface';
 
 const ZONE = 'school.com';
 const rec = (over: Partial<DnsRecordInput>): DnsRecordInput => ({

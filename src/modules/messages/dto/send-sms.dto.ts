@@ -9,9 +9,10 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
-import { INTEGRATION_KEY_REGEX } from '../../../common/methods/integration-channel';
-import { E164_REGEX, normalizePhone } from '../../../common/methods/address-list';
-import { MAX_SMS_LENGTH, MAX_SMS_RECIPIENTS } from '../messages.constants';
+import { INTEGRATION_KEY_REGEX } from '../../../common/constants/integration-channel.constants';
+import { normalizePhone } from '../../../common/methods/address-list';
+import { E164_REGEX } from '../../../common/constants/address-list.constants';
+import { MAX_SMS_LENGTH, MAX_SMS_RECIPIENTS } from '../../../common/constants/messages.constants';
 
 export class SendSmsDto {
   /** Integration key; omitted means the Project's default SMS Integration. */

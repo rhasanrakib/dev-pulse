@@ -1,12 +1,5 @@
 import { registerDecorator, ValidationOptions } from 'class-validator';
-
-export const METADATA_LIMITS = {
-  maxEntries: 20,
-  maxKeyLength: 64,
-  maxStringValueLength: 500,
-} as const;
-
-export type FlatMetadata = Record<string, string | number | boolean>;
+import { METADATA_LIMITS } from '../constants/is-flat-metadata.constants';
 
 /** Returns a reason the value is not valid flat metadata, or null if it is. */
 export function flatMetadataViolation(value: unknown): string | null {

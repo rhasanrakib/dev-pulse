@@ -5,8 +5,10 @@ import { InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model, type Types } from 'mongoose';
 import { AppConfigService } from '../config/app-config.service';
 import { decryptSecret, encryptSecret } from '../../common/methods/crypto.util';
-import { dnsRecordBody, isEditableType, type DnsRecordInput } from '../../common/methods/dns-record';
-import { checkDomain, zoneFor, type RunTarget } from '../../common/methods/domain-dns';
+import { dnsRecordBody, isEditableType } from '../../common/methods/dns-record';
+import type { DnsRecordInput } from '../../common/interfaces/dns-record.interface';
+import { checkDomain, zoneFor } from '../../common/methods/domain-dns';
+import type { RunTarget } from '../../common/interfaces/domain-dns.interface';
 import { CloudflareClient, CloudflareError } from './cloudflare.client';
 import { CloudflareToken, CloudflareTokenDocument } from './schemas/cloudflare-token.schema';
 import type {

@@ -3,7 +3,8 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import * as argon2 from 'argon2';
 import { AdminUser, AdminUserDocument } from '../schemas/admin-user.schema';
-import { normalizeAccess, type Access, type Role } from '../../../common/methods/access';
+import { normalizeAccess } from '../../../common/methods/access';
+import type { Access, Role } from '../../../common/interfaces/access.interface';
 import { normalizeEmail } from '../../../common/methods/auth-token';
 import type { CurrentUser, SessionUser } from '../interfaces/admin-user.interface';
 

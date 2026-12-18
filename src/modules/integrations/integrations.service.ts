@@ -35,12 +35,8 @@ import type {
   SmsGatewayCredentials,
 } from './interfaces/sms-gateway-config.interface';
 import type { MessageSendResult } from '../providers/interfaces/message-provider.interface';
-import {
-  INTEGRATION_KEY_MAX,
-  INTEGRATION_KEY_REGEX,
-  isChatProvider,
-  isIntegrationProvider,
-} from '../../common/methods/integration-channel';
+import { isChatProvider, isIntegrationProvider } from '../../common/methods/integration-channel';
+import { INTEGRATION_KEY_MAX, INTEGRATION_KEY_REGEX } from '../../common/constants/integration-channel.constants';
 import {
   assertPublicHost,
   assertSmtpPort,
@@ -54,14 +50,7 @@ import {
 } from './messaging-integration-config';
 import { SmtpProvider } from '../providers/smtp.provider';
 import { SmsHttpProvider } from '../providers/sms-http.provider';
-
-/** Every field the Integration form can submit. */
-export type IntegrationInput = {
-  name: string;
-  webhookUrl?: string;
-  projectIds: ProjectIdsInput;
-} & BotIdentityInput &
-  MessagingIntegrationInput;
+import type { IntegrationInput } from './interfaces/integrations.interface';
 
 /** Slack shows at most 80 characters of a sender name. */
 const SLACK_USERNAME_MAX = 80;

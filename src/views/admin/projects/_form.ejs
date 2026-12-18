@@ -1,6 +1,7 @@
 <%#
   Project create/edit form.
-  Locals: project (ProjectDocument or null), action, submitLabel, cancelHref, csrfToken
+  Locals: project (ProjectDocument or null), action, submitLabel, cancelHref, csrfToken,
+          tags (all tags, for the dropdown), tagName (the Project's tag, or '')
 %>
 <% var p = project || {}; var editing = !!project; %>
 <form action="<%= action %>" method="POST" class="panel">
@@ -25,6 +26,15 @@
     <div class="field">
       <label for="description" class="label">Description<span class="opt">optional</span></label>
       <textarea class="textarea" id="description" name="description" rows="2" placeholder="What this service is and who owns it"><%= p.description || '' %></textarea>
+    </div>
+
+    <div class="field">
+      <label for="tag" class="label">Tag<span class="opt">optional</span></label>
+      <input type="text" class="input" id="tag" name="tag" value="<%= locals.tagName || '' %>" list="project-tags" maxlength="40" autocomplete="off" placeholder="<%= (locals.tags || []).length ? 'Choose a tag or type a new one' : 'Type a tag, e.g. Payments' %>">
+      <datalist id="project-tags">
+        <% (locals.tags || []).forEach(function(t) { %><option value="<%= t.name %>"></option><% }); %>
+      </datalist>
+      <span class="help">Groups Projects in the tag view of the Projects page. A new name creates the tag; clear it to remove the tag.</span>
     </div>
 
     <div class="field">

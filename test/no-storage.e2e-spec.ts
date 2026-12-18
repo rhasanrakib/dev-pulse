@@ -40,7 +40,6 @@ const ALLOWED_COLLECTIONS = [
   'notification_types',
   'projects',
   'servers',
-  'services',
   'ssh_keys',
 ];
 const SLUG = 'e2e-no-storage';

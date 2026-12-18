@@ -5,24 +5,7 @@ import {
 } from '../interfaces/notification-provider.interface';
 import { truncate } from '../../../common/methods/text.util';
 import type { DiscordEmbedField, DiscordWebhookBody } from '../interfaces/discord-webhook-body.interface';
-
-export const DISCORD_PRIORITY_COLORS: Record<NotificationPriority, number> = {
-  critical: 0xed4245,
-  high: 0xe67e22,
-  normal: 0x3498db,
-  low: 0x95a5a6,
-};
-
-// https://discord.com/developers/docs/resources/message#embed-object-embed-limits
-export const DISCORD_LIMITS = {
-  title: 256,
-  description: 4096,
-  fields: 25,
-  fieldName: 256,
-  fieldValue: 1024,
-  embedTotal: 6000,
-  username: 80,
-} as const;
+import { DISCORD_LIMITS, DISCORD_PRIORITY_COLORS } from '../../../common/constants/providers.constants';
 
 const MIN_USEFUL_FIELD_VALUE = 16;
 

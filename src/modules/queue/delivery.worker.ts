@@ -11,7 +11,7 @@ import {
   isAssignedToProject,
 } from '../integrations/integrations.service';
 import { ProviderRegistry } from '../providers/provider-registry.service';
-import { DELIVERY_QUEUE_NAME } from './queue.constants';
+import { DELIVERY_QUEUE_NAME } from '../../common/constants/queue.constants';
 import { deliveryBackoff, RateLimitedDeliveryError } from './delivery-backoff';
 import type { DeliveryJobData } from './interfaces/delivery-job-data.interface';
 import type { DeliveryResult } from './interfaces/delivery-result.interface';

@@ -7,8 +7,10 @@ import { TwoFactorService } from '../admin-auth/services/two-factor.service';
 import { AdminRateLimiterService } from '../admin-auth/services/admin-rate-limiter.service';
 import { Area } from '../../common/decorators/area.decorator';
 import { errorText, pageLocals, redirectWithSession, session, setFlash } from '../../common/methods/admin-page';
-import { accessSummary, ROLE_LABELS } from '../../common/methods/access';
-import { newPasswordProblem, PASSWORD_MIN } from '../../common/methods/password-policy';
+import { accessSummary } from '../../common/methods/access';
+import { ROLE_LABELS } from '../../common/constants/access.constants';
+import { newPasswordProblem } from '../../common/methods/password-policy';
+import { PASSWORD_MIN } from '../../common/constants/password-policy.constants';
 import type { CurrentUser } from '../admin-auth/interfaces/admin-user.interface';
 import { UsersService } from './services/users.service';
 

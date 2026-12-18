@@ -6,21 +6,13 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
-import {
-  FlatMetadata,
-  IsFlatMetadata,
-} from '../../../common/decorators/is-flat-metadata.decorator';
-import { NOTIFICATION_TYPE_KEY_REGEX } from '../../notification-types/schemas/notification-type.schema';
+import { IsFlatMetadata } from '../../../common/decorators/is-flat-metadata.decorator';
+import type { FlatMetadata } from '../../../common/interfaces/is-flat-metadata.interface';
+import { NOTIFICATION_TYPE_KEY_REGEX } from '../../../common/constants/notification-types.constants';
 import type {
   NotificationPriority,
 } from '../../providers/interfaces/notification-provider.interface';
-
-export const NOTIFICATION_PRIORITIES: NotificationPriority[] = [
-  'low',
-  'normal',
-  'high',
-  'critical',
-];
+import { NOTIFICATION_PRIORITIES } from '../../../common/constants/notifications.constants';
 
 export class CreateNotificationDto {
   @IsString()

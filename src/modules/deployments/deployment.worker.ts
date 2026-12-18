@@ -3,7 +3,7 @@ import { Job, Worker } from 'bullmq';
 import { AppConfigService } from '../config/app-config.service';
 import { DeploymentRunner } from './deployment-runner.service';
 import { DeploymentsService } from './deployments.service';
-import { DEPLOY_QUEUE_NAME } from './deployments.constants';
+import { DEPLOY_QUEUE_NAME } from '../../common/constants/deployments.constants';
 import type { DeployJobData } from './interfaces/deploy-job-data.interface';
 
 const CANCEL_POLL_MS = 1000;

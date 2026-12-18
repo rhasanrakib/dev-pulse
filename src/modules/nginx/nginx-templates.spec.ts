@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
-import { findTemplate, NGINX_TEMPLATES, renderNginxTemplate, templateValuesError } from './nginx-templates';
+import { findTemplate, renderNginxTemplate, templateValuesError } from './nginx-templates';
+import { NGINX_TEMPLATES } from '../../common/constants/nginx.constants';
 import { parseNginxConf } from '../../common/methods/nginx-conf';
 
 describe('nginx templates', () => {

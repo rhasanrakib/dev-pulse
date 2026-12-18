@@ -1,3 +1,4 @@
+import { E164_REGEX } from '../constants/address-list.constants';
 /**
  * Splits a comma, semicolon or newline separated list (as typed into the
  * Compose form) into trimmed, de-duplicated entries.
@@ -10,9 +11,6 @@ export function parseAddressList(input: unknown): string[] {
     .filter(Boolean);
   return [...new Set(parts)];
 }
-
-/** E.164: `+`, country code, up to 15 digits in total. */
-export const E164_REGEX = /^\+[1-9]\d{6,14}$/;
 
 /** Removes spaces, dashes, dots and brackets people type in phone numbers. */
 export function normalizePhone(raw: string): string {

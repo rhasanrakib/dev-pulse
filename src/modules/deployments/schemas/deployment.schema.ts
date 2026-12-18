@@ -1,17 +1,9 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, SchemaTypes, Types } from 'mongoose';
+import type { StepStatus, DeploymentTrigger, DeploymentStatus } from '../interfaces/deployment.interface';
+import { DEPLOYMENT_TRIGGERS, DEPLOYMENT_STATUSES } from '../../../common/constants/deployments.constants';
 
 export type DeploymentDocument = Deployment & Document;
-
-export const DEPLOYMENT_STATUSES = ['queued', 'building', 'transferring', 'deploying', 'succeeded', 'failed', 'cancelled'] as const;
-export type DeploymentStatus = (typeof DEPLOYMENT_STATUSES)[number];
-/** Statuses of a deployment that has not finished. */
-export const ACTIVE_DEPLOYMENT_STATUSES: DeploymentStatus[] = ['queued', 'building', 'transferring', 'deploying'];
-
-export const DEPLOYMENT_TRIGGERS = ['manual', 'webhook', 'redeploy', 'rollback', 'stop'] as const;
-export type DeploymentTrigger = (typeof DEPLOYMENT_TRIGGERS)[number];
-
-export type StepStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'skipped' | 'cancelled';
 
 @Schema({ _id: false })
 export class DeploymentStep {
@@ -63,15 +55,12 @@ export class DeploymentCommit {
 const DeploymentCommitSchema = SchemaFactory.createForClass(DeploymentCommit);
 
 /**
- * One run of the pipeline for a Service: clone, build, move the image, and
+ * One run of the pipeline for a Project's app: clone, build, move the image, and
  * start it with Docker Compose. Deployments run one at a time, globally.
  * The log is masked (no env values or keys) and capped in size.
  */
 @Schema({ collection: 'deployments', timestamps: true })
 export class Deployment {
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Service', required: true })
-  serviceId!: Types.ObjectId;
-
   @Prop({ type: SchemaTypes.ObjectId, ref: 'Project', required: true, index: true })
   projectId!: Types.ObjectId;
 
@@ -137,6 +126,6 @@ export class Deployment {
 }
 
 export const DeploymentSchema = SchemaFactory.createForClass(Deployment);
-DeploymentSchema.index({ serviceId: 1, createdAt: -1 });
+DeploymentSchema.index({ projectId: 1, createdAt: -1 });
 DeploymentSchema.index({ status: 1, queuedAt: 1 });
 DeploymentSchema.index({ createdAt: -1 });

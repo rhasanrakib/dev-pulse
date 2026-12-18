@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import { ServicesModule } from '../services/services.module';
+import { ProjectsModule } from '../projects/projects.module';
 import { AdminAuthModule } from '../admin-auth/admin-auth.module';
 import { NginxSite, NginxSiteSchema } from './schemas/nginx-site.schema';
 import { Certificate, CertificateSchema } from './schemas/certificate.schema';
@@ -14,7 +14,7 @@ import { NginxController } from './nginx.controller';
       { name: NginxSite.name, schema: NginxSiteSchema },
       { name: Certificate.name, schema: CertificateSchema },
     ]),
-    ServicesModule,
+    ProjectsModule,
     AdminAuthModule,
   ],
   controllers: [NginxController],

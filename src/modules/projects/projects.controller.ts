@@ -25,6 +25,13 @@ import {
 } from '../../common/methods/curl-example';
 import { groupNotificationTypes } from '../../common/methods/notification-type-key';
 import { Area } from '../../common/decorators/area.decorator';
+import { allows } from '../../common/methods/access';
+import type { CurrentUser } from '../admin-auth/interfaces/admin-user.interface';
+import { ProjectAppsService } from './project-apps.service';
+import { ProjectTagsService } from './project-tags.service';
+import { ProjectAppPageService } from './project-app-page.service';
+import { PROJECT_TABS } from '../../common/constants/projects.constants';
+import type { ProjectTab } from './interfaces/project-app-page.interface';
 
 function redirectWithSession(req: Request, res: Response, url: string) {
   const session = (req as any).session;
@@ -45,11 +52,22 @@ export class ProjectsController {
     private readonly projectsService: ProjectsService,
     @Inject(forwardRef(() => NotificationTypesService))
     private readonly notificationTypesService: NotificationTypesService,
+    private readonly apps: ProjectAppsService,
+    private readonly appPage: ProjectAppPageService,
+    private readonly tags: ProjectTagsService,
   ) {}
+
+  /** Tags for the form's dropdown, and the Project's current tag name. */
+  private async tagLocals(tagId?: unknown) {
+    const tags = await this.tags.findAll();
+    const current = tagId ? tags.find((t) => String(t._id) === String(tagId)) : null;
+    return { tags, tagName: current?.name ?? '' };
+  }
 
   @Get()
   async listProjects(
     @Query('q') query: string,
+    @Query('view') viewParam: string,
     @Req() req: Request,
     @Res() res: Response,
   ) {
@@ -59,7 +77,17 @@ export class ProjectsController {
       delete session.flash;
     }
 
-    const projects = await this.projectsService.findAll(query);
+    const [projects, tags] = await Promise.all([this.projectsService.findAll(query), this.tags.findAll()]);
+    // The choice is remembered for the session; `?view=` switches it
+    if (viewParam === 'list' || viewParam === 'tags') session.projectsView = viewParam;
+    const view: 'list' | 'tags' = session?.projectsView === 'tags' ? 'tags' : 'list';
+    const tagsById = new Map(tags.map((t) => [String(t._id), t]));
+    // Tag view: one group per tag that has Projects, by name, then the untagged ones
+    const tagGroups = tags
+      .map((t) => ({ tag: t, projects: projects.filter((p) => String(p.tagId ?? '') === String(t._id)) }))
+      .filter((g) => g.projects.length > 0);
+    const untagged = projects.filter((p) => !p.tagId || !tagsById.has(String(p.tagId)));
+    if (untagged.length) tagGroups.push({ tag: null as any, projects: untagged });
 
     return res.render('admin/projects/index', {
       title: 'Projects — Dev Pulse',
@@ -69,6 +97,9 @@ export class ProjectsController {
       flash,
       projects,
       searchQuery: query || '',
+      view,
+      tagGroups,
+      tagNameOf: (p: { tagId?: unknown }) => (p.tagId ? tagsById.get(String(p.tagId))?.name ?? '' : ''),
     });
   }
 
@@ -86,6 +117,7 @@ export class ProjectsController {
       adminUser: session?.adminUser,
       csrfToken: session?.csrfToken,
       flash,
+      ...(await this.tagLocals()),
     });
   }
 
@@ -101,6 +133,7 @@ export class ProjectsController {
       slug,
       description,
       allowedIps,
+      tag,
     } = body;
 
     try {
@@ -109,6 +142,7 @@ export class ProjectsController {
         slug,
         description,
         allowedIps,
+        tag: typeof tag === 'string' ? tag : '',
       });
 
       session.flash = {
@@ -135,6 +169,7 @@ export class ProjectsController {
     @Param('id') id: string,
     @Req() req: Request,
     @Res() res: Response,
+    @Query('tab') tabParam?: string,
   ) {
     const session = (req as any).session;
     const flash = session?.flash || null;
@@ -146,6 +181,34 @@ export class ProjectsController {
     if (!project) {
       session.flash = { error: 'Project not found.' };
       return redirectWithSession(req, res, '/projects');
+    }
+
+    // The app tabs belong to the Deploy area: shown only with access to it
+    const me = (req as any).currentUser as CurrentUser | undefined;
+    const canSeeDeploy = allows(me?.access, 'deploy', 'view');
+    const app = canSeeDeploy ? await this.apps.findById(id) : null;
+    const tabs = this.appPage.tabsFor(canSeeDeploy, !!app);
+    const tab = (tabs.find((t) => t[0] === tabParam)?.[0] ?? 'overview') as ProjectTab;
+    const latestDeployment = app ? await this.appPage.latest(project._id) : null;
+
+    const base = {
+      title: `${project.name} — Dev Pulse`,
+      activeNav: 'projects',
+      adminUser: session?.adminUser,
+      csrfToken: session?.csrfToken,
+      flash,
+      project,
+      tab,
+      tabs,
+      allTabs: PROJECT_TABS,
+      app,
+      latestDeployment,
+    };
+
+    if (tab !== 'overview') {
+      // Without an app, the App tab only offers to set one up
+      const appLocals = app ? await this.appPage.locals(req, app, tab) : {};
+      return res.render('admin/projects/show', { ...base, ...appLocals });
     }
 
     const notificationTypes =
@@ -165,16 +228,10 @@ export class ProjectsController {
     const emailKey = keyOf(project.defaultEmailIntegrationId, messaging.email) ?? messaging.email[0]?.key ?? undefined;
     const smsKey = keyOf(project.defaultSmsIntegrationId, messaging.sms) ?? messaging.sms[0]?.key ?? undefined;
 
-    const services = await this.projectsService.findServicesSummary(id);
     const apiKeyKept = await this.projectsService.apiKeyKept(id);
 
     return res.render('admin/projects/show', {
-      title: `${project.name} — Dev Pulse`,
-      activeNav: 'projects',
-      adminUser: session?.adminUser,
-      csrfToken: session?.csrfToken,
-      flash,
-      project,
+      ...base,
       notificationTypes,
       notificationTypeGroups: groupNotificationTypes(notificationTypes),
       curlExamples,
@@ -182,7 +239,6 @@ export class ProjectsController {
       messaging,
       emailCurl: buildSendEmailCurl(apiBaseUrl, emailKey),
       smsCurl: buildSendSmsCurl(apiBaseUrl, smsKey),
-      services,
       apiKeyKept,
     });
   }
@@ -253,6 +309,7 @@ export class ProjectsController {
       csrfToken: session?.csrfToken,
       flash,
       project,
+      ...(await this.tagLocals(project.tagId)),
     });
   }
 
@@ -268,6 +325,7 @@ export class ProjectsController {
       name,
       description,
       allowedIps,
+      tag,
     } = body;
 
     try {
@@ -275,6 +333,7 @@ export class ProjectsController {
         name,
         description,
         allowedIps,
+        tag: typeof tag === 'string' ? tag : '',
       });
       session.flash = {
         success: 'Project details updated successfully.',

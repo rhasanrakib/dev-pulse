@@ -1,9 +1,8 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
+import { NOTIFICATION_TYPE_KEY_REGEX } from '../../../common/constants/notification-types.constants';
 
 export type NotificationTypeDocument = NotificationType & Document;
-
-export const NOTIFICATION_TYPE_KEY_REGEX = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
 @Schema({
   collection: 'notification_types',

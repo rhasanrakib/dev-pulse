@@ -1,10 +1,5 @@
 import crypto from 'node:crypto';
-
-export interface GeneratedApiKey {
-  apiKey: string;
-  keyId: string;
-  secret: string;
-}
+import type { GeneratedApiKey } from '../interfaces/api-key.interface';
 
 const API_KEY_REGEX = /^dr_live_([a-f0-9]{16})\.([A-Za-z0-9_-]{24,64})$/;
 

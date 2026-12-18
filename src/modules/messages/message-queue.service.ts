@@ -2,8 +2,8 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { Queue } from 'bullmq';
 import { AppConfigService } from '../config/app-config.service';
 import { RedisService } from '../redis/redis.service';
-import { MESSAGE_ATTEMPTS, MESSAGE_JOB_NAME, MESSAGE_QUEUE_NAME } from './messages.constants';
-import { MESSAGE_BACKOFF_BASE_MS, MESSAGE_BACKOFF_TYPE } from './message-backoff';
+import { MESSAGE_ATTEMPTS, MESSAGE_JOB_NAME, MESSAGE_QUEUE_NAME } from '../../common/constants/messages.constants';
+import { MESSAGE_BACKOFF_BASE_MS, MESSAGE_BACKOFF_TYPE } from '../../common/constants/messages.constants';
 import type { MessageJobData } from './interfaces/message-job-data.interface';
 import type { QueueStatus } from '../queue/interfaces/queue-status.interface';
 

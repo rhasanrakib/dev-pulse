@@ -2,12 +2,14 @@ import { Body, Controller, Get, Param, Post, Req, Res, UseGuards } from '@nestjs
 import type { Request, Response } from 'express';
 import { CsrfGuard } from '../admin-auth/guards/csrf.guard';
 import { TwoFactorService } from '../admin-auth/services/two-factor.service';
-import type { PendingSignIn } from '../admin-auth/admin-auth.controller';
+import type { PendingSignIn } from '../../common/interfaces/admin-auth.interface';
 import { AdminRateLimiterService } from '../admin-auth/services/admin-rate-limiter.service';
 import { errorText, session } from '../../common/methods/admin-page';
 import { normalizeEmail } from '../../common/methods/auth-token';
-import { newPasswordProblem, PASSWORD_MIN } from '../../common/methods/password-policy';
-import { UsersService, RESET_MINUTES } from './services/users.service';
+import { newPasswordProblem } from '../../common/methods/password-policy';
+import { PASSWORD_MIN } from '../../common/constants/password-policy.constants';
+import { UsersService } from './services/users.service';
+import { RESET_MINUTES } from '../../common/constants/users.constants';
 import { AccountMailService } from './services/account-mail.service';
 import { passwordChangedEmail, resetEmail } from './account-mail.templates';
 

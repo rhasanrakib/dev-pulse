@@ -5,9 +5,9 @@ import {
   grantViolation,
   levelForRequest,
   normalizeAccess,
-  ROLE_PRESETS,
   roleFor,
 } from './access';
+import { ROLE_PRESETS } from '../constants/access.constants';
 
 describe('access', () => {
   it('reads need view and changes need manage', () => {

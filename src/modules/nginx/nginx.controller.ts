@@ -4,10 +4,12 @@ import { AdminAuthGuard } from '../admin-auth/guards/admin-auth.guard';
 import { CsrfGuard } from '../admin-auth/guards/csrf.guard';
 import { AppConfigService } from '../config/app-config.service';
 import { ServersService } from '../servers/servers.service';
-import { ServicesService } from '../services/services.service';
+import { ProjectAppsService } from '../projects/project-apps.service';
 import { NginxService } from './nginx.service';
-import { NginxOpsService, OP_END } from './nginx-ops.service';
-import { findTemplate, NGINX_TEMPLATES, renderNginxTemplate, templateValuesError } from './nginx-templates';
+import { NginxOpsService } from './nginx-ops.service';
+import { OP_END } from '../../common/constants/nginx.constants';
+import { findTemplate, renderNginxTemplate, templateValuesError } from './nginx-templates';
+import { NGINX_TEMPLATES } from '../../common/constants/nginx.constants';
 import { certbot, certificateHealth } from '../../common/methods/certbot';
 import { splitList } from '../../common/methods/deploy-validators';
 import { openEventStream } from '../../common/methods/event-stream';
@@ -15,17 +17,9 @@ import { checked, errorText, pageLocals, redirectWithSession, session, setFlash,
 import type { NginxChangeResult } from './interfaces/nginx-site.interface';
 import type { NginxTemplateKey, NginxTemplateValues } from './interfaces/nginx-template.interface';
 import { Area } from '../../common/decorators/area.decorator';
+import type { ResultNote } from './interfaces/nginx.interface';
 
 const BLOCK_MS = 2000;
-
-/** The result of the last change, shown once on the next page. */
-interface ResultNote {
-  ok: boolean;
-  title: string;
-  output: string;
-  restored?: boolean;
-  reloaded?: boolean;
-}
 
 function setResult(req: Request, title: string, r: NginxChangeResult) {
   const note: ResultNote = { ok: r.ok, title, output: r.output, restored: r.restored, reloaded: r.reloaded };
@@ -61,7 +55,7 @@ export class NginxController {
     private readonly nginx: NginxService,
     private readonly ops: NginxOpsService,
     private readonly servers: ServersService,
-    private readonly services: ServicesService,
+    private readonly apps: ProjectAppsService,
     private readonly config: AppConfigService,
   ) {}
 
@@ -69,10 +63,10 @@ export class NginxController {
   async list(@Req() req: Request, @Res() res: Response, @Query('serverId') serverIdRaw?: string) {
     const allServers = await this.servers.findAll();
     const serverId = allServers.some((s) => s._id.toString() === serverIdRaw) ? serverIdRaw! : '';
-    const [sites, certs, services] = await Promise.all([
+    const [sites, certs, apps] = await Promise.all([
       this.nginx.findSites({ serverId }),
       this.nginx.findCertificates({ serverId }),
-      this.services.findAll(),
+      this.apps.findAll(),
     ]);
     const shown = serverId ? allServers.filter((s) => s._id.toString() === serverId) : allServers;
     const now = new Date();
@@ -88,13 +82,13 @@ export class NginxController {
         certs: serverCerts,
       };
     });
-    const servicesById = Object.fromEntries(services.map((s) => [s._id.toString(), s]));
+    const appsById = Object.fromEntries(apps.map((s) => [s._id.toString(), s]));
     return res.render('admin/nginx/index', {
       ...pageLocals(req, 'Nginx', 'nginx'),
       allServers,
       serverId,
       groups,
-      servicesById,
+      appsById,
       result: takeResult(req),
       certbotEmail: this.config.certbotEmail ?? '',
     });
@@ -142,17 +136,17 @@ export class NginxController {
 
   @Get('new')
   async newForm(@Req() req: Request, @Res() res: Response, @Query() query: Record<string, string>) {
-    const service = query.serviceId ? await this.services.findById(query.serviceId) : null;
-    const serverId = str(query.serverId) || (service?.runServerIds[0]?.toString() ?? '');
-    const domains = service?.domains.join(' ') ?? '';
+    const app = query.projectId ? await this.apps.findById(query.projectId) : null;
+    const serverId = str(query.serverId) || (app?.runServerIds[0]?.toString() ?? '');
+    const domains = app?.domains.join(' ') ?? '';
     return this.renderNew(req, res, {
       serverId,
-      serviceId: service?._id.toString() ?? '',
+      projectId: app?._id.toString() ?? '',
       template: findTemplate(str(query.template)) ? query.template : 'proxy',
-      fileName: service?.domains[0] ?? '',
+      fileName: app?.domains[0] ?? '',
       enable: true,
       domains,
-      port: service?.appPort ? String(service.appPort) : '',
+      port: app?.appPort ? String(app.appPort) : '',
       root: '/var/www/html',
       target: '',
       maxBodySize: '10m',
@@ -165,7 +159,7 @@ export class NginxController {
     const values = templateValues(body);
     const form = {
       serverId: str(body.serverId),
-      serviceId: str(body.serviceId),
+      projectId: str(body.projectId),
       template: template.key,
       dir: str(body.dir),
       fileName: str(body.fileName).trim() || splitList(values.domains ?? '')[0] || '',
@@ -217,9 +211,9 @@ export class NginxController {
       setFlash(req, { error: 'Nginx site not found. Scan the server again.' });
       return redirectWithSession(req, res, '/nginx');
     }
-    const [server, service, certs] = await Promise.all([
+    const [server, app, certs] = await Promise.all([
       this.servers.findById(site.serverId),
-      site.serviceId ? this.services.findById(site.serviceId.toString()) : null,
+      site.projectId ? this.apps.findById(site.projectId.toString()) : null,
       this.nginx.findCertificates({ serverId: site.serverId.toString() }),
     ]);
     const s = session(req);
@@ -234,7 +228,7 @@ export class NginxController {
       ...pageLocals(req, site.name, 'nginx'),
       site,
       server,
-      service,
+      app,
       certs: siteCerts,
       issuable,
       content: draft ?? site.content ?? '',

@@ -3,8 +3,9 @@ import { StringDecoder } from 'node:string_decoder';
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { Client, type ClientChannel } from 'ssh2';
 import { AppConfigService } from '../config/app-config.service';
-import { PATH_PREFIX } from '../../common/methods/shell-quote';
+import { PATH_PREFIX } from '../../common/constants/shell-quote.constants';
 import type { ExecOptions, ExecResult, HostKeyInfo, ShellSession, SshTarget } from './interfaces/ssh.interface';
+import type { PooledClient } from './interfaces/ssh.interface';
 
 const IDLE_CLOSE_MS = 60_000;
 const COLLECT_LIMIT = 1024 * 1024;
@@ -22,14 +23,6 @@ export function algorithmOf(keyBlob: Buffer): string {
   } catch {
     return 'unknown';
   }
-}
-
-interface PooledClient {
-  key: string;
-  client: Client;
-  ready: Promise<Client>;
-  channels: number;
-  idleTimer: NodeJS.Timeout | null;
 }
 
 /**

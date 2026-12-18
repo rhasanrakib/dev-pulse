@@ -6,18 +6,12 @@ import { AppConfigService } from '../config/app-config.service';
 import { RedisService } from '../redis/redis.service';
 import { Deployment, DeploymentDocument } from './schemas/deployment.schema';
 import { CappedLog } from './capped-log';
+import type { OpenLog } from './interfaces/deployment-log.interface';
+import { END_MARKER } from '../../common/constants/deployments.constants';
 
 const STREAM_TTL_SECONDS = 24 * 60 * 60;
 const STREAM_MAX_ENTRIES = 50_000;
 const FLUSH_MS = 1000;
-
-export const END_MARKER = '\u0000end';
-
-interface OpenLog {
-  capped: CappedLog;
-  pending: string[];
-  timer: NodeJS.Timeout;
-}
 
 /**
  * A Deployment's log. Lines (already masked by the caller) go to a Redis

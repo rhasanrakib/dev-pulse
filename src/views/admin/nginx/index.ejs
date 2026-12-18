@@ -86,12 +86,12 @@
               <table class="table" data-sites="<%= sv._id %>">
                 <thead><tr><th>File</th><th class="hide-sm">Domains</th><th class="hide-sm">Serves</th><th>Status</th><th>Certificate</th></tr></thead>
                 <tbody>
-                  <% g.sites.forEach(function(site) { var svc = site.serviceId ? servicesById[site.serviceId.toString()] : null; %>
+                  <% g.sites.forEach(function(site) { var svc = site.projectId ? appsById[site.projectId.toString()] : null; %>
                     <tr data-site="<%= site.path %>">
                       <td>
                         <div class="cell-stack">
                           <a href="/nginx/sites/<%= site._id %>" class="name"><%= site.name %></a>
-                          <span class="ident"><%= site.dir.replace('/etc/nginx/', '') %><%= svc ? ' · ' : '' %><% if (svc) { %><a href="/services/<%= svc._id %>"><%= svc.name %></a><% } %></span>
+                          <span class="ident"><%= site.dir.replace('/etc/nginx/', '') %><%= svc ? ' · ' : '' %><% if (svc) { %><a href="/projects/<%= svc._id %>?tab=app"><%= svc.name %></a><% } %></span>
                         </div>
                       </td>
                       <td class="sm hide-sm"><% if (site.serverNames.length) { %><%= site.serverNames.slice(0, 2).join(', ') %><%= site.serverNames.length > 2 ? ' +' + (site.serverNames.length - 2) : '' %><% } else { %><span class="muted">None</span><% } %></td>

@@ -13,6 +13,7 @@ import type {
   SmtpCredentials,
   SmtpSecurity,
 } from './interfaces/smtp-config.interface';
+import { SMS_BASE_PLACEHOLDERS } from '../../common/constants/integrations.constants';
 
 /** Pure validation of Email / SMS Integration form fields (DNS checks live in the service). */
 
@@ -23,9 +24,6 @@ const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,39}$/;
 const PARAM_NAME = /^[A-Za-z0-9_.\-[\]]{1,64}$/;
 const HEADER_NAME = /^[A-Za-z0-9-]{1,64}$/;
 const MAX_LINES = 30;
-
-/** Placeholders every SMS template may use, besides `secret.*`. */
-export const SMS_BASE_PLACEHOLDERS = ['to', 'to_digits', 'message', 'senderId'];
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 

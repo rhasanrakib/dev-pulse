@@ -3,20 +3,19 @@ import { getModelToken } from '@nestjs/mongoose';
 import { Types, type Model } from 'mongoose';
 import request from 'supertest';
 import { createHmac } from 'node:crypto';
-import { ServicesService } from '../src/modules/services/services.service';
+import { ProjectAppsService } from '../src/modules/projects/project-apps.service';
 import { createTestApp, E2E_OWNER, loginAdmin, loginAs, waitFor, type Agent } from './support/test-app';
 import { AdminRateLimiterService } from '../src/modules/admin-auth/services/admin-rate-limiter.service';
 import { AdminUser, type AdminUserDocument } from '../src/modules/admin-auth/schemas/admin-user.schema';
-import { ROLE_PRESETS } from '../src/common/methods/access';
+import { ROLE_PRESETS } from '../src/common/constants/access.constants';
 import { startFakeSshServer, type FakeReply, type FakeSshServer, type RecordedExec } from './support/fake-ssh-server';
 import { ProjectsService } from '../src/modules/projects/projects.service';
 import { SshKeysService } from '../src/modules/ssh/ssh-keys.service';
 import { Server, ServerDocument } from '../src/modules/servers/schemas/server.schema';
-import { Service, ServiceDocument } from '../src/modules/services/schemas/service.schema';
 import { Deployment, DeploymentDocument } from '../src/modules/deployments/schemas/deployment.schema';
 import { NotificationType } from '../src/modules/notification-types/schemas/notification-type.schema';
 import { DeploymentsService } from '../src/modules/deployments/deployments.service';
-import { Project } from '../src/modules/projects/schemas/project.schema';
+import { Project, type ProjectDocument } from '../src/modules/projects/schemas/project.schema';
 
 /**
  * The deployment pipeline end to end, against fake SSH servers that record
@@ -91,7 +90,7 @@ describe('Deployments (e2e)', () => {
   let users: Model<AdminUserDocument>;
   let csrf: string;
   let servers: Model<ServerDocument>;
-  let services: Model<ServiceDocument>;
+  let projects: Model<ProjectDocument>;
   let deployments: Model<DeploymentDocument>;
   let build: FakeSshServer;
   let runA: FakeSshServer;
@@ -99,27 +98,35 @@ describe('Deployments (e2e)', () => {
   const hosts = { build: dockerHost(), runA: dockerHost(), runB: dockerHost() };
   let keyId: string;
   let projectId: string;
-  let serviceId: string;
   let buildServerId: string;
   let runIds: string[] = [];
 
   const cleanup = async () => {
-    const svc = await services.find({ name: { $regex: `^${PREFIX}` } }).lean();
-    await deployments.deleteMany({ serviceId: { $in: svc.map((s) => s._id) } });
-    await services.deleteMany({ name: { $regex: `^${PREFIX}` } });
+    const mine = await projects.find({ slug: { $regex: `^${SLUG}` } }).lean();
+    await deployments.deleteMany({ projectId: { $in: mine.map((p) => p._id) } });
+    // A Project with an app can't be deleted: remove the app first
+    await projects.updateMany({ _id: { $in: mine.map((p) => p._id) } }, { $set: { app: null } });
+    for (const p of mine) await app.get(ProjectsService).delete(p._id.toString());
     await servers.deleteMany({ name: { $regex: `^${PREFIX}` } });
     await app.get(getModelToken('SshKey')).deleteMany({ name: { $regex: `^${PREFIX}` } });
-    const project = await app.get(getModelToken(Project.name)).findOne({ slug: SLUG });
-    if (project) await app.get(ProjectsService).delete(project._id.toString());
   };
+  /** A Project's app as stored. */
+  const appOf = async (id: string) => (await projects.findById(id).lean())!.app!;
+  /** Creates a Project (no app yet). */
+  const newProject = async (name: string, slug: string) =>
+    (await app.get(ProjectsService).create({ name: `${PREFIX}${name}`, slug })).project._id.toString();
+  /** Sets up deployment for a Project from the admin form. */
+  const setUpApp = (id: string, body: Record<string, unknown>) => agent.post(`/projects/${id}/app`).type('form').send({
+    _csrf: csrf, repoUrl: 'git@github.com:jatri/school.git', branch: 'main', sshKeyId: keyId, buildServerId, context: '.', ...body,
+  });
 
   const deploymentOf = (id: string) => deployments.findById(id).lean();
   const finished = (id: string) => waitFor(async () => {
     const d = await deploymentOf(id);
     return d && ['succeeded', 'failed', 'cancelled'].includes(d.status) ? d : null;
   }, { timeoutMs: 30000, intervalMs: 100 }).then((d) => d!);
-  const deploy = async (sid = serviceId, action = 'deploy', body: Record<string, string> = {}) => {
-    const res = await agent.post(`/services/${sid}/${action}`).type('form').send({ _csrf: csrf, ...body });
+  const deploy = async (pid = projectId, action = 'deploy', body: Record<string, string> = {}) => {
+    const res = await agent.post(`/projects/${pid}/app/${action}`).type('form').send({ _csrf: csrf, ...body });
     expect(res.status).toBe(302);
     const m = /\/deployments\/([a-f0-9]{24})/.exec(res.headers.location);
     if (!m) throw new Error(`No deployment queued: ${res.headers.location}`);
@@ -131,7 +138,7 @@ describe('Deployments (e2e)', () => {
     ({ agent, csrf } = await loginAdmin(app));
     users = app.get(getModelToken(AdminUser.name));
     servers = app.get(getModelToken(Server.name));
-    services = app.get(getModelToken(Service.name));
+    projects = app.get(getModelToken(Project.name));
     deployments = app.get(getModelToken(Deployment.name));
     await cleanup();
 
@@ -150,8 +157,7 @@ describe('Deployments (e2e)', () => {
     buildServerId = await mk('build', build, ['build'], false);
     runIds = [await mk('run-a', runA, ['run'], true), await mk('run-b', runB, ['run'], false)];
 
-    const { project } = await app.get(ProjectsService).create({ name: `${PREFIX}School`, slug: SLUG });
-    projectId = project._id.toString();
+    projectId = await newProject('School', SLUG);
   }, LONG);
 
   afterAll(async () => {
@@ -160,31 +166,36 @@ describe('Deployments (e2e)', () => {
     await Promise.all([build?.close(), runA?.close(), runB?.close()]);
   }, LONG);
 
-  it('creates a Service from the admin form with a starting compose file', async () => {
-    const res = await agent.post('/services').type('form').send({
-      _csrf: csrf, projectId, name: `${PREFIX}API`, slug: 'api', repoUrl: 'git@github.com:jatri/school.git', branch: 'main', sshKeyId: keyId,
-      buildServerId, dockerfile: 'apps/api/Dockerfile', context: '.', runServerIds: runIds, appPort: '3001', containerPort: '3000', domains: 'api.school.test',
+  it('sets up deployment for a Project from the admin form with a starting compose file', async () => {
+    const res = await setUpApp(projectId, {
+      dockerfile: 'apps/api/Dockerfile', runServerIds: runIds, appPort: '3001', containerPort: '3000', domains: 'api.school.test',
     });
     expect(res.status).toBe(302);
-    const svc = await services.findOne({ name: `${PREFIX}API` }).lean();
-    serviceId = svc!._id.toString();
+    expect(res.headers.location).toBe(`/projects/${projectId}?tab=repos`);
+    const svc = await appOf(projectId);
+    expect(svc).toMatchObject({ namespace: SLUG, slug: 'app' });
     expect(svc!.compose).toContain('image: ${DEVPULSE_IMAGE}');
     expect(svc!.compose).toContain('"127.0.0.1:3001:3000"');
     expect(svc!.runServerIds.map(String)).toEqual(runIds);
 
     // Env file: runtime and written into the build
-    await agent.post(`/services/${serviceId}/env-files`).type('form').send({
+    await agent.post(`/projects/${projectId}/app/env-files`).type('form').send({
       _csrf: csrf, name: '.env', content: `DB_PASSWORD=${SECRET}\nNEXT_PUBLIC_API=https://api.school.test\n`, runtime: 'on', buildPath: 'apps/web/.env.production',
     });
-    const withEnv = await services.findById(serviceId).lean();
+    const withEnv = await appOf(projectId);
     expect(withEnv!.envFiles[0].keys).toEqual(['DB_PASSWORD', 'NEXT_PUBLIC_API']);
     expect(withEnv!.envFiles[0].contentEncrypted).not.toContain(SECRET);
-    const page = await agent.get(`/services/${serviceId}?tab=env`);
+    const page = await agent.get(`/projects/${projectId}?tab=env`);
     expect(page.text).toContain('DB_PASSWORD');
     expect(page.text).not.toContain(SECRET);
   });
 
-  it('rejects unsafe Service input', async () => {
+  it('refuses a second app on a Project, and unsafe input', async () => {
+    const again = await setUpApp(projectId, { dockerfile: 'Dockerfile', runServerIds: runIds });
+    expect(again.headers.location).toBe(`/projects/${projectId}/app/new`);
+    expect((await appOf(projectId)).build.dockerfile).toBe('apps/api/Dockerfile');
+
+    const badId = await newProject('Bad', `${SLUG}-bad`);
     for (const bad of [
       { repoUrl: 'https://github.com/x/y.git' },
       { branch: '--upload-pack=touch' },
@@ -194,22 +205,19 @@ describe('Deployments (e2e)', () => {
       { composeSource: 'repo', composePath: '../other/compose.yml' },
       { composeSource: 'repo', composeService: 'api;rm' },
     ]) {
-      await agent.post('/services').type('form').send({
-        _csrf: csrf, projectId, name: `${PREFIX}Bad`, repoUrl: 'git@github.com:a/b.git', branch: 'main', sshKeyId: keyId,
-        buildServerId, dockerfile: 'Dockerfile', context: '.', runServerIds: runIds, ...bad,
-      });
-      expect(await services.countDocuments({ name: `${PREFIX}Bad` })).toBe(0);
+      await setUpApp(badId, { repoUrl: 'git@github.com:a/b.git', dockerfile: 'Dockerfile', runServerIds: runIds, ...bad });
+      expect((await projects.findById(badId).lean())!.app).toBeNull();
     }
-    const compose = await agent.post(`/services/${serviceId}/compose`).type('form').send({ _csrf: csrf, compose: 'services:\n  app:\n    build: .\n' });
+    const compose = await agent.post(`/projects/${projectId}/app/compose`).type('form').send({ _csrf: csrf, compose: 'services:\n  app:\n    build: .\n' });
     expect(compose.status).toBe(302);
-    expect((await services.findById(serviceId).lean())!.compose).toContain('${DEVPULSE_IMAGE}');
+    expect((await appOf(projectId)).compose).toContain('${DEVPULSE_IMAGE}');
   });
 
   it("shows an env file's values only after the password, every time", async () => {
-    const svc = await services.findById(serviceId).lean();
+    const svc = await appOf(projectId);
     const fileId = String(svc!.envFiles[0]._id);
-    const url = `/services/${serviceId}/env-files/${fileId}/reveal`;
-    const page = await agent.get(`/services/${serviceId}?tab=env`);
+    const url = `/projects/${projectId}/app/env-files/${fileId}/reveal`;
+    const page = await agent.get(`/projects/${projectId}?tab=env`);
     expect(page.text).toContain(`data-dialog-open="#reveal-env-${fileId}"`);
     expect(page.text).toContain('/js/env-reveal.js');
     await app.get(AdminRateLimiterService).clear('env-reveal', String((await users.findOne({ email: E2E_OWNER.email }).lean())!._id));
@@ -251,7 +259,7 @@ describe('Deployments (e2e)', () => {
     expect(d.error).toBeNull();
     expect(d.status).toBe('succeeded');
     expect(d.commit).toEqual({ sha: SHA1, author: 'Ana', message: 'fix login' });
-    expect(d.imageTag).toBe(`devpulse/${SLUG}-api:${SHA1.slice(0, 7)}-${id.slice(-6)}`);
+    expect(d.imageTag).toBe(`devpulse/${SLUG}-app:${SHA1.slice(0, 7)}-${id.slice(-6)}`);
     expect(d.steps.map((s) => `${s.key}:${s.status}`)).toEqual(['clone:succeeded', 'build:succeeded', 'transfer:succeeded', 'deploy:succeeded', 'cleanup:succeeded']);
     expect(d.targets.map((t) => t.status)).toEqual(['succeeded', 'succeeded']);
 
@@ -275,24 +283,24 @@ describe('Deployments (e2e)', () => {
     // Run servers: image bytes arrive intact; compose and .env written; sudo only on run-a
     for (const [f, prefix] of [[runA, 'sudo -n '], [runB, '']] as const) {
       expect(f.find('docker load')[0].stdin.length).toBe(IMAGE_BYTES.length);
-      expect(f.find(`/opt/devpulse/${SLUG}/api/compose.yaml`)[0].stdin.toString()).toContain('${DEVPULSE_IMAGE}');
-      expect(f.find(`/opt/devpulse/${SLUG}/api/.env`)[0].stdin.toString()).toContain(SECRET);
+      expect(f.find(`/opt/devpulse/${SLUG}/app/compose.yaml`)[0].stdin.toString()).toContain('${DEVPULSE_IMAGE}');
+      expect(f.find(`/opt/devpulse/${SLUG}/app/.env`)[0].stdin.toString()).toContain(SECRET);
       const up = f.find('up --detach')[0];
       expect(up.command.startsWith(`${prefix}env DEVPULSE_IMAGE=${d.imageTag} docker compose`)).toBe(true);
-      expect(up.command).toContain(`-p devpulse-${SLUG}-api`);
+      expect(up.command).toContain(`-p devpulse-${SLUG}-app`);
     }
 
-    // The log is masked and the Service points at the new image
+    // The log is masked and the Project's app points at the new image
     expect(d.log).toContain('naming to');
     expect(d.log).toContain('••••');
     expect(d.log).not.toContain(SECRET);
-    const svc = await services.findById(serviceId).lean();
+    const svc = await appOf(projectId);
     expect(svc!.currentImageTag).toBe(d.imageTag);
     expect(svc!.currentDeploymentId!.toString()).toBe(id);
 
-    // deploy.succeeded was auto-registered on the Project (Routes off)
-    const types = await app.get(getModelToken(NotificationType.name)).find({ projectId: project() }).lean();
-    expect(types.map((t: any) => t.key)).toContain('deploy.succeeded');
+    // deploy.succeeded was auto-registered on the Project (Routes off). It is
+    // sent just after the deployment is marked finished, so wait for it.
+    expect(await typeRegistered('deploy.succeeded')).toBe(true);
   }, LONG);
 
   /** NotificationType.projectId is untyped (Mixed), so match either form. */
@@ -300,8 +308,17 @@ describe('Deployments (e2e)', () => {
     return { $in: [projectId, new Types.ObjectId(projectId)] };
   }
 
+  /** Whether the Project got this Notification Type, waiting a little for the runner's notify. */
+  async function typeRegistered(key: string) {
+    const found = await waitFor(async () => {
+      const types = await app.get(getModelToken(NotificationType.name)).find({ projectId: project(), key }).lean();
+      return types.length > 0 ? true : null;
+    }, { timeoutMs: 10000, intervalMs: 100 }).catch(() => null);
+    return found === true;
+  }
+
   it('streams a finished deployment log over SSE', async () => {
-    const d = await deployments.findOne({ serviceId, status: 'succeeded' }).lean();
+    const d = await deployments.findOne({ projectId, status: 'succeeded' }).lean();
     const res = await agent.get(`/deployments/${d!._id}/stream`).buffer(true).parse((r, cb) => {
       let body = '';
       r.on('data', (c: Buffer) => (body += c.toString()));
@@ -325,17 +342,14 @@ describe('Deployments (e2e)', () => {
     expect(d.steps.find((s) => s.key === 'deploy')!.status).toBe('skipped');
     expect(d.targets.map((t) => t.status)).toEqual(['skipped', 'skipped']);
     expect(build.find('rm -rf -- /tmp/devpulse-build-Ab12Cd34')).toHaveLength(1);
-    const types = await app.get(getModelToken(NotificationType.name)).find({ projectId: project() }).lean();
-    expect(types.map((t: any) => t.key)).toContain('deploy.failed');
+    expect(await typeRegistered('deploy.failed')).toBe(true);
   }, LONG);
 
   it('runs one deployment at a time; a second request while one waits joins it', async () => {
-    const other = await agent.post('/services').type('form').send({
-      _csrf: csrf, projectId, name: `${PREFIX}Web`, slug: 'web', repoUrl: 'git@github.com:jatri/school.git', branch: 'main', sshKeyId: keyId,
-      buildServerId, dockerfile: 'apps/web/Dockerfile', context: '.', runServerIds: [runIds[1]],
-    });
+    // A monorepo's second app is a Project of its own, from the same repo
+    const webId = await newProject('Web', `${SLUG}-web`);
+    const other = await setUpApp(webId, { dockerfile: 'apps/web/Dockerfile', runServerIds: [runIds[1]] });
     expect(other.status).toBe(302);
-    const webId = (await services.findOne({ name: `${PREFIX}Web` }).lean())!._id.toString();
 
     hosts.build.buildDelayMs = 1500;
     const first = await deploy();
@@ -359,7 +373,7 @@ describe('Deployments (e2e)', () => {
     build.reset();
     const running = await deploy();
     await waitFor(async () => build.find('docker build').length > 0, { timeoutMs: 15000 });
-    const waitingWeb = await deploy((await services.findOne({ name: `${PREFIX}Web` }).lean())!._id.toString());
+    const waitingWeb = await deploy((await projects.findOne({ slug: `${SLUG}-web` }).lean())!._id.toString());
 
     await agent.post(`/deployments/${waitingWeb}/cancel`).type('form').send({ _csrf: csrf });
     expect((await deploymentOf(waitingWeb))!.status).toBe('cancelled');
@@ -403,34 +417,34 @@ describe('Deployments (e2e)', () => {
     hosts.build.sha = SHA2;
     const latest = await finished(await deploy());
     expect(latest.status).toBe('succeeded');
-    const first = await deployments.findOne({ serviceId, status: 'succeeded', 'commit.sha': SHA1 }).sort({ createdAt: 1 }).lean();
+    const first = await deployments.findOne({ projectId, status: 'succeeded', 'commit.sha': SHA1 }).sort({ createdAt: 1 }).lean();
     build.reset();
     runA.reset();
-    const d = await finished(await deploy(serviceId, 'rollback', { deploymentId: first!._id.toString() }));
+    const d = await finished(await deploy(projectId, 'rollback', { deploymentId: first!._id.toString() }));
     expect(d.status).toBe('succeeded');
     expect(d.trigger).toBe('rollback');
     expect(d.imageTag).toBe(first!.imageTag);
     expect(d.steps.map((s) => s.key)).toEqual(['transfer', 'deploy', 'cleanup']);
     expect(build.find('git clone')).toHaveLength(0);
     expect(runA.find('docker load')).toHaveLength(0); // still on the server
-    expect((await services.findById(serviceId).lean())!.currentImageTag).toBe(first!.imageTag);
+    expect((await appOf(projectId)).currentImageTag).toBe(first!.imageTag);
   }, LONG);
 
-  it('stops the Service with compose down on every run server', async () => {
+  it('stops the app with compose down on every run server', async () => {
     runA.reset();
     runB.reset();
-    const d = await finished(await deploy(serviceId, 'stop'));
+    const d = await finished(await deploy(projectId, 'stop'));
     expect(d.status).toBe('succeeded');
     expect(runA.find('down --remove-orphans')).toHaveLength(1);
     expect(runB.find('down --remove-orphans')).toHaveLength(1);
-    const svc = await services.findById(serviceId).lean();
+    const svc = await appOf(projectId);
     expect(svc!.currentDeploymentId).toBeNull();
     expect(svc!.currentImageTag).toBeTruthy();
   }, LONG);
 
   it('marks deployments a restart interrupted as failed', async () => {
     const orphan = await deployments.create({
-      serviceId, projectId, trigger: 'manual', triggeredBy: 'admin', branch: 'main', status: 'building', startedAt: new Date(),
+      projectId, trigger: 'manual', triggeredBy: 'admin', branch: 'main', status: 'building', startedAt: new Date(),
       steps: [{ key: 'build', label: 'Build image', status: 'running' }], targets: [],
     });
     await app.get(DeploymentsService).recover();
@@ -441,9 +455,9 @@ describe('Deployments (e2e)', () => {
   });
 
   it('a git push webhook checks the signature, filters branch and paths, and queues the commit', async () => {
-    const secret = (await app.get(ServicesService).setWebhook(serviceId, { enabled: true, watchPaths: 'apps/api/**\nlibs/**' }))!;
+    const secret = (await app.get(ProjectAppsService).setWebhook(projectId, { enabled: true, watchPaths: 'apps/api/**\nlibs/**' }))!;
     expect(secret).toBeTruthy();
-    const hookId = (await services.findById(serviceId).lean())!.webhook!.id!;
+    const hookId = (await appOf(projectId)).webhook!.id!;
     const url = `/api/v1/deploy-hooks/${hookId}`;
     const push = (ref: string, files: string[], sha = SHA2) => JSON.stringify({
       ref, after: sha, deleted: false,
@@ -519,15 +533,12 @@ describe('Deployments (e2e)', () => {
     ].join('\n');
     hosts.build.compose = COMPOSE;
     hosts.build.sha = SHA1;
-    const created = await agent.post('/services').type('form').send({
-      _csrf: csrf, projectId, name: `${PREFIX}Repo`, slug: 'repo-app', repoUrl: 'git@github.com:jatri/school.git', branch: 'main', sshKeyId: keyId,
-      buildServerId, dockerfile: 'Dockerfile', context: '.', runServerIds: [runIds[1]], composeSource: 'repo', composeService: 'api',
-    });
+    const repoId = await newProject('Repo', `${SLUG}-repo`);
+    const created = await setUpApp(repoId, { dockerfile: 'Dockerfile', runServerIds: [runIds[1]], composeSource: 'repo', composeService: 'api' });
     expect(created.status).toBe(302);
-    const svc = (await services.findOne({ name: `${PREFIX}Repo` }).lean())!;
+    const svc = await appOf(repoId);
     expect(svc).toMatchObject({ composeSource: 'repo', composePath: '', composeService: 'api' });
-    const repoId = svc._id.toString();
-    await agent.post(`/services/${repoId}/env-files`).type('form').send({ _csrf: csrf, name: '.env', content: `DB_PASSWORD=${SECRET}\nHOST_PORT=3002\n`, runtime: 'on' });
+    await agent.post(`/projects/${repoId}/app/env-files`).type('form').send({ _csrf: csrf, name: '.env', content: `DB_PASSWORD=${SECRET}\nHOST_PORT=3002\n`, runtime: 'on' });
 
     build.reset();
     runB.reset();
@@ -543,12 +554,12 @@ describe('Deployments (e2e)', () => {
     expect(hosts.build.buildFile).not.toContain('web:');
     const composeBuild = build.execs.find((e) => / build api$/.test(e.command))!;
     expect(composeBuild.pty).toBe(true);
-    expect(composeBuild.command).toContain(`-p devpulse-${SLUG}-repo-app`);
+    expect(composeBuild.command).toContain(`-p devpulse-${SLUG}-repo-app`); // <project slug>-app
     expect(composeBuild.command).not.toContain(SECRET);
     expect(build.find('docker build')).toHaveLength(0);
 
     // Run server: the app and the worker run the built image; web is left out
-    const runFile = runB.find(`/opt/devpulse/${SLUG}/repo-app/compose.yaml`)[0].stdin.toString();
+    const runFile = runB.find(`/opt/devpulse/${SLUG}-repo/app/compose.yaml`)[0].stdin.toString();
     expect(runFile.match(/image: \$\{DEVPULSE_IMAGE\}/g)).toHaveLength(2);
     expect(runFile).not.toContain('build:');
     expect(runFile).not.toContain('web:');
@@ -558,7 +569,7 @@ describe('Deployments (e2e)', () => {
     expect(d.log).toContain('Using docker-compose.yml from the repo: "api" runs the built image, and so does worker');
     expect(d.log).toContain('Leaving out web');
 
-    const tab = await agent.get(`/services/${repoId}?tab=compose`);
+    const tab = await agent.get(`/projects/${repoId}?tab=compose`);
     expect(tab.text).toContain('id="deployed-compose"');
     expect(tab.text).toContain('pull_policy: never');
     expect(tab.text).toMatch(/value="repo"\s+checked/);
@@ -573,7 +584,7 @@ describe('Deployments (e2e)', () => {
     const back = await finished(await deploy(repoId, 'rollback', { deploymentId: d._id.toString() }));
     expect(back.status).toBe('succeeded');
     expect(back.composeFile).toBe(d.composeFile);
-    expect(runB.find(`/opt/devpulse/${SLUG}/repo-app/compose.yaml`)[0].stdin.toString()).toContain('redis:7');
+    expect(runB.find(`/opt/devpulse/${SLUG}-repo/app/compose.yaml`)[0].stdin.toString()).toContain('redis:7');
 
     // A compose file Dev Pulse can't use fails the build step with the reason
     hosts.build.compose = 'services:\n  redis:\n    image: redis\n';
@@ -584,30 +595,31 @@ describe('Deployments (e2e)', () => {
     hosts.build.sha = SHA1;
   }, LONG);
 
-  it('switches a Service between the repo file and one written in Dev Pulse', async () => {
-    const save = (body: Record<string, string>) => agent.post(`/services/${serviceId}/compose`).type('form').send({ _csrf: csrf, ...body });
+  it('switches an app between the repo file and one written in Dev Pulse', async () => {
+    const save = (body: Record<string, string>) => agent.post(`/projects/${projectId}/app/compose`).type('form').send({ _csrf: csrf, ...body });
     await save({ composeSource: 'repo', composePath: 'apps/api/compose.yaml', composeService: 'api', compose: 'not: checked' });
-    let svc = (await services.findById(serviceId).lean())!;
+    let svc = await appOf(projectId);
     expect(svc).toMatchObject({ composeSource: 'repo', composePath: 'apps/api/compose.yaml', composeService: 'api' });
     expect(svc.compose).toContain('${DEVPULSE_IMAGE}'); // kept for a switch back
-    expect((await agent.get(`/services/${serviceId}?tab=settings`)).text).toContain('id="dockerfile-note"');
+    expect((await agent.get(`/projects/${projectId}?tab=settings`)).text).toContain('id="dockerfile-note"');
 
     await save({ composeSource: 'repo', composePath: '/etc/compose.yml' });
-    expect((await services.findById(serviceId).lean())!.composePath).toBe('apps/api/compose.yaml');
+    expect((await appOf(projectId)).composePath).toBe('apps/api/compose.yaml');
 
     await save({ composeSource: 'panel', compose: 'services:\n  app:\n    build: .\n' });
-    expect((await services.findById(serviceId).lean())!.composeSource).toBe('repo'); // invalid file: nothing saved
+    expect((await appOf(projectId)).composeSource).toBe('repo'); // invalid file: nothing saved
     await save({ composeSource: 'panel', compose: 'services:\n  app:\n    image: ${DEVPULSE_IMAGE}\n' });
-    svc = (await services.findById(serviceId).lean())!;
+    svc = await appOf(projectId);
     expect(svc.composeSource).toBe('panel');
     expect(svc.compose).toBe('services:\n  app:\n    image: ${DEVPULSE_IMAGE}\n');
   });
 
   it('pages render without inline scripts and need a login', async () => {
-    const d = await deployments.findOne({ serviceId }).lean();
+    const d = await deployments.findOne({ projectId }).lean();
+    const bad = (await projects.findOne({ slug: `${SLUG}-bad` }).lean())!._id.toString();
     const urls = [
-      '/services', '/services/new', '/deployments', `/deployments/${d!._id}`,
-      ...['overview', 'deployments', 'logs', 'env', 'repos', 'compose', 'webhook', 'settings'].map((t) => `/services/${serviceId}?tab=${t}`),
+      '/projects', `/projects/${bad}/app/new`, `/projects/${bad}?tab=app`, '/deployments', `/deployments/${d!._id}`,
+      ...['overview', 'app', 'deployments', 'logs', 'env', 'repos', 'compose', 'webhook', 'settings'].map((t) => `/projects/${projectId}?tab=${t}`),
     ];
     for (const url of urls) {
       const res = await agent.get(url);
@@ -618,6 +630,15 @@ describe('Deployments (e2e)', () => {
       expect(res.text).not.toContain(SECRET);
     }
     expect((await request(app.getHttpServer()).get(`/deployments/${d!._id}/stream`)).status).toBe(302);
-    expect((await agent.post(`/services/${serviceId}/deploy`).type('form').send({})).status).toBe(403);
+    expect((await agent.post(`/projects/${projectId}/app/deploy`).type('form').send({})).status).toBe(403);
+  });
+
+  it('old /services links redirect to the Project', async () => {
+    expect((await agent.get('/services')).headers.location).toBe('/projects');
+    await projects.updateOne({ _id: projectId }, { $set: { 'app.legacyServiceId': new Types.ObjectId('0123456789abcdef01234567') } });
+    const old = await agent.get('/services/0123456789abcdef01234567?tab=overview');
+    expect(old.status).toBe(301);
+    expect(old.headers.location).toBe(`/projects/${projectId}?tab=app`);
+    expect((await agent.get('/services/fedcba9876543210fedcba98')).headers.location).toBe('/projects');
   });
 });

@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { Queue } from 'bullmq';
 import { AppConfigService } from '../config/app-config.service';
 import { RedisService } from '../redis/redis.service';
-import { DEPLOY_JOB_NAME, DEPLOY_QUEUE_NAME } from './deployments.constants';
+import { DEPLOY_JOB_NAME, DEPLOY_QUEUE_NAME } from '../../common/constants/deployments.constants';
 import type { DeployJobData } from './interfaces/deploy-job-data.interface';
 import type { QueueStatus } from '../queue/interfaces/queue-status.interface';
 

@@ -18,7 +18,7 @@ import { AdminUser, AdminUserDocument } from '../src/modules/admin-auth/schemas/
 import { E2E_OWNER, ensureE2eOwner, ensureUser, extractCsrf, loginAs, signIn, totpSecretFor } from './support/test-app';
 import { base32Decode, hotp, totp } from '../src/common/methods/totp';
 import { TwoFactorService } from '../src/modules/admin-auth/services/two-factor.service';
-import { ROLE_PRESETS } from '../src/common/methods/access';
+import { ROLE_PRESETS } from '../src/common/constants/access.constants';
 
 describe('Admin Authentication & Session (e2e)', () => {
   let app: NestExpressApplication;

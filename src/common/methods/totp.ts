@@ -1,12 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-
-/**
- * Authenticator app codes (TOTP, RFC 6238): HMAC-SHA1, 6 digits, a new code
- * every 30 seconds. Works with Google Authenticator, 1Password, Authy, etc.
- */
-
-export const TOTP_PERIOD = 30;
-export const TOTP_DIGITS = 6;
+import { TOTP_PERIOD, TOTP_DIGITS } from '../constants/totp.constants';
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
 export function base32Encode(buf: Buffer): string {

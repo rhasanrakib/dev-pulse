@@ -1,11 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-
-export type IntegrationProviderType = 'discord' | 'slack';
-
-export interface WebhookValidationOptions {
-  allowCustomHosts: boolean;
-  isProduction: boolean;
-}
+import type { IntegrationProviderType, WebhookValidationOptions } from '../interfaces/webhook-url.interface';
 
 const PROVIDER_HOST_RULES: Record<
   IntegrationProviderType,

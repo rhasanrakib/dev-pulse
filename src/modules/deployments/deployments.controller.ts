@@ -3,12 +3,13 @@ import type { Request, Response } from 'express';
 import { AdminAuthGuard } from '../admin-auth/guards/admin-auth.guard';
 import { CsrfGuard } from '../admin-auth/guards/csrf.guard';
 import { ProjectsService } from '../projects/projects.service';
-import { ServicesService } from '../services/services.service';
+import { ProjectAppsService } from '../projects/project-apps.service';
 import { ServersService } from '../servers/servers.service';
 import { DeploymentsService } from './deployments.service';
-import { DeploymentLogService, END_MARKER } from './deployment-log.service';
+import { DeploymentLogService } from './deployment-log.service';
+import { END_MARKER } from '../../common/constants/deployments.constants';
 import { DeployQueue } from './deploy-queue.service';
-import { ACTIVE_DEPLOYMENT_STATUSES } from './schemas/deployment.schema';
+import { ACTIVE_DEPLOYMENT_STATUSES } from '../../common/constants/deployments.constants';
 import { errorText, pageLocals, redirectWithSession, session, setFlash, str } from '../../common/methods/admin-page';
 import { remote } from './remote-commands';
 import { LineBuffer } from './line-buffer';
@@ -30,18 +31,17 @@ export class DeploymentsController {
   constructor(
     private readonly deployments: DeploymentsService,
     private readonly logs: DeploymentLogService,
-    private readonly services: ServicesService,
+    private readonly apps: ProjectAppsService,
     private readonly projects: ProjectsService,
     private readonly queue: DeployQueue,
   ) {}
 
   @Get()
   async list(@Req() req: Request, @Res() res: Response, @Query() query: Record<string, string>) {
-    const filter = { projectId: str(query.projectId), serviceId: str(query.serviceId), status: str(query.status), page: Number(query.page) || 1 };
-    const [view, history, services, projects, queueStatus] = await Promise.all([
+    const filter = { projectId: str(query.projectId), status: str(query.status), page: Number(query.page) || 1 };
+    const [view, history, projects, queueStatus] = await Promise.all([
       this.deployments.queueView(),
       this.deployments.list(filter),
-      this.services.findAll(),
       this.projects.findAll(),
       this.queue.status(),
     ]);
@@ -55,9 +55,7 @@ export class DeploymentsController {
       ...history,
       filter,
       filterQuery,
-      services,
       projects,
-      servicesById: Object.fromEntries(services.map((s) => [s._id.toString(), s])),
       projectsById: Object.fromEntries(projects.map((p) => [p._id.toString(), p])),
       queueStatus,
     });
@@ -70,8 +68,8 @@ export class DeploymentsController {
       setFlash(req, { error: 'Deployment not found. Old deployments are deleted.' });
       return redirectWithSession(req, res, '/deployments');
     }
-    const [service, project, view] = await Promise.all([
-      this.services.findById(deployment.serviceId),
+    const [app, project, view] = await Promise.all([
+      this.apps.findById(deployment.projectId),
       this.projects.findById(deployment.projectId.toString()).catch(() => null),
       this.deployments.queueView(),
     ]);
@@ -79,7 +77,7 @@ export class DeploymentsController {
     return res.render('admin/deployments/show', {
       ...pageLocals(req, `Deployment ${deployment.commit?.sha ? deployment.commit.sha.slice(0, 7) : id.slice(-6)}`, 'deployments'),
       deployment,
-      service,
+      app,
       project,
       active: ACTIVE_DEPLOYMENT_STATUSES.includes(deployment.status),
       position: position === -1 ? null : position + 1,
@@ -168,58 +166,57 @@ export class DeploymentsController {
   }
 }
 
-/** Deploy, redeploy, roll back and stop, from a Service's page; plus its container logs. */
-@Controller('services')
+/** Deploy, redeploy, roll back and stop, from a Project's page; plus its container logs. */
+@Controller('projects')
 @Area('deploy')
 @UseGuards(AdminAuthGuard, CsrfGuard)
-export class ServiceDeployController {
+export class ProjectDeployController {
   constructor(
     private readonly deployments: DeploymentsService,
-    private readonly services: ServicesService,
+    private readonly apps: ProjectAppsService,
     private readonly servers: ServersService,
-    private readonly projects: ProjectsService,
   ) {}
 
-  private async queued(req: Request, res: Response, serviceId: string, action: () => Promise<{ id: string; merged: boolean }>, what: string) {
+  private async queued(req: Request, res: Response, projectId: string, action: () => Promise<{ id: string; merged: boolean }>, what: string) {
     try {
       const queued = await action();
-      setFlash(req, { success: queued.merged ? 'A deployment of this Service was already waiting; it will build the latest commit.' : `${what} queued.` });
+      setFlash(req, { success: queued.merged ? 'A deployment of this Project was already waiting; it will build the latest commit.' : `${what} queued.` });
       return redirectWithSession(req, res, `/deployments/${queued.id}`);
     } catch (err) {
       setFlash(req, { error: errorText(err, `${what} could not be queued.`) });
-      return redirectWithSession(req, res, `/services/${serviceId}`);
+      return redirectWithSession(req, res, `/projects/${projectId}?tab=app`);
     }
   }
 
-  @Post(':id/deploy')
+  @Post(':id/app/deploy')
   deploy(@Param('id') id: string, @Req() req: Request, @Res() res: Response) {
     return this.queued(req, res, id, () => this.deployments.deploy(id, adminName(req)), 'Deployment');
   }
 
-  @Post(':id/redeploy')
+  @Post(':id/app/redeploy')
   redeploy(@Param('id') id: string, @Req() req: Request, @Res() res: Response) {
     return this.queued(req, res, id, () => this.deployments.redeploy(id, adminName(req)), 'Redeploy');
   }
 
-  @Post(':id/rollback')
+  @Post(':id/app/rollback')
   rollback(@Param('id') id: string, @Req() req: Request, @Res() res: Response, @Body() body: any) {
     return this.queued(req, res, id, () => this.deployments.rollback(id, str(body.deploymentId), adminName(req)), 'Rollback');
   }
 
-  @Post(':id/stop')
+  @Post(':id/app/stop')
   stop(@Param('id') id: string, @Req() req: Request, @Res() res: Response) {
     return this.queued(req, res, id, () => this.deployments.stop(id, adminName(req)), 'Stop');
   }
 
   /** Container logs from one run Server, live (`docker compose logs -f`). */
-  @Get(':id/logs/stream')
+  @Get(':id/app/logs/stream')
   async runtimeLogs(@Param('id') id: string, @Query('serverId') serverId: string, @Req() req: Request, @Res() res: Response) {
-    const service = await this.services.findById(id);
-    if (!service || !service.runServerIds.some((s) => s.toString() === serverId)) return res.status(404).end();
-    const [server, project] = await Promise.all([this.servers.findById(serverId), this.projects.findById(service.projectId.toString()).catch(() => null)]);
-    if (!server || !project) return res.status(404).end();
+    const app = await this.apps.findById(id);
+    if (!app || !app.runServerIds.some((s) => s.toString() === serverId)) return res.status(404).end();
+    const server = await this.servers.findById(serverId);
+    if (!server) return res.status(404).end();
     const sse = openEventStream(res);
-    if (!service.currentImageTag) {
+    if (!app.currentImageTag) {
       sse.send('log', { text: 'Not deployed yet.\n', replace: true });
       sse.send('end', {});
       return sse.end();
@@ -229,10 +226,10 @@ export class ServiceDeployController {
     const buffer = new LineBuffer((text) => sse.send('log', { text }));
     const ping = setInterval(() => sse.ping(), 15_000);
     try {
-      const dir = `${server.deployRoot}/${project.slug}/${service.slug}`;
+      const dir = `${server.deployRoot}/${app.namespace}/${app.slug}`;
       const result = await this.servers.exec(
         server,
-        remote.composeLogs(server.useSudo, service.currentImageTag, `devpulse-${project.slug}-${service.slug}`, dir, 300, true),
+        remote.composeLogs(server.useSudo, app.currentImageTag, `devpulse-${app.namespace}-${app.slug}`, dir, 300, true),
         { pty: true, signal: controller.signal, timeoutMs: RUNTIME_LOG_MAX_MS, collect: false, onData: (chunk) => buffer.push(chunk) },
       );
       buffer.flush();

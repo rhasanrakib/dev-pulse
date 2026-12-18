@@ -5,10 +5,8 @@ import {
   ProviderHostError,
   smsGatewayUrlHost,
 } from '../../common/methods/provider-host.validator';
-import {
-  renderTemplate,
-  TemplateVars,
-} from '../../common/methods/render-template';
+import { renderTemplate } from '../../common/methods/render-template';
+import type { TemplateVars } from '../../common/interfaces/render-template.interface';
 import type {
   SmsGatewayConfig,
   SmsGatewayCredentials,
@@ -18,16 +16,10 @@ import type {
   SmsPayload,
 } from './interfaces/message-provider.interface';
 import { classifyHttpStatus, networkFailure } from './utils/http-client.util';
+import type { SmsGatewayRequest } from './interfaces/sms-http.interface';
 
 /** Most of a gateway reply we read, to look for `successContains`. */
 const MAX_RESPONSE_BYTES = 8192;
-
-export interface SmsGatewayRequest {
-  url: string;
-  method: 'GET' | 'POST';
-  headers: Record<string, string>;
-  body?: string;
-}
 
 /** Template variables for one SMS. */
 export function smsTemplateVars(

@@ -1,3 +1,4 @@
+import type { Client } from 'ssh2';
 /** Everything needed to open a verified SSH connection to a Server. */
 export interface SshTarget {
   /** Server id; connections are pooled per Server. */
@@ -49,4 +50,12 @@ export interface ExecResult {
   stderr: string;
   aborted: boolean;
   timedOut: boolean;
+}
+
+export interface PooledClient {
+  key: string;
+  client: Client;
+  ready: Promise<Client>;
+  channels: number;
+  idleTimer: NodeJS.Timeout | null;
 }

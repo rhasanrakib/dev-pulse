@@ -1,11 +1,5 @@
-import {
-  attachmentPolicyError,
-  decodeBase64Strict,
-  isBlockedAttachment,
-  MAX_ATTACHMENTS,
-  normalizeContentType,
-  sanitizeFilename,
-} from './attachment-policy';
+import { attachmentPolicyError, decodeBase64Strict, isBlockedAttachment, normalizeContentType, sanitizeFilename } from './attachment-policy';
+import { MAX_ATTACHMENTS } from '../constants/attachment-policy.constants';
 
 describe('sanitizeFilename', () => {
   it('drops directories, control and reserved characters', () => {

@@ -1,5 +1,5 @@
-/** Group for Notification Type keys that have no `.` prefix. */
-export const UNGROUPED_NOTIFICATION_TYPE_GROUP = 'other';
+import { UNGROUPED_NOTIFICATION_TYPE_GROUP } from '../constants/notification-type-key.constants';
+import type { NotificationTypeGroupView } from '../interfaces/notification-type-key.interface';
 
 /**
  * Readable name derived from a Notification Type key, used when a type is
@@ -20,11 +20,6 @@ export function humanizeTypeKey(key: string): string {
 export function notificationTypeGroup(key: string): string {
   const dot = key.indexOf('.');
   return dot > 0 ? key.slice(0, dot) : UNGROUPED_NOTIFICATION_TYPE_GROUP;
-}
-
-export interface NotificationTypeGroupView<T> {
-  group: string;
-  types: T[];
 }
 
 /**

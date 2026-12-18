@@ -1,13 +1,8 @@
+import type { AccountEmail } from './interfaces/account-mail.interface';
 /** The emails Dev Pulse sends about accounts: plain text plus simple HTML. */
 
 const esc = (v: string) =>
   v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-
-export interface AccountEmail {
-  subject: string;
-  text: string;
-  html: string;
-}
 
 function html(lines: string[], link?: { url: string; label: string }): string {
   const body = lines.map((l) => `<p style="margin:0 0 14px">${esc(l)}</p>`).join('');

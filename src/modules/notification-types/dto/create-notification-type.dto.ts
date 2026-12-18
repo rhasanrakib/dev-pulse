@@ -5,7 +5,7 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
-import { NOTIFICATION_TYPE_KEY_REGEX } from '../schemas/notification-type.schema';
+import { NOTIFICATION_TYPE_KEY_REGEX } from '../../../common/constants/notification-types.constants';
 
 export class CreateNotificationTypeDto {
   @IsString()

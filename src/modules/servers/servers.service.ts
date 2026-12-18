@@ -11,7 +11,9 @@ import { SshService } from '../ssh/ssh.service';
 import { SshKeysService } from '../ssh/ssh-keys.service';
 import { cmd, sudo } from '../../common/methods/shell-quote';
 import { isAbsoluteDir, isHostname, isPort, isUnixUser } from '../../common/methods/deploy-validators';
-import { Server, ServerDocument, SERVER_ROLES, type NginxScanInfo, type ServerCheckItem, type ServerRole } from './schemas/server.schema';
+import { Server, ServerDocument, type NginxScanInfo, type ServerCheckItem } from './schemas/server.schema';
+import { SERVER_ROLES } from '../../common/constants/servers.constants';
+import type { ServerRole } from './interfaces/server.interface';
 import type { ExecOptions, ExecResult, SshTarget } from '../ssh/interfaces/ssh.interface';
 import type { ServerInput } from './interfaces/server-input.interface';
 import { deployDirCommand, deployDirFix } from '../../common/methods/deploy-dir';
@@ -106,12 +108,13 @@ export class ServersService {
     };
   }
 
-  /** Services deployed to or built on this Server. */
+  /** Projects whose app is deployed to or built on this Server. */
   async usage(id: string) {
     const oid = new Types.ObjectId(id);
     return this.connection
-      .collection('services')
-      .find({ $or: [{ 'build.serverId': oid }, { runServerIds: oid }] }, { projection: { name: 1, projectId: 1 } })
+      .collection('projects')
+      .find({ $or: [{ 'app.build.serverId': oid }, { 'app.runServerIds': oid }] }, { projection: { name: 1 } })
+      .sort({ name: 1 })
       .toArray();
   }
 
@@ -119,7 +122,7 @@ export class ServersService {
     await this.getById(id);
     const used = await this.usage(id);
     if (used.length) {
-      throw new ConflictException(`Still used by ${used.map((s) => s.name).join(', ')}. Move those Services first.`);
+      throw new ConflictException(`Still used by ${used.map((s) => s.name).join(', ')}. Move those Projects' deployments first.`);
     }
     const oid = new Types.ObjectId(id);
     await Promise.all([

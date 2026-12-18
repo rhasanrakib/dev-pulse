@@ -1,8 +1,5 @@
 import { RateLimitedDeliveryError } from '../queue/delivery-backoff';
-
-export const MESSAGE_BACKOFF_BASE_MS = 30_000;
-/** Custom backoff type name registered on the message worker. */
-export const MESSAGE_BACKOFF_TYPE = 'devrelay-message';
+import { MESSAGE_BACKOFF_BASE_MS } from '../../common/constants/messages.constants';
 
 /**
  * Mail servers defer (greylisting) for minutes, so Messages back off from

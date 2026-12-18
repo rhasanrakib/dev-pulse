@@ -1,13 +1,7 @@
 import { cmd, sudo } from './shell-quote';
 import { isDomain } from './deploy-validators';
-
-export interface CertbotCertificate {
-  name: string;
-  domains: string[];
-  expiresAt: Date | null;
-  certPath: string | null;
-  keyPath: string | null;
-}
+import type { CertbotCertificate, CertificateHealth } from '../interfaces/certbot.interface';
+import { CERT_EXPIRING_DAYS } from '../constants/certbot.constants';
 
 /** Reads `certbot certificates` output. */
 export function parseCertbotCertificates(output: string): CertbotCertificate[] {
@@ -40,11 +34,6 @@ export function parseCertbotCertificates(output: string): CertbotCertificate[] {
   }
   return certs;
 }
-
-export type CertificateHealth = 'valid' | 'expiring' | 'expired' | 'unknown';
-
-/** Under this many days a certificate counts as expiring. */
-export const CERT_EXPIRING_DAYS = 21;
 
 export function certificateHealth(expiresAt: Date | string | null | undefined, now = new Date()): CertificateHealth {
   if (!expiresAt) return 'unknown';

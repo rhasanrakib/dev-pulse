@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { AdminUser, AdminUserDocument } from '../schemas/admin-user.schema';
 import { AppConfigService } from '../../config/app-config.service';
-import { ROLE_PRESETS } from '../../../common/methods/access';
+import { ROLE_PRESETS } from '../../../common/constants/access.constants';
 import { normalizeEmail } from '../../../common/methods/auth-token';
 import { AdminAuthService } from './admin-auth.service';
 

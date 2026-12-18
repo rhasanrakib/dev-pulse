@@ -99,7 +99,7 @@ describe('Nginx and certbot (e2e)', () => {
     await sites.deleteMany({ serverId: { $in: ids } });
     await certs.deleteMany({ serverId: { $in: ids } });
     await servers.deleteMany({ _id: { $in: ids } });
-    await connection.collection('services').deleteMany({ name: { $regex: `^${PREFIX}` } });
+    await connection.collection('projects').deleteMany({ slug: 'e2e-nginx-api' });
     await app.get(getModelToken('SshKey')).deleteMany({ name: { $regex: `^${PREFIX}` } });
   };
   const site = (path: string) => sites.findOne({ serverId, path }).lean();
@@ -120,7 +120,7 @@ describe('Nginx and certbot (e2e)', () => {
       name: `${PREFIX}edge`, host: fake.host, port: fake.port, username: 'root', sshKeyId: key._id, roles: ['run'],
       hostKey: { algorithm: 'ssh-ed25519', fingerprint: fake.fingerprint },
     }))._id.toString();
-    await connection.collection('services').insertOne({ name: `${PREFIX}API`, domains: ['api.school.test'] });
+    await connection.collection('projects').insertOne({ name: `${PREFIX}API`, slug: 'e2e-nginx-api', enabled: true, app: { domains: ['api.school.test'] } });
 
     host.files.set(`${AVAIL}/api.school.test`, 'server {\n    listen 80;\n    server_name api.school.test;\n    location / { proxy_pass http://127.0.0.1:3001; }\n}\n');
     host.links.set(`${ENABLED}/api.school.test`, `${AVAIL}/api.school.test`);
@@ -135,12 +135,12 @@ describe('Nginx and certbot (e2e)', () => {
     await fake?.close();
   }, LONG);
 
-  it('scans files, works out what is enabled, links Services by domain and reads certificates', async () => {
+  it('scans files, works out what is enabled, links Projects by domain and reads certificates', async () => {
     const res = await post('/nginx/scan', { serverId });
     expect(res.status).toBe(302);
     const api = await site(`${AVAIL}/api.school.test`);
     expect(api).toMatchObject({ enabled: true, enabledBy: [`${ENABLED}/api.school.test`], serverNames: ['api.school.test'], proxyPass: ['http://127.0.0.1:3001'] });
-    expect(api!.serviceId).toBeTruthy();
+    expect(api!.projectId).toBeTruthy();
     expect((await site(`${AVAIL}/old`))!.enabled).toBe(false);
     expect((await site(`${CONFD}/static.conf`))).toMatchObject({ enabled: true, root: '/var/www/school' });
     expect(await certs.countDocuments({ serverId })).toBe(1);

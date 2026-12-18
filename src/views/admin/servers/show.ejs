@@ -107,13 +107,13 @@
       <% } %>
 
       <section class="panel">
-        <div class="panel-head"><h2>Services</h2></div>
-        <% if (services.length === 0) { %>
-          <div class="panel-body"><p class="sm muted" id="server-services">No Service is built or run here yet.</p></div>
+        <div class="panel-head"><h2>Projects</h2></div>
+        <% if (projects.length === 0) { %>
+          <div class="panel-body"><p class="sm muted" id="server-services">No Project is built or run here yet.</p></div>
         <% } else { %>
           <ul class="list" id="server-services">
-            <% services.forEach(function(s) { %>
-              <li><a href="/services/<%= s._id %>" class="name"><%= s.name %></a></li>
+            <% projects.forEach(function(s) { %>
+              <li><a href="/projects/<%= s._id %>?tab=app" class="name"><%= s.name %></a></li>
             <% }); %>
           </ul>
         <% } %>
@@ -137,9 +137,9 @@
         <div class="action-row">
           <div>
             <h3>Remove this server</h3>
-            <p>Only from Dev Pulse; containers and files on the machine stay. Not possible while a Service uses it.</p>
+            <p>Only from Dev Pulse; containers and files on the machine stay. Not possible while a Project deploys with it.</p>
           </div>
-          <button type="button" class="btn btn-danger btn-sm" data-dialog-open="#deleteServerModal" <%= services.length ? 'disabled' : '' %>>Remove</button>
+          <button type="button" class="btn btn-danger btn-sm" data-dialog-open="#deleteServerModal" <%= projects.length ? 'disabled' : '' %>>Remove</button>
         </div>
       </section>
     </aside>

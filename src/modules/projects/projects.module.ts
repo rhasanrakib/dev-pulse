@@ -17,6 +17,15 @@ import {
 } from '../integrations/schemas/integration.schema';
 import { RouteStoreModule } from '../routing/route-store.module';
 import { Message, MessageSchema } from '../messages/schemas/message.schema';
+import { Deployment, DeploymentSchema } from '../deployments/schemas/deployment.schema';
+import { ServersModule } from '../servers/servers.module';
+import { DnsModule } from '../dns/dns.module';
+import { ProjectAppsService } from './project-apps.service';
+import { ProjectAppPageService } from './project-app-page.service';
+import { ProjectAppController, LegacyServicesController } from './project-app.controller';
+import { ServicesMigration } from './services-migration.service';
+import { ProjectTag, ProjectTagSchema } from './schemas/project-tag.schema';
+import { ProjectTagsService } from './project-tags.service';
 
 @Module({
   imports: [
@@ -25,13 +34,17 @@ import { Message, MessageSchema } from '../messages/schemas/message.schema';
       { name: NotificationType.name, schema: NotificationTypeSchema },
       { name: Integration.name, schema: IntegrationSchema },
       { name: Message.name, schema: MessageSchema },
+      { name: Deployment.name, schema: DeploymentSchema },
+      { name: ProjectTag.name, schema: ProjectTagSchema },
     ]),
     AdminAuthModule,
     RouteStoreModule,
+    ServersModule,
+    DnsModule,
     forwardRef(() => NotificationTypesModule),
   ],
-  controllers: [ProjectsController, ProjectsApiController],
-  providers: [ProjectsService, ProjectApiKeyGuard],
-  exports: [ProjectsService, ProjectApiKeyGuard, MongooseModule],
+  controllers: [ProjectsController, ProjectAppController, LegacyServicesController, ProjectsApiController],
+  providers: [ProjectsService, ProjectApiKeyGuard, ProjectAppsService, ProjectAppPageService, ServicesMigration, ProjectTagsService],
+  exports: [ProjectsService, ProjectApiKeyGuard, ProjectAppsService, MongooseModule, ServersModule],
 })
 export class ProjectsModule {}

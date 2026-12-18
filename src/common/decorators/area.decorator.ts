@@ -1,13 +1,7 @@
 import { SetMetadata } from '@nestjs/common';
-import type { AccessLevel, Area as AreaName } from '../methods/access';
-
-export const AREA_KEY = 'devpulse:area';
-
-export interface AreaRule {
-  area: AreaName | null;
-  /** The level needed whatever the method; otherwise GET needs view, the rest manage. */
-  level?: AccessLevel;
-}
+import type { AccessLevel, Area as AreaName } from '../interfaces/access.interface';
+import { AREA_KEY } from '../constants/area.constants';
+import type { AreaRule } from '../interfaces/area.interface';
 
 /**
  * Puts a controller or route in an Area. `AdminAuthGuard` then needs the

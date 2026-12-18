@@ -34,12 +34,12 @@
     <aside class="stack">
       <section class="panel">
         <div class="panel-head"><h2>Used by</h2></div>
-        <% if (usage.servers.length + usage.services.length === 0) { %>
+        <% if (usage.servers.length + usage.projects.length === 0) { %>
           <div class="panel-body"><p class="sm muted" id="key-usage">Not used yet.</p></div>
         <% } else { %>
           <ul class="list" id="key-usage">
             <% usage.servers.forEach(function(s) { %><li><a href="/servers/<%= s.id %>"><%= s.name %></a><span class="tag">Server</span></li><% }); %>
-            <% usage.services.forEach(function(s) { %><li><a href="/services/<%= s.id %>"><%= s.name %></a><span class="tag">Deploy key</span></li><% }); %>
+            <% usage.projects.forEach(function(s) { %><li><a href="/projects/<%= s.id %>?tab=repos"><%= s.name %></a><span class="tag">Deploy key</span></li><% }); %>
           </ul>
         <% } %>
       </section>
@@ -55,7 +55,7 @@
       <section class="panel panel-danger">
         <div class="panel-head"><h2>Danger Zone</h2></div>
         <div class="action-row">
-          <% if (usage.servers.length + usage.services.length === 0) { %>
+          <% if (usage.servers.length + usage.projects.length === 0) { %>
             <div>
               <h3>Delete this key</h3>
               <p>Dev Pulse destroys its copy of the private key.</p>
@@ -64,7 +64,7 @@
           <% } else { %>
             <div id="delete-key-blocked">
               <h3>Delete this key</h3>
-              <p>Still used by <%= [usage.servers.length ? usage.servers.length + (usage.servers.length === 1 ? ' Server' : ' Servers') : '', usage.services.length ? usage.services.length + (usage.services.length === 1 ? ' Service' : ' Services') : ''].filter(Boolean).join(' and ') %> (listed above). Switch each one to another key (a Server's <strong>Edit</strong>, a Service's <strong>Repos</strong> tab) or remove it, then delete the key.</p>
+              <p>Still used by <%= [usage.servers.length ? usage.servers.length + (usage.servers.length === 1 ? ' Server' : ' Servers') : '', usage.projects.length ? usage.projects.length + (usage.projects.length === 1 ? ' Project' : ' Projects') : ''].filter(Boolean).join(' and ') %> (listed above). Switch each one to another key (a Server's <strong>Edit</strong>, a Project's <strong>Repos</strong> tab) or remove it, then delete the key.</p>
             </div>
           <% } %>
         </div>

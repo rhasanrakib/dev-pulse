@@ -18,7 +18,6 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { MessagesModule } from './messages/messages.module';
 import { SshModule } from './ssh/ssh.module';
 import { ServersModule } from './servers/servers.module';
-import { ServicesModule } from './services/services.module';
 import { DeploymentsModule } from './deployments/deployments.module';
 import { NginxModule } from './nginx/nginx.module';
 import { DnsModule } from './dns/dns.module';
@@ -51,7 +50,6 @@ import { TerminalModule } from './terminal/terminal.module';
     MessagesModule,
     SshModule,
     ServersModule,
-    ServicesModule,
     DeploymentsModule,
     NginxModule,
     DnsModule,

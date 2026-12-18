@@ -11,7 +11,7 @@ import cookieParser from 'cookie-parser';
 import session from 'express-session';
 import { RedisStore } from 'connect-redis';
 import multer from 'multer';
-import { MAX_ATTACHMENTS } from './common/methods/attachment-policy';
+import { MAX_ATTACHMENTS } from './common/constants/attachment-policy.constants';
 import { RedisService } from './modules/redis/redis.service';
 import { AppConfigService } from './modules/config/app-config.service';
 

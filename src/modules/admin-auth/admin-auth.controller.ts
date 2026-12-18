@@ -16,23 +16,11 @@ import { CsrfGuard } from './guards/csrf.guard';
 import { AppConfigService } from '../config/app-config.service';
 import { TwoFactorService } from './services/two-factor.service';
 import { normalizeEmail } from '../../common/methods/auth-token';
+import type { PendingSignIn } from '../../common/interfaces/admin-auth.interface';
 
 const LOGIN_FAILED = 'Wrong email or password';
 const PENDING_MS = 10 * 60 * 1000;
 const MAX_CODE_TRIES = 5;
-
-/** A sign-in whose password was right, waiting for the authenticator step. */
-export interface PendingSignIn {
-  id: string;
-  v: number;
-  at: number;
-  tries: number;
-  /** For the per-account rate limit. */
-  account: string;
-  step: 'verify' | 'setup';
-  /** The new secret while setting up, encrypted. */
-  secretEncrypted?: string;
-}
 
 @Controller()
 @UseGuards(CsrfGuard)

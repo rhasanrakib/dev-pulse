@@ -8,7 +8,7 @@ import { SmtpProvider } from '../providers/smtp.provider';
 import { SmsHttpProvider } from '../providers/sms-http.provider';
 import { RateLimitedDeliveryError } from '../queue/delivery-backoff';
 import { Message, MessageDocument } from './schemas/message.schema';
-import { MESSAGE_QUEUE_NAME } from './messages.constants';
+import { MESSAGE_QUEUE_NAME } from '../../common/constants/messages.constants';
 import { messageBackoff } from './message-backoff';
 import type { MessageJobData, MessageJobResult } from './interfaces/message-job-data.interface';
 import type { MessageSendResult } from '../providers/interfaces/message-provider.interface';

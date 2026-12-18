@@ -1,8 +1,4 @@
-/**
- * Removes secrets from deployment log lines before they are stored or
- * streamed: every env value of 6+ characters and every private key block.
- */
-export const MASK = '••••';
+import { MASK } from '../constants/log-masker.constants';
 
 const PRIVATE_KEY_BLOCK = /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)/g;
 

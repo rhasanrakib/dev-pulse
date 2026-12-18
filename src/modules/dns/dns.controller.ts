@@ -6,15 +6,9 @@ import { CsrfGuard } from '../admin-auth/guards/csrf.guard';
 import { ServersService } from '../servers/servers.service';
 import { DnsService } from './dns.service';
 import { checked, errorText, pageLocals, redirectWithSession, session, setFlash, str } from '../../common/methods/admin-page';
-import {
-  DNS_RECORD_TYPES,
-  isEditableType,
-  PROXIABLE_TYPES,
-  shortName,
-  TTL_CHOICES,
-  ttlLabel,
-  type DnsRecordInput,
-} from '../../common/methods/dns-record';
+import { isEditableType, shortName, ttlLabel } from '../../common/methods/dns-record';
+import { DNS_RECORD_TYPES, PROXIABLE_TYPES, TTL_CHOICES } from '../../common/constants/dns-record.constants';
+import type { DnsRecordInput } from '../../common/interfaces/dns-record.interface';
 import { Area } from '../../common/decorators/area.decorator';
 
 function recordInput(body: any): DnsRecordInput {

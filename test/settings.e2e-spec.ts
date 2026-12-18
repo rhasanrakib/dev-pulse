@@ -18,7 +18,7 @@ import { AdminRateLimiterService } from '../src/modules/admin-auth/services/admi
 import { getModelToken } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import { AdminUser, type AdminUserDocument } from '../src/modules/admin-auth/schemas/admin-user.schema';
-import { ROLE_PRESETS } from '../src/common/methods/access';
+import { ROLE_PRESETS } from '../src/common/constants/access.constants';
 import { ensureE2eOwner, extractCsrf, loginAdmin, loginAs } from './support/test-app';
 
 describe('Settings & Config Cache (E2E)', () => {

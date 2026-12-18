@@ -1,4 +1,4 @@
-import { DELIVERY_BACKOFF_BASE_MS } from './queue.constants';
+import { DELIVERY_BACKOFF_BASE_MS } from '../../common/constants/queue.constants';
 
 /** Thrown by the worker on a 429 so the backoff honours `Retry-After`. */
 export class RateLimitedDeliveryError extends Error {

@@ -20,7 +20,7 @@ import {
 } from '../../common/methods/attachment-policy';
 import { Message, MessageDocument } from './schemas/message.schema';
 import { MessageQueue } from './message-queue.service';
-import { MAX_EMAIL_RECIPIENTS } from './messages.constants';
+import { MAX_EMAIL_RECIPIENTS } from '../../common/constants/messages.constants';
 import type {
   EmailInput,
   PreparedAttachment,
@@ -33,19 +33,11 @@ import type {
 } from './interfaces/accepted-message.interface';
 import type { MessageSource, MessageStatus } from './interfaces/message-status.interface';
 import type { MessageChannel } from '../integrations/interfaces/integration-provider.interface';
+import type { MessageListFilter } from './interfaces/messages.interface';
+import { MESSAGE_PAGE_SIZE } from '../../common/constants/messages.constants';
 
 const PROVIDER_FOR: Record<MessageChannel, string> = { email: 'smtp', sms: 'sms_http' };
 const CHANNEL_LABEL: Record<MessageChannel, string> = { email: 'Email', sms: 'SMS' };
-
-export interface MessageListFilter {
-  projectId?: string;
-  channel?: string;
-  status?: string;
-  q?: string;
-  page?: number;
-}
-
-export const MESSAGE_PAGE_SIZE = 50;
 
 function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

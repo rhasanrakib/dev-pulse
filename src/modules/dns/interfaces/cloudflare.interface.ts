@@ -1,6 +1,6 @@
 import type { Types } from 'mongoose';
 import type { CloudflareToken } from '../schemas/cloudflare-token.schema';
-import type { DomainDnsCheck, RunTarget } from '../../../common/methods/domain-dns';
+import type { DomainDnsCheck, RunTarget } from '../../../common/interfaces/domain-dns.interface';
 
 /** A Cloudflare token as read with `.lean()`. */
 export type CloudflareTokenType = CloudflareToken & { _id: Types.ObjectId };
@@ -53,4 +53,11 @@ export interface ServiceDomainsDns {
   /** Run servers whose host name did not resolve. */
   unresolved: string[];
   rows: DomainDnsRow[];
+}
+
+export interface Envelope<T> {
+  success: boolean;
+  errors?: { code?: number; message?: string }[];
+  result: T;
+  result_info?: { page: number; total_pages: number };
 }

@@ -1,6 +1,5 @@
 import { ProviderSendResult } from '../interfaces/notification-provider.interface';
-
-export const MAX_RETRY_AFTER_SECONDS = 60;
+import { MAX_RETRY_AFTER_SECONDS } from '../../../common/constants/providers.constants';
 const DEFAULT_RETRY_AFTER_SECONDS = 5;
 
 /**

@@ -17,16 +17,14 @@ import {
   Integration,
   IntegrationDocument,
 } from '../integrations/schemas/integration.schema';
-import {
-  generateApiKey,
-  hashApiKeySecret,
-  GeneratedApiKey,
-} from '../../common/methods/api-key.util';
+import { generateApiKey, hashApiKeySecret } from '../../common/methods/api-key.util';
+import type { GeneratedApiKey } from '../../common/interfaces/api-key.interface';
 import { parseAllowedIps, isValidIpOrCidr } from '../../common/methods/ip-matcher';
 import { RouteStore } from '../routing/route-store.service';
 import { Message, MessageDocument } from '../messages/schemas/message.schema';
 import type { CachedProjectAuth } from './interfaces/cached-project-auth.interface';
 import { decryptSecret, encryptSecret } from '../../common/methods/crypto.util';
+import { ProjectTagsService } from './project-tags.service';
 
 function toCachedProjectAuth(project: ProjectDocument): CachedProjectAuth {
   return {
@@ -54,6 +52,7 @@ export class ProjectsService {
     private readonly config: AppConfigService,
     private readonly cache: ConfigCacheService,
     private readonly routeStore: RouteStore,
+    private readonly tags: ProjectTagsService,
   ) {}
 
   slugify(text: string): string {
@@ -179,6 +178,8 @@ export class ProjectsService {
     slug?: string;
     description?: string;
     allowedIps?: string | string[];
+    /** A tag name; new names make a new tag, blank means none. */
+    tag?: string;
   }): Promise<{ project: ProjectDocument; rawApiKey: string }> {
     const name = data.name?.trim();
     if (!name) {
@@ -201,6 +202,7 @@ export class ProjectsService {
 
     const allowedIps = parseAllowedIps(data.allowedIps || []);
     this.validateAllowedIps(allowedIps);
+    const tagId = await this.tags.resolve(data.tag);
 
     const generated: GeneratedApiKey = generateApiKey();
     const apiKeyHash = hashApiKeySecret(
@@ -217,6 +219,7 @@ export class ProjectsService {
       apiKeyEncrypted: this.encryptKey(generated.apiKey),
       enabled: true,
       allowedIps,
+      tagId,
     });
 
     await project.save();
@@ -230,6 +233,8 @@ export class ProjectsService {
       name?: string;
       description?: string;
       allowedIps?: string | string[];
+      /** A tag name; new names make a new tag, blank removes it. Undefined keeps it. */
+      tag?: string;
     },
   ): Promise<ProjectDocument> {
     const project = await this.projectModel.findById(id);
@@ -253,6 +258,10 @@ export class ProjectsService {
       const allowedIps = parseAllowedIps(data.allowedIps);
       this.validateAllowedIps(allowedIps);
       project.allowedIps = allowedIps;
+    }
+
+    if (data.tag !== undefined) {
+      project.tagId = await this.tags.resolve(data.tag);
     }
 
     await project.save();
@@ -401,39 +410,15 @@ export class ProjectsService {
     return { project, rawApiKey: generated.apiKey };
   }
 
-  /** The Project's Services with their latest Deployment, for its page. */
-  async findServicesSummary(projectId: string) {
-    const oid = new Types.ObjectId(projectId);
-    const db = this.projectModel.db;
-    const services = await db
-      .collection('services')
-      .find({ projectId: oid }, { projection: { name: 1, slug: 1, repo: 1, domains: 1, runServerIds: 1 } })
-      .sort({ name: 1 })
-      .toArray();
-    const latest = await db
-      .collection('deployments')
-      .aggregate([
-        { $match: { serviceId: { $in: services.map((s) => s._id) } } },
-        { $sort: { createdAt: -1 } },
-        { $group: { _id: '$serviceId', id: { $first: '$_id' }, status: { $first: '$status' }, createdAt: { $first: '$createdAt' } } },
-      ])
-      .toArray();
-    const byService = new Map(latest.map((l) => [l._id.toString(), l]));
-    return services.map((s) => ({ ...s, latest: byService.get(s._id.toString()) ?? null }));
-  }
-
   async delete(id: string): Promise<boolean> {
     const project = await this.projectModel.findById(id);
     if (!project) {
       return false;
     }
-    // Services run on real servers; deleting them is a deliberate, separate step
-    const serviceCount = await this.projectModel.db
-      .collection('services')
-      .countDocuments({ projectId: project._id });
-    if (serviceCount > 0) {
+    // An app runs on real servers; removing it is a deliberate, separate step
+    if (project.app) {
       throw new ConflictException(
-        `Delete its ${serviceCount} ${serviceCount === 1 ? 'Service' : 'Services'} first (stop them if they are running).`,
+        'Remove its deployment first (Deploy settings tab), and stop it if it is running.',
       );
     }
 

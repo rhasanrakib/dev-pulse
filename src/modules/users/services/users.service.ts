@@ -11,37 +11,16 @@ import { AdminUser, AdminUserDocument } from '../../admin-auth/schemas/admin-use
 import { AdminAuthService } from '../../admin-auth/services/admin-auth.service';
 import { RedisService } from '../../redis/redis.service';
 import type { CurrentUser } from '../../admin-auth/interfaces/admin-user.interface';
-import {
-  grantViolation,
-  isRole,
-  normalizeAccess,
-  ROLE_PRESETS,
-  roleFor,
-  type Access,
-  type Role,
-} from '../../../common/methods/access';
+import { grantViolation, isRole, normalizeAccess, roleFor } from '../../../common/methods/access';
+import { ROLE_PRESETS } from '../../../common/constants/access.constants';
+import type { Access, Role } from '../../../common/interfaces/access.interface';
 import { hashToken, isTokenShape, newToken, normalizeEmail } from '../../../common/methods/auth-token';
 import { passwordProblem } from '../../../common/methods/password-policy';
-
-export const INVITE_DAYS = 7;
-export const RESET_MINUTES = 60;
+import type { UserInput, CleanUserInput } from '../interfaces/users.interface';
+import { INVITE_DAYS, RESET_MINUTES } from '../../../common/constants/users.constants';
 
 const resetKey = (hash: string) => `devrelay:auth:reset:${hash}`;
 const resetUserKey = (id: string) => `devrelay:auth:reset-user:${id}`;
-
-export interface UserInput {
-  email?: unknown;
-  name?: unknown;
-  role?: unknown;
-  access?: unknown;
-}
-
-export interface CleanUserInput {
-  email: string;
-  name: string | null;
-  role: Role;
-  access: Access;
-}
 
 /** Who did something, for messages and audit text. */
 export const actorName = (u: { name?: string | null; email?: string | null }) => u.name || u.email || 'admin';

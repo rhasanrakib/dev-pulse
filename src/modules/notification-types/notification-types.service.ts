@@ -8,11 +8,8 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import {
-  NotificationType,
-  NotificationTypeDocument,
-  NOTIFICATION_TYPE_KEY_REGEX,
-} from './schemas/notification-type.schema';
+import { NotificationType, NotificationTypeDocument } from './schemas/notification-type.schema';
+import { NOTIFICATION_TYPE_KEY_REGEX } from '../../common/constants/notification-types.constants';
 import {
   ConfigCacheInvalidationError,
   ConfigCacheService,

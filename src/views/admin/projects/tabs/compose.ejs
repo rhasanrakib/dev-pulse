@@ -1,0 +1,65 @@
+<% var fromRepo = service.composeSource === 'repo'; %>
+<div class="stack source-switch">
+<div class="cols cols-main">
+  <form action="/projects/<%= service._id %>/app/compose" method="POST" class="panel" id="compose-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="panel-head"><h2>Compose file</h2><span class="sm muted">Compose project <code>devpulse-<%= service.namespace %>-<%= service.slug %></code></span></div>
+    <div class="panel-body form">
+      <div class="choices" role="radiogroup" aria-label="Where the compose file comes from">
+        <label class="choice">
+          <input type="radio" name="composeSource" value="repo" <%= fromRepo ? 'checked' : '' %>>
+          <span class="choice-body"><span class="name">From the repo</span><span class="xs text-2">Read on every build. Its <code>build:</code> section builds the image.</span></span>
+        </label>
+        <label class="choice">
+          <input type="radio" name="composeSource" value="panel" <%= fromRepo ? '' : 'checked' %>>
+          <span class="choice-body"><span class="name">Written here</span><span class="xs text-2">Kept in Dev Pulse. The Dockerfile in Settings builds the image.</span></span>
+        </label>
+      </div>
+
+      <div class="field-row only-repo" id="compose-repo-fields">
+        <div class="field">
+          <label for="composePath" class="label">Path in the repo<span class="opt">optional</span></label>
+          <input type="text" class="input mono" id="composePath" name="composePath" value="<%= service.composePath || '' %>" placeholder="docker-compose.yml">
+          <span class="help">Blank: <code>compose.yaml</code> or <code>docker-compose.yml</code> at the root.</span>
+        </div>
+        <div class="field">
+          <label for="composeService" class="label">App service<span class="opt">optional</span></label>
+          <input type="text" class="input mono" id="composeService" name="composeService" value="<%= service.composeService || '' %>" placeholder="the one with build:">
+          <span class="help">Needed when several services build images, as in an Nx monorepo.</span>
+        </div>
+      </div>
+
+      <div class="field only-panel">
+        <label for="compose" class="visually-hidden">compose.yaml</label>
+        <textarea class="textarea mono code-editor" id="compose" name="compose" rows="22" spellcheck="false" autocomplete="off"><%= composeText %></textarea>
+      </div>
+      <div class="form-actions"><button type="submit" class="btn btn-primary">Save</button></div>
+    </div>
+  </form>
+  <aside class="stack">
+    <section class="panel only-repo">
+      <div class="panel-head"><h2>How the repo's file is used</h2></div>
+      <div class="panel-body sm text-2 stack">
+        <p>On the build server, Dev Pulse runs <code>docker compose build</code> for the app service next to your file, so <code>target</code>, <code>args</code> and <code>${VARIABLES}</code> from <code>.env</code> work as they do locally. Runtime env files are written there first.</p>
+        <p>The run servers get a copy where the app (and any service with the same <code>image:</code>) runs the built image. Other services that build their own image are left out; deploy each as its own Project.</p>
+        <p>Run servers don't have the repo, so mount only named volumes or paths that exist on the server. Bind app ports to <code>127.0.0.1</code> and let nginx serve the domain.</p>
+        <p>A rollback runs the compose file that came with that image.</p>
+      </div>
+    </section>
+    <section class="panel only-panel">
+      <div class="panel-body sm text-2 stack">
+        <p>The built image is passed as <code>${DEVPULSE_IMAGE}</code>; at least one service must use it. Other services (Redis, a worker…) can use public images.</p>
+        <p><code>build:</code> is not allowed: images are built on the build server and copied here.</p>
+        <p>Bind app ports to <code>127.0.0.1</code> and let nginx serve the domain.</p>
+        <p>Before each deployment Docker checks the file with <code>docker compose config</code> on every run server.</p>
+      </div>
+    </section>
+  </aside>
+</div>
+<% if (deployedCompose) { %>
+  <section class="panel" id="deployed-compose">
+    <div class="panel-head"><h2>Running now</h2><span class="sm muted">compose.yaml on the run servers, made from the repo's file</span></div>
+    <div class="panel-body"><pre class="code body-source"><code><%= deployedCompose %></code></pre></div>
+  </section>
+<% } %>
+</div>

@@ -68,7 +68,7 @@
             <div><dt>Domains</dt><dd class="sm" id="site-domains"><%= site.serverNames.length ? site.serverNames.join(', ') : 'None' %></dd></div>
             <div><dt>Listens on</dt><dd class="mono sm"><%= site.listen.length ? site.listen.join(', ') : '—' %></dd></div>
             <div><dt>Serves</dt><dd class="mono sm"><%= site.proxyPass.join(', ') || (site.redirect ? '→ ' + site.redirect : '') || site.root || '—' %></dd></div>
-            <div><dt>Service</dt><dd><% if (service) { %><a href="/services/<%= service._id %>"><%= service.name %></a><% } else { %><span class="muted">None matches its domains</span><% } %></dd></div>
+            <div><dt>Project</dt><dd><% if (app) { %><a href="/projects/<%= app._id %>?tab=app"><%= app.name %></a><% } else { %><span class="muted">None matches its domains</span><% } %></dd></div>
             <% if (site.enabledBy.length) { %><div><dt>Enabled by</dt><dd class="mono sm"><%= site.enabledBy.join(', ') %></dd></div><% } %>
             <% if (fixed) { %><div><dt>Note</dt><dd class="sm text-2">Lives in sites-enabled, so nginx always loads it.</dd></div><% } %>
           </dl>

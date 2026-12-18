@@ -5,26 +5,7 @@ import {
 } from '../interfaces/notification-provider.interface';
 import { truncate } from '../../../common/methods/text.util';
 import type { SlackWebhookBody } from '../interfaces/slack-webhook-body.interface';
-
-export const SLACK_PRIORITY_BADGES: Record<NotificationPriority, string> = {
-  critical: ':rotating_light: *CRITICAL*',
-  high: ':warning: *HIGH*',
-  normal: ':large_blue_circle: NORMAL',
-  low: ':white_circle: LOW',
-};
-
-// https://api.slack.com/reference/block-kit/blocks
-export const SLACK_LIMITS = {
-  headerText: 150,
-  sectionText: 3000,
-  sectionFieldText: 2000,
-  fieldsPerSection: 10,
-  fallbackText: 300,
-  username: 80,
-} as const;
-
-/** The API caps `message` at 4,000 chars; the formatter enforces it too. */
-export const MAX_MESSAGE_CHARS = 4000;
+import { SLACK_LIMITS, MAX_MESSAGE_CHARS, SLACK_PRIORITY_BADGES } from '../../../common/constants/providers.constants';
 
 /**
  * Escapes the three characters Slack treats as control sequences in mrkdwn,

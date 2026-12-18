@@ -1,22 +1,9 @@
 import { isMap, isScalar, isSeq, parseDocument, type Document } from 'yaml';
-import { composeError, IMAGE_VARIABLE } from './compose-file';
+import { composeError } from './compose-file';
+import { IMAGE_VARIABLE } from '../constants/compose-file.constants';
 import { isRelativePath } from './deploy-validators';
-
-/**
- * Turning a repo's own compose file into the two files a deployment needs:
- * one to build the app's image on the build server, and one to run it on
- * the run servers (which have the image but not the repo).
- *
- * Files are parsed with the failsafe schema so every scalar stays exactly as
- * written (`0444`, `on`, `3000:3000`), and only the keys Dev Pulse changes
- * are touched; comments and layout survive.
- */
-
-/** File names Docker Compose looks for, in its own order. */
-export const COMPOSE_FILE_NAMES = ['compose.yaml', 'compose.yml', 'docker-compose.yaml', 'docker-compose.yml'] as const;
-export const MAX_REPO_COMPOSE_BYTES = 64 * 1024;
-/** The build-only copy, written next to the repo's compose file. */
-export const BUILD_COMPOSE_NAME = '.devpulse-compose.build.yaml';
+import type { RepoComposePlan, Svc } from '../interfaces/repo-compose.interface';
+import { MAX_REPO_COMPOSE_BYTES } from '../constants/repo-compose.constants';
 
 /** A compose file path inside the repo, such as `apps/api/docker-compose.yml`. */
 export function isComposePath(value: string): boolean {
@@ -26,25 +13,6 @@ export function isComposePath(value: string): boolean {
 /** A compose service name (Compose's own rule). */
 export function isComposeServiceName(value: string): boolean {
   return /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$/.test(value);
-}
-
-export interface RepoComposePlan {
-  /** The compose service that runs the image Dev Pulse builds. */
-  app: string;
-  /** Other services that use the same image (a worker, a migration job). */
-  sharing: string[];
-  /** Services left out of the run file: they build images of their own. */
-  dropped: string[];
-  /** For `docker compose build <app>`, or null when the app has no build: (Dev Pulse uses the Dockerfile setting). */
-  buildFile: string | null;
-  /** compose.yaml for the run servers: the app uses ${DEVPULSE_IMAGE}. */
-  runFile: string;
-}
-
-interface Svc {
-  build?: unknown;
-  image?: unknown;
-  profiles?: unknown;
 }
 
 function load(text: string, file: string): Document {

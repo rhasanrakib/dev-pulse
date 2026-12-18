@@ -1,0 +1,96 @@
+<% var buildServers = servers.filter(function(s) { return s.roles.indexOf('build') !== -1; });
+   var runServers = servers.filter(function(s) { return s.roles.indexOf('run') !== -1; });
+   var runIds = service.runServerIds.map(String); %>
+<div class="cols cols-main">
+  <form action="/projects/<%= service._id %>/app/settings" method="POST" class="panel" id="settings-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="panel-head"><h2>Deploy settings</h2></div>
+    <div class="panel-body form">
+      <p class="help" id="deploy-name">Images, the compose project and the server folder are named <code>devpulse-<%= service.namespace %>-<%= service.slug %></code>. This never changes, so running containers are always found. The name and description are under <a href="/projects/<%= service._id %>/edit">Edit Details</a>.</p>
+      <fieldset class="fieldset">
+        <legend>Build</legend>
+        <div class="field">
+          <label for="buildServerId" class="label">Build server</label>
+          <select class="select" id="buildServerId" name="buildServerId">
+            <%
+              // The saved build server may have lost the build role. Show it rather
+              // than letting the browser silently display the first option.
+              var savedBuildId = service.build.serverId.toString();
+              var savedBuild = servers.find(function(s) { return s._id.toString() === savedBuildId; });
+              var savedListed = buildServers.some(function(s) { return s._id.toString() === savedBuildId; });
+            %>
+            <% if (!savedListed) { %><option value="" selected disabled><%= savedBuild ? savedBuild.name + ' (no build role: choose a build server)' : 'Deleted server: choose a build server' %></option><% } %>
+            <% buildServers.forEach(function(sv) { %><option value="<%= sv._id %>" <%= sv._id.toString() === service.build.serverId.toString() ? 'selected' : '' %>><%= sv.name %></option><% }); %>
+          </select>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="dockerfile" class="label">Dockerfile</label>
+            <input type="text" class="input mono" id="dockerfile" name="dockerfile" value="<%= service.build.dockerfile %>">
+          </div>
+          <div class="field">
+            <label for="context" class="label">Build context</label>
+            <input type="text" class="input mono" id="context" name="context" value="<%= service.build.context %>">
+          </div>
+        </div>
+        <% if (service.composeSource === 'repo') { %><span class="help" id="dockerfile-note">The compose file comes from the repo, so its <code>build:</code> section is used. These two apply only if the app service has none.</span><% } %>
+      </fieldset>
+      <fieldset class="fieldset">
+        <legend>Run</legend>
+        <div class="check-list" id="run-server-choices">
+          <% runServers.forEach(function(sv) { %>
+            <label class="check"><input type="checkbox" name="runServerIds" value="<%= sv._id %>" <%= runIds.indexOf(sv._id.toString()) !== -1 ? 'checked' : '' %>><span><%= sv.name %> <span class="ident"><%= sv.host %></span></span></label>
+          <% }); %>
+        </div>
+        <span class="help">A server you untick keeps running the old containers; stop them there first if needed.</span>
+        <div class="field-row">
+          <div class="field">
+            <label for="appPort" class="label">Host port</label>
+            <input type="number" class="input" id="appPort" name="appPort" value="<%= service.appPort || '' %>" min="1" max="65535">
+          </div>
+          <div class="field">
+            <label for="healthTimeoutSec" class="label">Health timeout (s)</label>
+            <input type="number" class="input" id="healthTimeoutSec" name="healthTimeoutSec" value="<%= service.healthTimeoutSec %>" min="5" max="900">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="domains" class="label">Domains</label>
+            <input type="text" class="input mono" id="domains" name="domains" value="<%= service.domains.join(', ') %>">
+          </div>
+          <div class="field">
+            <label for="keepImages" class="label">Images kept per server</label>
+            <input type="number" class="input" id="keepImages" name="keepImages" value="<%= service.keepImages %>" min="1" max="20">
+          </div>
+        </div>
+        <span class="help">A deployment fails if its containers are not running (or not healthy, when they have a healthcheck) within the health timeout.</span>
+      </fieldset>
+      <div class="form-actions"><button type="submit" class="btn btn-primary">Save settings</button></div>
+    </div>
+  </form>
+
+  <aside class="stack">
+    <section class="panel panel-danger">
+      <div class="panel-head"><h2>Danger Zone</h2></div>
+      <div class="action-row">
+        <div>
+          <h3>Remove deployment</h3>
+          <p>Removes the deploy settings and deployment history; the Project, its API key and Notification setup stay. Containers keep running: use Stop first to take the app down.</p>
+        </div>
+        <button type="button" class="btn btn-danger btn-sm" data-dialog-open="#removeAppModal">Remove deployment</button>
+      </div>
+    </section>
+  </aside>
+</div>
+
+<dialog class="dialog" id="removeAppModal" aria-labelledby="removeAppTitle">
+  <div class="dialog-head"><h2 id="removeAppTitle">Remove deployment of <%= service.name %>?</h2></div>
+  <div class="dialog-body"><p>Its deploy settings, env files and deployment history are deleted. The Project stays. Nothing on the servers is changed. This cannot be undone.</p></div>
+  <div class="dialog-foot">
+    <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
+    <form action="/projects/<%= service._id %>/app/delete" method="POST" class="inline-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button type="submit" class="btn btn-danger">Remove permanently</button>
+    </form>
+  </div>
+</dialog>

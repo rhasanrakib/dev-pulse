@@ -26,7 +26,7 @@
           <table class="table" id="ssh-keys-table">
             <thead><tr><th>Name</th><th class="hide-sm">Fingerprint</th><th>Used by</th><th class="r hide-sm">Created</th><th class="r"><span class="visually-hidden">Actions</span></th></tr></thead>
             <tbody>
-              <% keys.forEach(function(k) { var u = usage[k._id.toString()]; var n = u.servers.length + u.services.length; %>
+              <% keys.forEach(function(k) { var u = usage[k._id.toString()]; var n = u.servers.length + u.projects.length; %>
                 <tr>
                   <td>
                     <div class="cell-stack">
@@ -35,7 +35,7 @@
                     </div>
                   </td>
                   <td class="hide-sm"><span class="ident"><%= k.fingerprint %></span></td>
-                  <td class="sm"><%= n === 0 ? 'Nothing' : [u.servers.length ? u.servers.length + (u.servers.length === 1 ? ' Server' : ' Servers') : '', u.services.length ? u.services.length + (u.services.length === 1 ? ' Service' : ' Services') : ''].filter(Boolean).join(', ') %></td>
+                  <td class="sm"><%= n === 0 ? 'Nothing' : [u.servers.length ? u.servers.length + (u.servers.length === 1 ? ' Server' : ' Servers') : '', u.projects.length ? u.projects.length + (u.projects.length === 1 ? ' Project' : ' Projects') : ''].filter(Boolean).join(', ') %></td>
                   <td class="r sm muted num hide-sm"><%= new Date(k.createdAt).toLocaleDateString() %></td>
                   <td class="r">
                     <% if (n === 0) { %>
@@ -52,7 +52,7 @@
       <% } %>
     </section>
 
-    <% keys.forEach(function(k) { var u = usage[k._id.toString()]; if (u.servers.length + u.services.length) return; %>
+    <% keys.forEach(function(k) { var u = usage[k._id.toString()]; if (u.servers.length + u.projects.length) return; %>
       <dialog class="dialog" id="delete-key-<%= k._id %>" aria-labelledby="delete-key-title-<%= k._id %>">
         <div class="dialog-head"><h2 id="delete-key-title-<%= k._id %>">Delete <%= k.name %>?</h2></div>
         <div class="dialog-body"><p>Dev Pulse destroys its copy of the private key. Remove the public key from any server's <code>authorized_keys</code> or repo where you added it. This cannot be undone.</p></div>

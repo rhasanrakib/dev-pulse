@@ -5,10 +5,11 @@ import { CsrfGuard } from '../admin-auth/guards/csrf.guard';
 import { ProjectsService } from '../projects/projects.service';
 import { parseAddressList, normalizePhone, isE164, isEmailAddress } from '../../common/methods/address-list';
 import { MessagesService } from './messages.service';
-import { MAX_ATTACHMENTS } from '../../common/methods/attachment-policy';
+import { MAX_ATTACHMENTS } from '../../common/constants/attachment-policy.constants';
 import { AppConfigService } from '../config/app-config.service';
-import { MAX_SMS_LENGTH } from './messages.constants';
+import { MAX_SMS_LENGTH } from '../../common/constants/messages.constants';
 import { Area } from '../../common/decorators/area.decorator';
+import type { ComposeDraft } from './interfaces/messages.interface';
 
 function redirectWithSession(req: Request, res: Response, url: string) {
   const session = (req as any).session;
@@ -27,21 +28,6 @@ function takeFlash(req: Request) {
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
-
-/** Fields of the Compose form kept across a failed send (never attachments). */
-interface ComposeDraft {
-  channel: 'email' | 'sms';
-  projectId: string;
-  integrationId: string;
-  to: string;
-  cc?: string;
-  bcc?: string;
-  replyTo?: string;
-  subject?: string;
-  text?: string;
-  html?: string;
-  message?: string;
-}
 
 @Controller('messages')
 @Area('notify')

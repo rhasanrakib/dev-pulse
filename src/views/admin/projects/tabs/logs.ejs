@@ -1,0 +1,20 @@
+<% var runServers = service.runServerIds.map(function(id) { return serversById[id.toString()]; }).filter(Boolean); %>
+<section class="panel" id="runtime-logs">
+  <div class="panel-head">
+    <h2>Container logs</h2>
+    <span class="sm muted">Live from <code>docker compose logs -f</code></span>
+  </div>
+  <% if (runServers.length === 0) { %>
+    <div class="panel-body"><p class="sm muted">No run server.</p></div>
+  <% } else { %>
+    <div class="filters">
+      <span class="sm text-2">Server</span>
+      <span class="seg" data-log-servers>
+        <% runServers.forEach(function(sv, i) { %>
+          <a href="#log-<%= sv._id %>" data-log-source="/projects/<%= service._id %>/app/logs/stream?serverId=<%= sv._id %>" <%- i === 0 ? 'aria-current="page"' : '' %>><%= sv.name %></a>
+        <% }); %>
+      </span>
+    </div>
+    <%- include('../../../partials/log-viewer', { id: 'runtime-log', src: '/projects/' + service._id + '/app/logs/stream?serverId=' + runServers[0]._id, follow: true, empty: service.currentImageTag ? 'Connecting…' : 'Not deployed yet, so there are no container logs.' }) %>
+  <% } %>
+</section>

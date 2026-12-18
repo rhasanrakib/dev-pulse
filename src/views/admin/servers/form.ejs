@@ -67,13 +67,13 @@
         <legend>Roles</legend>
         <span class="help">A server can do both.</span>
         <label class="check"><input type="checkbox" name="roles" value="build" <%= roles.includes('build') ? 'checked' : '' %>><span><strong>Build</strong>: clones repos and builds Docker images</span></label>
-        <label class="check"><input type="checkbox" name="roles" value="run" <%= roles.includes('run') ? 'checked' : '' %>><span><strong>Run</strong>: runs Services with Docker Compose</span></label>
+        <label class="check"><input type="checkbox" name="roles" value="run" <%= roles.includes('run') ? 'checked' : '' %>><span><strong>Run</strong>: runs Projects with Docker Compose</span></label>
       </fieldset>
 
       <div class="field">
         <label for="deployRoot" class="label">Deploy directory</label>
         <input type="text" class="input mono" id="deployRoot" name="deployRoot" value="<%= draft.deployRoot || '/opt/devpulse' %>">
-        <span class="help">On run servers, each Service gets <code>&lt;dir&gt;/&lt;project&gt;/&lt;service&gt;/</code> with its compose and env files.</span>
+        <span class="help">On run servers, each Project gets <code>&lt;dir&gt;/&lt;project&gt;/app/</code> with its compose and env files.</span>
       </div>
 
       <% if (editing) { %>

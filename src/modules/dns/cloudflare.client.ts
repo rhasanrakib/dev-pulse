@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { AppConfigService } from '../config/app-config.service';
-import { isCloudflareId, type DnsRecordBody } from '../../common/methods/dns-record';
+import { isCloudflareId } from '../../common/methods/dns-record';
+import type { DnsRecordBody } from '../../common/interfaces/dns-record.interface';
 import type { CloudflareDnsRecord, CloudflareZone } from './interfaces/cloudflare.interface';
+import type { Envelope } from './interfaces/cloudflare.interface';
 
 const TIMEOUT_MS = 15_000;
 const MAX_PAGES = 50;
@@ -14,13 +16,6 @@ export class CloudflareError extends Error {
   ) {
     super(message);
   }
-}
-
-interface Envelope<T> {
-  success: boolean;
-  errors?: { code?: number; message?: string }[];
-  result: T;
-  result_info?: { page: number; total_pages: number };
 }
 
 /**

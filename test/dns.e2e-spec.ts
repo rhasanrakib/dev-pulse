@@ -8,7 +8,6 @@ import request from 'supertest';
 import { createTestApp, loginAdmin, type Agent } from './support/test-app';
 import { CloudflareToken, CloudflareTokenDocument } from '../src/modules/dns/schemas/cloudflare-token.schema';
 import { Server, ServerDocument } from '../src/modules/servers/schemas/server.schema';
-import { Service, ServiceDocument } from '../src/modules/services/schemas/service.schema';
 import { Project } from '../src/modules/projects/schemas/project.schema';
 import { ProjectsService } from '../src/modules/projects/projects.service';
 
@@ -94,7 +93,6 @@ describe('DNS with Cloudflare (e2e)', () => {
   let csrf: string;
   let tokens: Model<CloudflareTokenDocument>;
   let servers: Model<ServerDocument>;
-  let services: Model<ServiceDocument>;
   const cf = fakeCloudflare();
   let web1: Types.ObjectId;
   let web2: Types.ObjectId;
@@ -107,9 +105,12 @@ describe('DNS with Cloudflare (e2e)', () => {
   const cleanup = async () => {
     await tokens.deleteMany({ name: { $regex: `^${PREFIX}` } });
     await servers.deleteMany({ name: { $regex: `^${PREFIX}` } });
-    await services.deleteMany({ name: { $regex: `^${PREFIX}` } });
-    const project = await app.get(getModelToken(Project.name)).findOne({ slug: 'e2e-dns' });
-    if (project) await app.get(ProjectsService).delete(project._id.toString());
+    const projects = app.get(getModelToken(Project.name));
+    const project = await projects.findOne({ slug: 'e2e-dns' });
+    if (project) {
+      await projects.updateOne({ _id: project._id }, { $set: { app: null } });
+      await app.get(ProjectsService).delete(project._id.toString());
+    }
   };
 
   beforeAll(async () => {
@@ -119,7 +120,6 @@ describe('DNS with Cloudflare (e2e)', () => {
     ({ agent, csrf } = await loginAdmin(app));
     tokens = app.get(getModelToken(CloudflareToken.name));
     servers = app.get(getModelToken(Server.name));
-    services = app.get(getModelToken(Service.name));
     await cleanup();
     web1 = (await servers.create({ name: `${PREFIX}web-1`, host: '203.0.113.9', port: 22, username: 'deploy', sshKeyId: new Types.ObjectId(), roles: ['run'] }))._id;
     web2 = (await servers.create({ name: `${PREFIX}web-2`, host: '203.0.113.10', port: 22, username: 'deploy', sshKeyId: new Types.ObjectId(), roles: ['run'] }))._id;
@@ -239,17 +239,19 @@ describe('DNS with Cloudflare (e2e)', () => {
     expect(bogus.status).toBe(302);
   });
 
-  it("shows on the Service page where each domain points, and fixes it in one step", async () => {
-    const { project } = await app.get(ProjectsService).create({ name: `${PREFIX}School`, slug: 'e2e-dns' });
-    const svc = await services.create({
-      projectId: project._id, name: `${PREFIX}API`, slug: 'api', compose: 'services: {}',
+  it("shows on the Project's App tab where each domain points, and fixes it in one step", async () => {
+    const { project } = await app.get(ProjectsService).create({ name: `${PREFIX}API`, slug: 'e2e-dns' });
+    const projects = app.get(getModelToken(Project.name));
+    await projects.updateOne({ _id: project._id }, { $set: { app: {
+      namespace: 'e2e-dns', slug: 'app', compose: 'services: {}',
       repo: { url: 'git@github.com:jatri/school.git', branch: 'main', sshKeyId: new Types.ObjectId() },
       build: { serverId: web1 }, runServerIds: [web1],
       domains: ['school.com', 'api.school.com', 'www.school.com', 'shop.other.org'],
-    });
-    const overview = async () => (await agent.get(`/services/${svc._id}`)).text;
+    } } });
+    const svc = { _id: project._id };
+    const overview = async () => (await agent.get(`/projects/${svc._id}?tab=app`)).text;
     const rowOf = (html: string, domain: string) => html.slice(html.indexOf(`data-domain="${domain}"`), html.indexOf('</li>', html.indexOf(`data-domain="${domain}"`)));
-    const fix = (domain: string, kind: string) => agent.post(`/services/${svc._id}/dns`).type('form').send({ _csrf: csrf, domain, fix: kind });
+    const fix = (domain: string, kind: string) => agent.post(`/projects/${svc._id}/app/dns`).type('form').send({ _csrf: csrf, domain, fix: kind });
 
     let page = await overview();
     expect(rowOf(page, 'school.com')).toMatch(/is-warn[^>]*>Points elsewhere/);
@@ -277,8 +279,8 @@ describe('DNS with Cloudflare (e2e)', () => {
     expect(writes().length).toBe(before);
     expect(await overview()).toContain('api.school.com changed since the page loaded');
     await fix('evil.com', 'add');
-    expect(await overview()).toContain('That domain is not one of this Service&#39;s domains');
-    expect((await agent.post(`/services/${svc._id}/dns`).type('form').send({ domain: 'school.com', fix: 'update' })).status).toBe(403);
+    expect(await overview()).toContain('That domain is not one of this Project&#39;s domains');
+    expect((await agent.post(`/projects/${svc._id}/app/dns`).type('form').send({ domain: 'school.com', fix: 'update' })).status).toBe(403);
     expect(writes().length).toBe(before);
 
     // Points elsewhere: move the one record, keeping its proxy setting
@@ -288,7 +290,7 @@ describe('DNS with Cloudflare (e2e)', () => {
     expect(rowOf(await overview(), 'school.com')).toMatch(/is-live[^>]*>Points here/);
 
     // A second run server: the records now miss it
-    await services.updateOne({ _id: svc._id }, { $set: { runServerIds: [web1, web2] } });
+    await projects.updateOne({ _id: svc._id }, { $set: { 'app.runServerIds': [web1, web2] } });
     page = await overview();
     expect(rowOf(page, 'api.school.com')).toMatch(/is-warn[^>]*>Points to 1 of 2 servers/);
     expect(rowOf(page, 'api.school.com')).toContain(`Add ${PREFIX}web-2</button>`);
@@ -309,10 +311,10 @@ describe('DNS with Cloudflare (e2e)', () => {
     expect(await tokens.countDocuments({ _id: tokenId })).toBe(0);
     expect(await followFlash()).toContain('removed from Dev Pulse');
 
-    // Without this token the Service page says how to turn the check on. (The
+    // Without this token the App tab says how to turn the check on. (The
     // test database may hold other tokens, which can't reach this stand-in.)
-    const svc = await services.findOne({ name: `${PREFIX}API` }).lean();
-    const svcPage = (await agent.get(`/services/${svc!._id}`)).text;
+    const svc = await app.get(getModelToken(Project.name)).findOne({ slug: 'e2e-dns' }).lean();
+    const svcPage = (await agent.get(`/projects/${svc!._id}?tab=app`)).text;
     if ((await tokens.countDocuments()) === 0) {
       expect(svcPage).toContain('Add a Cloudflare token</a> to see where these domains point');
     } else {

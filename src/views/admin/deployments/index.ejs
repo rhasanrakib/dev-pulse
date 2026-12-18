@@ -5,14 +5,13 @@
 </head>
 <body>
   <%- include('../../partials/shell-start') %>
-  <% function svcName(d) { var s = servicesById[d.serviceId.toString()]; return s ? s.name : 'Deleted Service'; }
-     function projName(d) { var p = projectsById[d.projectId.toString()]; return p ? p.name : 'Deleted'; }
+  <% function projName(d) { var p = projectsById[d.projectId.toString()]; return p ? p.name : 'Deleted Project'; }
      var triggers = { manual: 'Deploy', webhook: 'Push', redeploy: 'Redeploy', rollback: 'Rollback', stop: 'Stop' }; %>
 
   <header class="page-header">
     <div>
       <h1>Deployments</h1>
-      <p class="page-desc">One queue for every Service: deployments run one at a time, in the order they were requested.</p>
+      <p class="page-desc">One queue for every Project: deployments run one at a time, in the order they were requested.</p>
     </div>
     <% if (!queueStatus.available) { %>
       <span class="pill status is-error" id="deploy-queue-state">Queue unavailable</span>
@@ -29,7 +28,7 @@
           <li class="<%= d.status === 'queued' ? '' : 'is-running' %>" data-deployment="<%= d._id %>">
             <span class="queue-pos num"><%= d.status === 'queued' ? i + 1 - running.length : '' %></span>
             <span class="cell-stack">
-              <a href="/deployments/<%= d._id %>" class="name"><%= svcName(d) %></a>
+              <a href="/deployments/<%= d._id %>" class="name"><%= projName(d) %></a>
               <span class="xs muted"><%= projName(d) %> · <%= triggers[d.trigger] %> by <%= d.triggeredBy %><%= d.commit && d.commit.sha ? ' · ' + d.commit.sha.slice(0, 7) : '' %> · queued <%= new Date(d.queuedAt).toLocaleTimeString() %></span>
             </span>
             <%- include('../../partials/deployment-status', { status: d.status }) %>
@@ -51,11 +50,6 @@
         <option value="">All Projects</option>
         <% projects.forEach(function(p) { %><option value="<%= p._id %>" <%= filter.projectId === p._id.toString() ? 'selected' : '' %>><%= p.name %></option><% }); %>
       </select>
-      <label for="f-service" class="visually-hidden">Service</label>
-      <select class="select" id="f-service" name="serviceId" data-auto-submit>
-        <option value="">All Services</option>
-        <% services.forEach(function(s) { %><option value="<%= s._id %>" <%= filter.serviceId === s._id.toString() ? 'selected' : '' %>><%= s.name %></option><% }); %>
-      </select>
       <label for="f-status" class="visually-hidden">Status</label>
       <select class="select" id="f-status" name="status" data-auto-submit>
         <option value="">Any result</option>
@@ -65,16 +59,16 @@
       <% if (filterQuery) { %><a href="/deployments" class="btn btn-ghost">Clear</a><% } %>
     </form>
     <% if (items.length === 0) { %>
-      <div class="empty"><span class="empty-title"><%= filterQuery ? 'No deployments match' : 'No finished deployments yet' %></span><p>Deploy a Service from its page, or push to a branch with the webhook on.</p></div>
+      <div class="empty"><span class="empty-title"><%= filterQuery ? 'No deployments match' : 'No finished deployments yet' %></span><p>Deploy a Project from its page, or push to a branch with the webhook on.</p></div>
     <% } else { %>
       <div class="table-wrap">
         <table class="table" id="deployment-history">
-          <thead><tr><th>Status</th><th>Service</th><th>Commit</th><th>Trigger</th><th class="r">Duration</th><th class="r">Finished</th></tr></thead>
+          <thead><tr><th>Status</th><th>Project</th><th>Commit</th><th>Trigger</th><th class="r">Duration</th><th class="r">Finished</th></tr></thead>
           <tbody>
             <% items.forEach(function(d) { var secs = d.startedAt && d.finishedAt ? Math.round((new Date(d.finishedAt) - new Date(d.startedAt)) / 1000) : null; %>
               <tr>
                 <td><a href="/deployments/<%= d._id %>"><%- include('../../partials/deployment-status', { status: d.status }) %></a></td>
-                <td><div class="cell-stack"><a href="/services/<%= d.serviceId %>" class="name"><%= svcName(d) %></a><span class="xs muted"><%= projName(d) %></span></div></td>
+                <td><a href="/projects/<%= d.projectId %>?tab=deployments" class="name"><%= projName(d) %></a></td>
                 <td class="sm"><% if (d.commit && d.commit.sha) { %><span class="ident"><%= d.commit.sha.slice(0, 7) %></span> <%= (d.commit.message || '').slice(0, 60) %><% } else { %><span class="muted"><%= d.trigger === 'stop' ? 'Stop' : d.branch %></span><% } %></td>
                 <td class="sm"><%= triggers[d.trigger] %> <span class="muted">· <%= d.triggeredBy %></span></td>
                 <td class="r sm num muted"><%= secs === null ? '—' : secs >= 60 ? Math.floor(secs / 60) + 'm ' + (secs % 60) + 's' : secs + 's' %></td>

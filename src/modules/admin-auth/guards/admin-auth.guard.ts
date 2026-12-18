@@ -6,8 +6,10 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request, Response } from 'express';
-import { AREA_KEY, type AreaRule } from '../../../common/decorators/area.decorator';
-import { allows, levelForRequest, type AccessLevel, type Area } from '../../../common/methods/access';
+import { AREA_KEY } from '../../../common/constants/area.constants';
+import type { AreaRule } from '../../../common/interfaces/area.interface';
+import { allows, levelForRequest } from '../../../common/methods/access';
+import type { AccessLevel, Area } from '../../../common/interfaces/access.interface';
 import { AdminAuthService } from '../services/admin-auth.service';
 import { AdminForbiddenException } from '../admin-forbidden.exception';
 

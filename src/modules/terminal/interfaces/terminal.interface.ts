@@ -1,3 +1,5 @@
+import type { WebSocket } from 'ws';
+import type { ShellSession } from '../../ssh/interfaces/ssh.interface';
 /** What a one-time terminal ticket grants: one shell on one Server, for one signed-in session. */
 export interface TerminalTicket {
   serverId: string;
@@ -16,3 +18,13 @@ export type TerminalServerMessage =
   | { type: 'ready'; server: string; login: string }
   | { type: 'exit'; reason: string }
   | { type: 'error'; message: string };
+
+export interface OpenTerminal {
+  ws: WebSocket;
+  shell: ShellSession | null;
+  server: string;
+  admin: string;
+  sessionId: string;
+  openedAt: number;
+  lastInput: number;
+}

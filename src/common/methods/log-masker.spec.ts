@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
-import { envKeys, envValues, LogMasker, MASK } from './log-masker';
+import { envKeys, envValues, LogMasker } from './log-masker';
+import { MASK } from '../constants/log-masker.constants';
 
 describe('LogMasker', () => {
   const env = `# comment\nDB_PASSWORD="s3cret-pass"\nexport API=abcdef123\nSHORT=abc\nEMPTY=\n`;

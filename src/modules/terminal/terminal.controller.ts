@@ -4,7 +4,7 @@ import { AdminAuthGuard } from '../admin-auth/guards/admin-auth.guard';
 import { CsrfGuard } from '../admin-auth/guards/csrf.guard';
 import { ServersService } from '../servers/servers.service';
 import { TerminalTicketsService } from './terminal-tickets.service';
-import { TERMINAL_WS_PATH } from './terminal.gateway';
+import { TERMINAL_WS_PATH } from '../../common/constants/terminal.constants';
 import { pageLocals, redirectWithSession, session, setFlash } from '../../common/methods/admin-page';
 import { terminalCsp } from '../../common/methods/terminal-csp';
 import { Area } from '../../common/decorators/area.decorator';

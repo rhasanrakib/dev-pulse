@@ -20,7 +20,7 @@ import { ConfigCacheInvalidationError } from '../cache/config-cache.service';
 import type { ProviderSendResult } from '../providers/interfaces/notification-provider.interface';
 import type { BotIdentityInput } from './interfaces/bot-identity-input.interface';
 import type { MessagingIntegrationInput } from './interfaces/messaging-integration-input.interface';
-import { PROVIDER_LABELS } from '../../common/methods/integration-channel';
+import { PROVIDER_LABELS } from '../../common/constants/integration-channel.constants';
 import { Area } from '../../common/decorators/area.decorator';
 
 function redirectWithSession(req: Request, res: Response, url: string) {

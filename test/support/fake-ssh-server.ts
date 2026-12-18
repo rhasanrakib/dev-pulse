@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import { Server, utils, type ServerChannel } from 'ssh2';
 import { fingerprintOf } from '../../src/modules/ssh/ssh.service';
-import { PATH_PREFIX } from '../../src/common/methods/shell-quote';
+import { PATH_PREFIX } from '../../src/common/constants/shell-quote.constants';
 
 /** One command a client ran, with everything it sent on stdin. */
 export interface RecordedExec {

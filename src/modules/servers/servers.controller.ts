@@ -108,11 +108,11 @@ export class ServersController {
       setFlash(req, { error: 'Server not found.' });
       return redirectWithSession(req, res, '/servers');
     }
-    const [key, services] = await Promise.all([
+    const [key, projects] = await Promise.all([
       this.keys.findById(server.sshKeyId.toString()),
       this.servers.usage(id),
     ]);
-    return res.render('admin/servers/show', { ...pageLocals(req, server.name, 'servers'), server, key, services });
+    return res.render('admin/servers/show', { ...pageLocals(req, server.name, 'servers'), server, key, projects });
   }
 
   @Get(':id/edit')
@@ -220,7 +220,7 @@ export class ServersController {
       const left = key ? await this.keys.usage(key._id.toString()) : null;
       setFlash(req, {
         success: 'Server removed from Dev Pulse. Nothing was changed on the machine.'
-          + (key && left && left.servers.length + left.services.length === 0
+          + (key && left && left.servers.length + left.projects.length === 0
             ? ` Its SSH key "${key.name}" is no longer used; you can delete it under Servers → SSH keys.`
             : ''),
       });

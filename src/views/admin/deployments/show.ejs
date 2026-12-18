@@ -14,16 +14,15 @@
     <div>
       <ol class="crumbs">
         <li><a href="/deployments">Deployments</a></li>
-        <% if (service) { %><li><a href="/services/<%= service._id %>?tab=deployments"><%= service.name %></a></li><% } %>
+        <% if (project) { %><li><a href="/projects/<%= project._id %>?tab=deployments"><%= project.name %></a></li><% } %>
         <li aria-current="page"><%= d.commit && d.commit.sha ? d.commit.sha.slice(0, 7) : d._id.toString().slice(-6) %></li>
       </ol>
       <div class="page-title">
-        <h1><%= service ? service.name : 'Deleted Service' %></h1>
+        <h1><%= project ? project.name : 'Deleted Project' %></h1>
         <%- include('../../partials/deployment-status', { status: d.status, id: 'deployment-status', pill: true, live: active }) %>
       </div>
       <p class="page-meta">
         <span><%= triggers[d.trigger] %> · <%= d.triggeredBy %></span>
-        <% if (project) { %><span><a href="/projects/<%= project._id %>"><%= project.name %></a></span><% } %>
         <span class="num"><%= new Date(d.queuedAt).toLocaleString() %></span>
       </p>
     </div>
@@ -33,8 +32,8 @@
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button type="submit" class="btn"><%- include('../../partials/icon', { name: 'stop', size: 14 }) %><%= d.status === 'queued' ? 'Remove from queue' : 'Cancel' %></button>
         </form>
-      <% } else if (service) { %>
-        <form action="/services/<%= service._id %>/deploy" method="POST" class="inline-form">
+      <% } else if (app) { %>
+        <form action="/projects/<%= app._id %>/app/deploy" method="POST" class="inline-form">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'deployments', size: 14 }) %>Deploy again</button>
         </form>

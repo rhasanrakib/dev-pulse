@@ -1,3 +1,4 @@
+import { NGINX_DIRS } from '../constants/deploy-validators.constants';
 /**
  * Validation for every value that reaches a remote command, a file path or
  * an nginx file on a Server. Quoting (shell-quote.ts) stops shell injection;
@@ -86,10 +87,6 @@ export function isPort(value: number): boolean {
 export function isUnixUser(value: string): boolean {
   return /^[a-z_][a-z0-9_-]{0,31}$/.test(value);
 }
-
-/** The nginx directories Dev Pulse scans and may write to. */
-export const NGINX_DIRS = ['/etc/nginx/sites-available', '/etc/nginx/sites-enabled', '/etc/nginx/conf.d'] as const;
-export type NginxDir = (typeof NGINX_DIRS)[number];
 
 /** A file name inside one of the nginx directories (no path). */
 export function isNginxFileName(value: string): boolean {

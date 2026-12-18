@@ -5,8 +5,12 @@ Centralized developer notification hub that routes notifications from registered
 ## Language
 
 **Project**:
-A registered software application or service that sends **Notifications** to DevRelay using dedicated credentials.
-_Avoid_: App, client, service, tenant
+A software application registered in Dev Pulse. It sends **Notifications** with its own API key, and can have one **App** that Dev Pulse deploys. A monorepo with several apps is one Project per app. A Project can carry one **Project Tag**.
+_Avoid_: Client, service, tenant
+
+**Project Tag**:
+A label that groups **Projects** in the tag view of the Projects page. A Project has at most one; typing a new name creates it. Names match without regard to case.
+_Avoid_: Label, category, group
 
 **Notification Type**:
 A named category of **Notification** scoped to a single **Project**, used to classify events and control routing independently.
@@ -59,19 +63,19 @@ An ed25519 key pair held by Dev Pulse, generated in the panel or imported, with 
 _Avoid_: Credential, certificate, secret
 
 **Server**:
-A machine Dev Pulse reaches over SSH with an **SSH Key** and a pinned host key. Its roles are `build` (clones and builds images), `run` (runs **Services** with Docker Compose), or both.
+A machine Dev Pulse reaches over SSH with an **SSH Key** and a pinned host key. Its roles are `build` (clones and builds images), `run` (runs **Apps** with Docker Compose), or both.
 _Avoid_: Host, node, machine, droplet
 
-**Service**:
-One deployable app inside a **Project**. It has a main repo and branch, optional extra repos, a compose file (read from the repo on each build, or written in Dev Pulse), **Env Files**, one build **Server** and one or more run **Servers**. For a monorepo, each app is its own Service.
-_Avoid_: App, application, container, deployment
+**App**:
+The deployable part of a **Project**, set up from the Project page. It has a main repo and branch, optional extra repos, a compose file (read from the repo on each build, or written in Dev Pulse), **Env Files**, one build **Server** and one or more run **Servers**. A Project has at most one. Formerly called a Service (see ADR 0010).
+_Avoid_: Service, application, container, deployment
 
 **Env File**:
-Named, encrypted `.env` content belonging to a **Service**. It can be used at runtime (the compose `env_file`), written into the build context at a set path at build time, or both.
+Named, encrypted `.env` content belonging to an **App**. It can be used at runtime (the compose `env_file`), written into the build context at a set path at build time, or both.
 _Avoid_: Secret, config, variables
 
 **Deployment**:
-One run of the pipeline for one **Service** and one commit: queued, then building, transferring and deploying, ending succeeded, failed or cancelled. Only one Deployment runs at a time across Dev Pulse. Redeploy, Rollback and Stop are Deployments too.
+One run of the pipeline for one **App** and one commit: queued, then building, transferring and deploying, ending succeeded, failed or cancelled. Only one Deployment runs at a time across Dev Pulse. Redeploy, Rollback and Stop are Deployments too.
 _Avoid_: Release, build, job, rollout
 
 **Nginx Site**:

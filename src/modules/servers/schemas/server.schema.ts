@@ -1,10 +1,9 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, SchemaTypes, Types } from 'mongoose';
+import { SERVER_ROLES } from '../../../common/constants/servers.constants';
+import type { ServerRole } from '../interfaces/server.interface';
 
 export type ServerDocument = Server & Document;
-
-export const SERVER_ROLES = ['build', 'run'] as const;
-export type ServerRole = (typeof SERVER_ROLES)[number];
 
 /** One tool checked on a Server, e.g. docker. */
 export class ServerCheckItem {

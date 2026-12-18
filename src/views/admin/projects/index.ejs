@@ -9,7 +9,7 @@
   <header class="page-header">
     <div>
       <h1>Projects</h1>
-      <p class="page-desc">Services that send Notifications, each with its own API key and optional IP allowlist.</p>
+      <p class="page-desc">Your apps: each sends Notifications with its own API key, and can be built and deployed to your servers.</p>
     </div>
     <div class="page-actions">
       <a href="/projects/new" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>New Project</a>
@@ -26,7 +26,13 @@
           <a href="/projects" class="btn btn-ghost">Clear</a>
         <% } %>
       </form>
-      <span class="sm muted num"><%= projects.length %> <%= projects.length === 1 ? 'project' : 'projects' %></span>
+      <span class="row">
+        <nav class="seg" aria-label="Projects view">
+          <a href="/projects?view=list<%= searchQuery ? '&q=' + encodeURIComponent(searchQuery) : '' %>" <%- view === 'list' ? 'aria-current="page"' : '' %> id="view-list">List</a>
+          <a href="/projects?view=tags<%= searchQuery ? '&q=' + encodeURIComponent(searchQuery) : '' %>" <%- view === 'tags' ? 'aria-current="page"' : '' %> id="view-tags">By tag</a>
+        </nav>
+        <span class="sm muted num"><%= projects.length %> <%= projects.length === 1 ? 'project' : 'projects' %></span>
+      </span>
     </div>
 
     <% if (projects.length === 0) { %>
@@ -55,12 +61,17 @@
             </tr>
           </thead>
           <tbody>
-            <% projects.forEach(function(p) { %>
+            <% if (view === 'tags') { %>
+              <% tagGroups.forEach(function(g) { %>
+                <tr class="group-row" data-tag-group="<%= g.tag ? g.tag.name : '' %>">
+                  <td colspan="6"><%= g.tag ? g.tag.name : 'No tag' %> <span class="muted num">· <%= g.projects.length %></span></td>
+                </tr>
+                <% g.projects.forEach(function(p) { %>
               <tr class="<%= p.enabled ? '' : 'is-disabled' %>">
                 <td>
                   <div class="cell-stack">
                     <a href="/projects/<%= p._id %>" class="name"><%= p.name %></a>
-                    <span class="ident"><%= p.slug %></span>
+                    <span class="row"><span class="ident"><%= p.slug %></span><% if (view === 'list' && tagNameOf(p)) { %><span class="tag" data-project-tag><%= tagNameOf(p) %></span><% } %></span>
                   </div>
                 </td>
                 <td>
@@ -90,7 +101,46 @@
                   <a href="/projects/<%= p._id %>" class="btn btn-sm">View</a>
                 </td>
               </tr>
-            <% }); %>
+                <% }); %>
+              <% }); %>
+            <% } else { %>
+              <% projects.forEach(function(p) { %>
+              <tr class="<%= p.enabled ? '' : 'is-disabled' %>">
+                <td>
+                  <div class="cell-stack">
+                    <a href="/projects/<%= p._id %>" class="name"><%= p.name %></a>
+                    <span class="row"><span class="ident"><%= p.slug %></span><% if (view === 'list' && tagNameOf(p)) { %><span class="tag" data-project-tag><%= tagNameOf(p) %></span><% } %></span>
+                  </div>
+                </td>
+                <td>
+                  <% if (p.enabled) { %>
+                    <span class="status is-live">Active</span>
+                  <% } else { %>
+                    <span class="status is-off">Disabled</span>
+                  <% } %>
+                </td>
+                <td>
+                  <% if (p.apiKeyId) { %>
+                    <code class="key">dr_live_<%= p.apiKeyId %>...</code>
+                  <% } else { %>
+                    <span class="status is-warn">Revoked</span>
+                  <% } %>
+                </td>
+                <td>
+                  <% if (p.allowedIps && p.allowedIps.length > 0) { %>
+                    <span class="tag"><%= p.allowedIps.length %> restricted</span>
+                  <% } else { %>
+                    <span class="sm muted">Unrestricted</span>
+                  <% } %>
+                </td>
+                <td class="sm muted num"><%= new Date(p.createdAt).toLocaleDateString() %></td>
+                <td class="actions">
+                  <a href="/projects/<%= p._id %>/edit" class="btn btn-ghost btn-sm">Edit</a>
+                  <a href="/projects/<%= p._id %>" class="btn btn-sm">View</a>
+                </td>
+              </tr>
+              <% }); %>
+            <% } %>
           </tbody>
         </table>
       </div>

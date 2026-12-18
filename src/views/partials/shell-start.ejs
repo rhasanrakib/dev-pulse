@@ -21,7 +21,6 @@
              ['messages', '/messages', 'Messages', 'notify'],
            ]],
            ['Deploy', [
-             ['services', '/services', 'Services', 'deploy'],
              ['deployments', '/deployments', 'Deployments', 'deploy'],
              ['servers', '/servers', 'Servers', 'servers'],
              ['terminal', '/terminal', 'Terminal', 'servers', 'manage'],
@@ -62,7 +61,7 @@
     <% } %>
   </aside>
   <%
-    var navArea = { projects: 'notify', integrations: 'notify', routing: 'notify', messages: 'notify', services: 'deploy', deployments: 'deploy', servers: 'servers', 'ssh-keys': 'servers', terminal: 'servers', nginx: 'network', dns: 'network', users: 'admin', settings: 'admin' };
+    var navArea = { projects: 'notify', integrations: 'notify', routing: 'notify', messages: 'notify', deployments: 'deploy', servers: 'servers', 'ssh-keys': 'servers', terminal: 'servers', nginx: 'network', dns: 'network', users: 'admin', settings: 'admin' };
     var areaNames = { notify: 'Notify', deploy: 'Deploy', servers: 'Servers', network: 'Nginx and DNS', admin: 'Users and Settings' };
     var pageArea = navArea[locals.activeNav];
     var readOnly = !!pageArea && typeof locals.can === 'function' && locals.can(pageArea, 'view') && !locals.can(pageArea, 'manage');

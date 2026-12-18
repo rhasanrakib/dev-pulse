@@ -12,7 +12,7 @@ import { AdminUser, AdminUserDocument } from '../src/modules/admin-auth/schemas/
 import { AppSetting, AppSettingDocument } from '../src/modules/users/schemas/app-setting.schema';
 import { AccountMailService } from '../src/modules/users/services/account-mail.service';
 import { AdminRateLimiterService } from '../src/modules/admin-auth/services/admin-rate-limiter.service';
-import { ROLE_PRESETS } from '../src/common/methods/access';
+import { ROLE_PRESETS } from '../src/common/constants/access.constants';
 import { RedisService } from '../src/modules/redis/redis.service';
 import { totp } from '../src/common/methods/totp';
 import { ProjectsService } from '../src/modules/projects/projects.service';
@@ -231,30 +231,31 @@ describe('Users: invitations, access and password reset (e2e)', () => {
 
   it('lets a Viewer read but not change, and hides what they cannot use', async () => {
     const { agent, csrf } = await loginAs(app, mail('viewer'), 'viewer', ROLE_PRESETS.viewer);
-    const services = await agent.get('/services');
+    const services = await agent.get('/deployments');
     expect(services.status).toBe(200);
     expect(services.text).toContain('id="readonly-note"');
     expect(services.text).toContain('class="main is-readonly"');
 
-    const create = await agent.post('/services').type('form').send({ _csrf: csrf, name: 'Nope' });
+    // Deploy actions on a Project are in the Deploy area
+    const create = await agent.post('/projects/000000000000000000000000/app').type('form').send({ _csrf: csrf, repoUrl: 'nope' });
     expect(create.status).toBe(403);
     expect(create.text).toContain('You can view Deploy but not change it');
 
-    const json = await agent.post('/services').set('Accept', 'application/json').send({ _csrf: csrf });
+    const json = await agent.post('/projects/000000000000000000000000/app/deploy').set('Accept', 'application/json').send({ _csrf: csrf });
     expect(json.status).toBe(403);
     expect(json.body.message).toContain('not change it');
 
     const dash = await agent.get('/dashboard');
     expect(dash.text).not.toContain('href="/users"');
     expect(dash.text).not.toContain('href="/terminal"');
-    expect(dash.text).toContain('href="/services"');
+    expect(dash.text).toContain('href="/deployments"');
     expect((await agent.get('/users')).status).toBe(403);
     expect((await agent.get('/settings')).status).toBe(403);
   }, LONG);
 
   it('lets a Deployer deploy but not change Servers or open the Terminal', async () => {
     const { agent, csrf } = await loginAs(app, mail('deployer'), 'deployer', ROLE_PRESETS.deployer);
-    const services = await agent.get('/services');
+    const services = await agent.get('/deployments');
     expect(services.status).toBe(200);
     expect(services.text).not.toContain('id="readonly-note"');
     expect((await agent.get('/servers')).status).toBe(200);
@@ -284,12 +285,12 @@ describe('Users: invitations, access and password reset (e2e)', () => {
 
   it('applies access changes and removal on the next request', async () => {
     const { agent } = await loginAs(app, mail('changing'), 'viewer', ROLE_PRESETS.viewer);
-    expect((await agent.get('/services')).status).toBe(200);
+    expect((await agent.get('/deployments')).status).toBe(200);
     const id = String((await users.findOne({ email: mail('changing') }).lean())!._id);
 
     await owner.post(`/users/${id}`).type('form').send({ _csrf: ownerCsrf, email: mail('changing'), role: 'custom', 'access[notify]': 'view', 'access[deploy]': 'none', 'access[servers]': 'view', 'access[network]': 'view', 'access[admin]': 'none' });
     expect((await users.findById(id).lean())!.role).toBe('custom');
-    expect((await agent.get('/services')).status).toBe(403);
+    expect((await agent.get('/deployments')).status).toBe(403);
     expect((await agent.get('/projects')).status).toBe(200);
 
     await owner.post(`/users/${id}/delete`).type('form').send({ _csrf: ownerCsrf });
@@ -404,12 +405,12 @@ describe('Users: invitations, access and password reset (e2e)', () => {
     expect(res.headers.location).toBe('/login/setup');
     await completeSetup(agent);
     expect((await agent.get('/dashboard')).headers.location).toBe('/account');
-    expect((await agent.get('/services')).headers.location).toBe('/account');
+    expect((await agent.get('/deployments')).headers.location).toBe('/account');
 
     const account = await agent.get('/account');
     expect(account.text).toContain('Add your email');
     await agent.post('/account/email').type('form').send({ _csrf: extractCsrf(account.text), email: mail('legacy'), currentPassword: PASSWORD });
-    expect((await agent.get('/services')).status).toBe(200);
+    expect((await agent.get('/deployments')).status).toBe(200);
     const saved = await users.findOne({ email: mail('legacy') }).lean();
     expect(saved!.username).toBeUndefined();
   }, LONG);

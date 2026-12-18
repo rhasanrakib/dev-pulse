@@ -4,20 +4,15 @@ import { isValidObjectId, Model, Types } from 'mongoose';
 import { randomBytes } from 'node:crypto';
 import { RedisService } from '../redis/redis.service';
 import { ServersService } from '../servers/servers.service';
-import { Service, ServiceDocument } from '../services/schemas/service.schema';
+import { Project, ProjectDocument } from '../projects/schemas/project.schema';
 import { NginxSite, NginxSiteDocument } from './schemas/nginx-site.schema';
 import { Certificate, CertificateDocument } from './schemas/certificate.schema';
-import {
-  applyOutput,
-  NGINX_APPLY_EXIT,
-  nginxApplyCommand,
-  nginxScanCommand,
-  parseNginxConf,
-  parseNginxScan,
-  type NginxChange,
-} from '../../common/methods/nginx-conf';
+import { applyOutput, nginxApplyCommand, nginxScanCommand, parseNginxConf, parseNginxScan } from '../../common/methods/nginx-conf';
+import { NGINX_APPLY_EXIT } from '../../common/constants/nginx-conf.constants';
+import type { NginxChange } from '../../common/interfaces/nginx-conf.interface';
 import { certbot, parseCertbotCertificates } from '../../common/methods/certbot';
-import { isNginxFileName, NGINX_DIRS } from '../../common/methods/deploy-validators';
+import { isNginxFileName } from '../../common/methods/deploy-validators';
+import { NGINX_DIRS } from '../../common/constants/deploy-validators.constants';
 import type { NginxScanInfo } from '../servers/schemas/server.schema';
 import type { NginxChangeResult, NewSiteInput, ScanResult } from './interfaces/nginx-site.interface';
 
@@ -42,7 +37,7 @@ export class NginxService {
   constructor(
     @InjectModel(NginxSite.name) private readonly sites: Model<NginxSiteDocument>,
     @InjectModel(Certificate.name) private readonly certs: Model<CertificateDocument>,
-    @InjectModel(Service.name) private readonly services: Model<ServiceDocument>,
+    @InjectModel(Project.name) private readonly projects: Model<ProjectDocument>,
     private readonly servers: ServersService,
     private readonly redis: RedisService,
   ) {}
@@ -101,10 +96,6 @@ export class NginxService {
     return this.certs.findById(id).lean().exec();
   }
 
-  findSitesForService(serviceId: string) {
-    return this.sites.find({ serviceId: new Types.ObjectId(serviceId) }).sort({ path: 1 }).lean().exec();
-  }
-
   // ---- Scanning ----
 
   /** Reads every nginx file and certificate on a Server and replaces the snapshot. */
@@ -160,7 +151,7 @@ export class NginxService {
   }
 
   private async storeSites(server: ServerDoc, scan: ReturnType<typeof parseNginxScan>, now: Date) {
-    const serviceByDomain = await this.serviceDomains();
+    const projectByDomain = await this.appDomains();
     const seen: string[] = [];
     for (const file of scan.files) {
       const dir = file.path.slice(0, file.path.lastIndexOf('/'));
@@ -168,7 +159,7 @@ export class NginxService {
       const enabledBy = scan.links.filter((l) => l.target === file.path).map((l) => l.path);
       const enabled = dir === SITES_ENABLED || (dir === CONF_D ? name.endsWith('.conf') : enabledBy.length > 0);
       const summary = file.content === null ? parseNginxConf('') : parseNginxConf(file.content);
-      const serviceId = summary.serverNames.map((d) => serviceByDomain.get(d.toLowerCase())).find(Boolean) ?? null;
+      const projectId = summary.serverNames.map((d) => projectByDomain.get(d.toLowerCase())).find(Boolean) ?? null;
       await this.sites
         .updateOne(
           { serverId: server._id, path: file.path },
@@ -182,7 +173,7 @@ export class NginxService {
               size: file.size,
               sha256: file.sha256,
               ...summary,
-              serviceId,
+              projectId,
               scannedAt: now,
             },
           },
@@ -209,10 +200,11 @@ export class NginxService {
     return found.length;
   }
 
-  private async serviceDomains() {
+  /** Which Project's app serves each domain, to link scanned sites to it. */
+  private async appDomains() {
     const map = new Map<string, Types.ObjectId>();
-    const services = await this.services.find({ 'domains.0': { $exists: true } }, { domains: 1 }).lean().exec();
-    for (const s of services) for (const d of s.domains) if (!map.has(d.toLowerCase())) map.set(d.toLowerCase(), s._id as Types.ObjectId);
+    const projects = await this.projects.find({ 'app.domains.0': { $exists: true } }, { 'app.domains': 1 }).lean().exec();
+    for (const p of projects) for (const d of p.app?.domains ?? []) if (!map.has(d.toLowerCase())) map.set(d.toLowerCase(), p._id as Types.ObjectId);
     return map;
   }
 

@@ -12,13 +12,9 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { INTEGRATION_KEY_REGEX } from '../../../common/methods/integration-channel';
-import { MAX_ATTACHMENTS } from '../../../common/methods/attachment-policy';
-import {
-  MAX_EMAIL_BODY_LENGTH,
-  MAX_EMAIL_RECIPIENTS,
-  MAX_SUBJECT_LENGTH,
-} from '../messages.constants';
+import { INTEGRATION_KEY_REGEX } from '../../../common/constants/integration-channel.constants';
+import { MAX_ATTACHMENTS } from '../../../common/constants/attachment-policy.constants';
+import { MAX_EMAIL_BODY_LENGTH, MAX_EMAIL_RECIPIENTS, MAX_SUBJECT_LENGTH } from '../../../common/constants/messages.constants';
 import { EmailAttachmentDto } from './email-attachment.dto';
 
 export class SendEmailDto {

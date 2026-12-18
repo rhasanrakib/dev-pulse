@@ -1,18 +1,7 @@
 import { lookup } from 'node:dns/promises';
 import ipaddr from 'ipaddr.js';
-
-/**
- * SSRF guard for admin-configured Email (SMTP) and SMS (HTTP gateway) hosts.
- * Unlike chat webhooks there is no fixed host allowlist, so the rule is:
- * only public unicast addresses, checked when the Integration is saved and
- * again before every send (DNS can change in between).
- *
- * `allowPrivate` is the non-production `ALLOW_CUSTOM_WEBHOOK_HOSTS` escape
- * hatch, used by tests and local mail catchers.
- */
-export interface ProviderHostOptions {
-  allowPrivate: boolean;
-}
+import type { ProviderHostOptions } from '../interfaces/provider-host.interface';
+import { SMTP_ALLOWED_PORTS } from '../constants/provider-host.constants';
 
 export class ProviderHostError extends Error {
   constructor(message: string) {
@@ -20,9 +9,6 @@ export class ProviderHostError extends Error {
     this.name = 'ProviderHostError';
   }
 }
-
-/** Standard SMTP submission and relay ports. */
-export const SMTP_ALLOWED_PORTS = [25, 465, 587, 2525];
 
 const HOSTNAME = /^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)*[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
 

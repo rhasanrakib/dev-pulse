@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, SchemaTypes, Types } from 'mongoose';
+import { ProjectApp, ProjectAppSchema } from './project-app.schema';
 
 export type ProjectDocument = Project & Document;
 
@@ -57,6 +58,14 @@ export class Project {
   @Prop({ type: SchemaTypes.ObjectId, ref: 'Integration', default: null })
   defaultSmsIntegrationId!: Types.ObjectId | null;
 
+  /** Groups the Project on the Projects page; null when it has none. */
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'ProjectTag', default: null, index: true })
+  tagId!: Types.ObjectId | null;
+
+  /** The app Dev Pulse builds and deploys for this Project; null until deployment is set up. */
+  @Prop({ type: ProjectAppSchema, default: null })
+  app!: ProjectApp | null;
+
   createdAt!: Date;
   updatedAt!: Date;
 }
@@ -72,3 +81,12 @@ ProjectSchema.index(
     partialFilterExpression: { apiKeyId: { $type: 'string' } },
   },
 );
+
+ProjectSchema.index(
+  { 'app.webhook.id': 1 },
+  { unique: true, partialFilterExpression: { 'app.webhook.id': { $type: 'string' } } },
+);
+ProjectSchema.index({ 'app.legacyServiceId': 1 }, { sparse: true });
+ProjectSchema.index({ 'app.repo.sshKeyId': 1 }, { sparse: true });
+ProjectSchema.index({ 'app.build.serverId': 1 }, { sparse: true });
+ProjectSchema.index({ 'app.runServerIds': 1 }, { sparse: true });

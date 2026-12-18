@@ -1,10 +1,9 @@
+import type { TemplateVars } from '../interfaces/render-template.interface';
 /**
  * Placeholders in SMS gateway templates: `{to}`, `{secret.API_KEY}`, …
  * Names are letters, digits, `_` and `.`; anything else is literal text.
  */
 const PLACEHOLDER = /\{([A-Za-z_][A-Za-z0-9_.]*)\}/g;
-
-export type TemplateVars = Record<string, string>;
 
 /** Names used in a template, in order of first use. */
 export function templatePlaceholders(template: string): string[] {

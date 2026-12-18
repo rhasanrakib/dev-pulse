@@ -4,20 +4,13 @@ import { AdminAuthGuard } from '../admin-auth/guards/admin-auth.guard';
 import { CsrfGuard } from '../admin-auth/guards/csrf.guard';
 import { Area } from '../../common/decorators/area.decorator';
 import { errorText, pageLocals, redirectWithSession, session, setFlash, str } from '../../common/methods/admin-page';
-import {
-  accessSummary,
-  AREA_HINTS,
-  AREA_LABELS,
-  AREAS,
-  LEVEL_LABELS,
-  LEVELS,
-  normalizeAccess,
-  ROLE_LABELS,
-  ROLE_PRESETS,
-  ROLES,
-} from '../../common/methods/access';
+import { accessSummary, normalizeAccess } from '../../common/methods/access';
+import { ROLE_PRESETS } from '../../common/constants/access.constants';
+import { AREA_HINTS, AREA_LABELS, AREAS, LEVEL_LABELS, LEVELS, ROLE_LABELS, ROLES } from '../../common/constants/access.constants';
 import type { CurrentUser } from '../admin-auth/interfaces/admin-user.interface';
-import { UsersService, actorName, INVITE_DAYS, RESET_MINUTES, type UserInput } from './services/users.service';
+import { UsersService, actorName } from './services/users.service';
+import { INVITE_DAYS, RESET_MINUTES } from '../../common/constants/users.constants';
+import type { UserInput } from './interfaces/users.interface';
 import { AccountMailService } from './services/account-mail.service';
 import { TwoFactorService } from '../admin-auth/services/two-factor.service';
 import { inviteEmail, resetEmail } from './account-mail.templates';

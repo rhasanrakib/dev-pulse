@@ -1,15 +1,6 @@
 import { HttpException } from '@nestjs/common';
 import type { Request, Response } from 'express';
-
-/** Flash shown once on the next admin page. */
-export interface Flash {
-  success?: string;
-  error?: string;
-  warning?: string;
-  apiKey?: string;
-  /** Extra one-time values a page may show (e.g. a webhook secret). */
-  [key: string]: string | undefined;
-}
+import type { Flash } from '../interfaces/admin-page.interface';
 
 export function session(req: Request): any {
   return (req as any).session;

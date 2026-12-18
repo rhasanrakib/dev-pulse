@@ -6,11 +6,11 @@ import { ServersService } from '../servers/servers.service';
 import { NginxService } from './nginx.service';
 import { LineBuffer } from '../deployments/line-buffer';
 import type { NginxOperation } from './interfaces/nginx-operation.interface';
+import { OP_END } from '../../common/constants/nginx.constants';
 
 const TTL_SECONDS = 24 * 60 * 60;
 const OP_TIMEOUT_MS = 5 * 60_000;
 const STALE_MS = OP_TIMEOUT_MS + 60_000;
-export const OP_END = '\u0000end';
 
 /**
  * Certbot runs in the background, holding the Server's nginx lock. Its

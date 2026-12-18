@@ -1,4 +1,4 @@
-import type { Access, Role } from '../../../common/methods/access';
+import type { Access, Role } from '../../../common/interfaces/access.interface';
 
 export type UserStatus = 'invited' | 'active';
 

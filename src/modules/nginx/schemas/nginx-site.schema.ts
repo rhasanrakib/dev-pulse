@@ -59,9 +59,9 @@ export class NginxSite {
   @Prop({ type: String, default: null })
   sslCertificate!: string | null;
 
-  /** The Service whose domains this site serves. */
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Service', default: null, index: true })
-  serviceId!: Types.ObjectId | null;
+  /** The Project whose app's domains this site serves. */
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Project', default: null, index: true })
+  projectId!: Types.ObjectId | null;
 
   @Prop({ required: true })
   scannedAt!: Date;

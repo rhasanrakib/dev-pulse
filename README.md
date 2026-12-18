@@ -133,7 +133,7 @@ DevRelay validates all environment variables at startup and refuses to boot if a
 | `SMTP_TIMEOUT_MS` | `30000` | SMTP connection and socket timeout. |
 | `DEPLOY_STEP_TIMEOUT_MS` | `1800000` | Longest one Deployment step (clone, build, image transfer, deploy) may run. |
 | `DEPLOY_LOG_MAX_BYTES` | `2097152` | Stored log per Deployment; when longer, the start and the end are kept. |
-| `DEPLOYMENTS_KEEP_PER_SERVICE` | `50` | Older Deployments of a Service are deleted. |
+| `DEPLOYMENTS_KEEP_PER_SERVICE` | `50` | Older Deployments of a Project's App are deleted. (The name is kept from when Apps were Services.) |
 | `SSH_CONNECT_TIMEOUT_MS` | `15000` | SSH connection timeout to Servers. |
 | `CERTBOT_EMAIL` | — | Default email for Let's Encrypt expiry notices; the certificate form can override it. |
 | `CLOUDFLARE_API_URL` | `https://api.cloudflare.com/client/v4` | Cloudflare API address. Only tests change it; anything but https is refused unless it is `127.0.0.1` or `localhost`. |
@@ -145,11 +145,10 @@ See [`.env.example`](.env.example) for a complete file.
 | Page | Purpose |
 | --- | --- |
 | **Dashboard** | Live counts (Projects, Integrations, Notification Types, enabled Routes, Messages in the last 24 h) and a live queue summary. No Notification history or analytics, by design. |
-| **Projects** | Create, search, edit, enable/disable, set an IP/CIDR allowlist, rotate/revoke/regenerate the API key, manage Notification Types, hard-delete (cascades Types and Routes, and unassigns the Project from its Integrations). |
+| **Projects** | Create, search, edit, tag (one tag each; type a new name to create it), enable/disable, set an IP/CIDR allowlist, rotate/revoke/regenerate the API key, manage Notification Types, hard-delete (cascades Types and Routes, and unassigns the Project from its Integrations). The list has a **List** view and a **By tag** view that groups Projects under their tag. A Project's page has an Overview tab and, once deployment is set up, its App tabs (App, with where each domain's DNS points; Deployments; container logs; Env Files; repos; compose file; git webhook; deploy settings) with **Deploy**, **Redeploy**, **Rollback** and **Stop**. |
 | **Integrations** | Create Discord/Slack, Email (SMTP) and SMS gateway Integrations and assign each to one or more Projects, edit (leave the URL blank to keep the stored credential; unticking a Project deletes its Routes to the Integration), enable/disable, **Test integration**, hard-delete (cascades Routes). |
 | **Routing Matrix** | Pick a Project: its Notification Types are rows, the chat Integrations assigned to it are columns; every cell is an independent Route toggle. Disabled Integrations are marked. Email and SMS Integrations have no Routes. |
 | **Messages** | The email and SMS log: filter by Project, channel and status, search by recipient, open a Message to see its headers, bodies (HTML shown as escaped source), attachment names and error, and **Retry** a failed one. **Send email** / **Send SMS** open Compose, which sends through a Project's Integration exactly as the API does. |
-| **Services** | Deployable apps grouped by Project, with tabs for overview (including where each domain's DNS points), Deployments, container logs, Env Files, repos, compose file, git webhook and settings. **Deploy**, **Redeploy**, **Rollback** and **Stop**. |
 | **Deployments** | The global queue (one running at a time; Cancel or Remove), history with filters, and a page per Deployment with live log, steps and per-server status. |
 | **Servers** | Add a machine over SSH, pin its host key, check its tools (Docker, Compose, git, nginx, certbot), list its containers. SSH Keys are managed from here. |
 | **Terminal** | Open a shell on any connected Server in the browser (xterm.js over a WebSocket, SSH with Dev Pulse's key). Closes after 30 minutes without input, after 12 hours, or when you sign out. |
@@ -347,28 +346,31 @@ Deploy button ───────┴▶ queue (one at a time) ─▶ build Ser
 
 ### Setting up
 
+Services were merged into Projects: a Project now has at most one App. On first start after the upgrade, existing Services move into their Projects automatically (see [ADR 0010](docs/adr/0010-one-deployable-app-per-project.md)).
+
+
 1. **Servers → Add server.** Enter the address and user, then choose the SSH key. Either let Dev Pulse generate one and run the shown command on the server to authorise it, or choose **Paste an existing private key** and paste the key you already sign in with (no passphrase); it is stored encrypted and that step is skipped. Then **Read host key**. Compare the fingerprint with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server and pin it. The server is checked for Docker, Compose, git, nginx and certbot, and a run server for a writable deploy directory (default `/opt/devpulse`; the check creates it). A non-root user needs either passwordless sudo, with **sudo** turned on for the Server, or membership of the `docker` group plus its own deploy directory: run `sudo mkdir -p /opt/devpulse && sudo chown -R <user> /opt/devpulse` once, or pick a folder in its home.
-2. **Services → New Service.** Pick the Project, the repo's SSH URL and branch, a deploy key (add its public key to GitHub or GitLab as a read-only deploy key), where the compose file comes from, the build Server and one or more run Servers. For an Nx or other monorepo, make one Service per app. Extra repos (each with its own branch and key) are cloned into a folder of the main one.
+2. **Project → Set up deployment.** On the Project's page, pick the repo's SSH URL and branch, a deploy key (add its public key to GitHub or GitLab as a read-only deploy key), where the compose file comes from, the build Server and one or more run Servers. A Project deploys one App; for an Nx or other monorepo, make one Project per app from the same repo. Extra repos (each with its own branch and key) are cloned into a folder of the main one.
 3. **Compose tab.** Choose one:
-   - **From the repo** (the default for new Services). Dev Pulse reads `compose.yaml` or `docker-compose.yml` at the repo root, or the path you set, on every build. The app is the service with `build:`; when several services build images (an Nx repo), name the one this Service deploys. On the build server it runs `docker compose build <app>` next to your file, after writing the runtime Env Files there, so `target`, `args` and `${VARIABLES}` from `.env` work as they do locally. The run servers get a copy in which the app, and any service with the same `image:` (a worker), runs the built image with `pull_policy: never`. Services that build images of their own are left out. Run servers don't have the repo, so bind-mount only paths that exist there. The tab shows the file that is running now, and a rollback runs the file that came with that image. Symlinks, files outside the repo and files over 64 KB are refused.
+   - **From the repo** (the default for new Apps). Dev Pulse reads `compose.yaml` or `docker-compose.yml` at the repo root, or the path you set, on every build. The app is the service with `build:`; when several services build images (an Nx repo), name the one this Project deploys. On the build server it runs `docker compose build <app>` next to your file, after writing the runtime Env Files there, so `target`, `args` and `${VARIABLES}` from `.env` work as they do locally. The run servers get a copy in which the app, and any service with the same `image:` (a worker), runs the built image with `pull_policy: never`. Compose services that build images of their own are left out. Run servers don't have the repo, so bind-mount only paths that exist there. The tab shows the file that is running now, and a rollback runs the file that came with that image. Symlinks, files outside the repo and files over 64 KB are refused.
    - **Written here.** The starting file runs the image as `app` on `127.0.0.1:<host port>`, built from the Dockerfile and context in Settings. The built image is passed as `${DEVPULSE_IMAGE}`. You can add Redis, workers and so on; `build:` is not allowed.
 
-   Services created before this choice existed keep using the file written here.
+   Apps created before this choice existed keep using the file written here.
 4. **Env Files tab.** Each file is stored encrypted and can be used at runtime (the compose `env_file`), written into the build context at a path such as `apps/web/.env.production` (for Next.js `NEXT_PUBLIC_*`), or both. Values are masked in logs. **Show values** displays a file after you type your password, every time (it needs Manage on Deploy, wrong passwords are limited to 5 per 15 minutes, and who looked at which file is logged, never the values); closing the dialog clears them from the page.
 5. **Deploy.** Follow the live log. A Deployment passes through clone → build → transfer → deploy → cleanup. It succeeds when every container is running (and healthy, if it has a healthcheck) within the health timeout. The newest `keepImages` images stay on each server for **Rollback**.
 
 ### Git push webhook
 
-Turn it on in the Service's **Webhook** tab. The secret is shown once.
+Turn it on in the Project's **Webhook** tab. The secret is shown once.
 
 - **GitHub:** Payload URL `https://<dev-pulse>/api/v1/deploy-hooks/<id>`, content type `application/json`, the secret, and "Just the push event".
 - **GitLab:** the same URL, the secret as the **Secret token**, and the "Push events" trigger.
 
-A push to the Service's branch queues a Deployment of that exact commit. If a Deployment of the Service is already waiting, the push updates it instead of adding another. Pushes to other branches, tags and branch deletions are skipped (`202 {"status":"skipped","reason":…}`). Optional **watch paths** (`apps/api/**`, `libs/**`, `!**/*.md`) deploy only when the push changed a matching file, which is useful for monorepos. A bad signature gets `401`.
+A push to the App's branch queues a Deployment of that exact commit. If a Deployment of the Project is already waiting, the push updates it instead of adding another. Pushes to other branches, tags and branch deletions are skipped (`202 {"status":"skipped","reason":…}`). Optional **watch paths** (`apps/api/**`, `libs/**`, `!**/*.md`) deploy only when the push changed a matching file, which is useful for monorepos. A bad signature gets `401`.
 
 ### Nginx and certbot
 
-**Nginx → Scan** reads `/etc/nginx/sites-available`, `sites-enabled` and `conf.d` and runs `certbot certificates`. It changes nothing. Sites are listed by server with their domains, upstream, enabled state and certificate expiry, and linked to the Service whose domains they serve.
+**Nginx → Scan** reads `/etc/nginx/sites-available`, `sites-enabled` and `conf.d` and runs `certbot certificates`. It changes nothing. Sites are listed by server with their domains, upstream, enabled state and certificate expiry, and linked to the Project whose App serves their domains.
 
 - **New site:** pick the server and a template (reverse proxy with WebSocket headers, static site, redirect or blank), preview it, edit it if you like, then save.
 - **Saving any change:**
@@ -387,11 +389,11 @@ A push to the Service's branch queues a Deployment of that exact commit. If a De
 - **Checks before sending:** names, IP addresses, hostnames, TTL (Auto or 60–86400 s), MX priority and comments are checked first, so Cloudflare only gets valid records. Its own errors (for example a duplicate record) are shown as it words them. Proxied records always get an automatic TTL, and only A, AAAA and CNAME can be proxied.
 - **Pointing a domain at a server:** the content field suggests your Servers' IP addresses. For certbot's HTTP check, the domain must already resolve to the server.
 - Each add, change and delete is logged with the record's type and name and the admin's name, never its content.
-- **Service domains:** a Service's Overview checks each of its domains against the addresses of its run Servers (host names are looked up first) and says whether it points there, to only some of them, somewhere else, nowhere, or through a CNAME. Where Dev Pulse can fix it in one step, a button does: a missing record is added as an A or AAAA record per Server (DNS only, automatic TTL, comment `Dev Pulse: <service>`), and a single record pointing elsewhere is changed after you confirm, keeping its TTL, proxy status and comment. Dev Pulse checks the records again just before changing anything, and refuses if they changed since the page loaded. Proxied records show Cloudflare's addresses to the outside world, so the check reads the record itself, not public DNS. To save calls, the list of zones behind each token is kept in memory for 5 minutes; records are always read fresh.
+- **App domains:** a Project's App tab checks each of its domains against the addresses of its run Servers (host names are looked up first) and says whether it points there, to only some of them, somewhere else, nowhere, or through a CNAME. Where Dev Pulse can fix it in one step, a button does: a missing record is added as an A or AAAA record per Server (DNS only, automatic TTL, comment `Dev Pulse: <project>`), and a single record pointing elsewhere is changed after you confirm, keeping its TTL, proxy status and comment. Dev Pulse checks the records again just before changing anything, and refuses if they changed since the page loaded. Proxied records show Cloudflare's addresses to the outside world, so the check reads the record itself, not public DNS. To save calls, the list of zones behind each token is kept in memory for 5 minutes; records are always read fresh.
 
 ### What is stored
 
-SSH private keys, deploy keys, env files, webhook secrets and Cloudflare API tokens are encrypted with `ENCRYPTION_KEY`. None is shown again, except env files, which **Show values** displays after your password. Deployment logs are kept, masked, for the last `DEPLOYMENTS_KEEP_PER_SERVICE` Deployments of each Service. See [ADR 0006](docs/adr/0006-deployments-over-ssh-with-one-global-queue.md).
+SSH private keys, deploy keys, env files, webhook secrets and Cloudflare API tokens are encrypted with `ENCRYPTION_KEY`. None is shown again, except env files, which **Show values** displays after your password. Deployment logs are kept, masked, for the last `DEPLOYMENTS_KEEP_PER_SERVICE` Deployments of each Project. See [ADR 0006](docs/adr/0006-deployments-over-ssh-with-one-global-queue.md).
 
 ## Users and permissions
 
@@ -402,12 +404,12 @@ Everyone signs in with their email, their password, and a code from an authentic
   | Area | Pages | Owner | Admin | Deployer | Viewer |
   | --- | --- | --- | --- | --- | --- |
   | Notify | Projects, Notification Types, Integrations, Routing, Messages | Manage | Manage | View | View |
-  | Deploy | Services, Deployments | Manage | Manage | Manage | View |
+  | Deploy | Project App tabs, Deployments | Manage | Manage | Manage | View |
   | Servers & Terminal | Servers, SSH keys, Terminal | Manage | Manage | View | View |
   | Nginx & DNS | Nginx, certificates, DNS | Manage | Manage | View | View |
   | Users & Settings | Users, Settings | Manage | View | None | None |
 
-  The Terminal needs **Manage** on Servers. Fixing a Service's DNS from its overview needs **Manage** on Nginx & DNS. The Dashboard, Queue and your own Account are open to everyone signed in.
+  The Terminal needs **Manage** on Servers. Fixing an App's DNS from its App tab needs **Manage** on Nginx & DNS. The Dashboard, Queue and your own Account are open to everyone signed in.
 - **Rules:** nobody can give more access than they have, only Owners can make or change Owners, nobody can remove themselves or change their own access, and there is always at least one Owner.
 - **Invitations:** with account email set up, Dev Pulse emails a link; otherwise it shows the link once for you to send. The link works once, for 7 days; **New invite link** replaces it. The person picks their name and password (at least 12 characters, not a common password, not containing their email name).
 - **Authenticator (required):** after the password, Dev Pulse asks for the 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, Authy…). Anyone without one, including a newly invited User and accounts from before this, scans a QR code and confirms a code before the sign-in completes. Each code works once. Setup shows 10 recovery codes, each good for one sign-in without the phone. **Account → Authenticator** makes new recovery codes or moves to a new phone (both need the password and a current code). An Owner can **Reset authenticator** on Users for someone who lost both; they are signed out and set it up again at their next sign-in. Sessions from before the authenticator was required are signed out once.

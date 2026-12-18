@@ -14,23 +14,13 @@ import type { TerminalClientMessage, TerminalServerMessage } from './interfaces/
 import { AdminAuthService } from '../admin-auth/services/admin-auth.service';
 import type { SessionUser } from '../admin-auth/interfaces/admin-user.interface';
 import { allows } from '../../common/methods/access';
-
-export const TERMINAL_WS_PATH = '/terminal/ws';
+import type { OpenTerminal } from './interfaces/terminal.interface';
+import { TERMINAL_WS_PATH } from '../../common/constants/terminal.constants';
 const MAX_TERMINALS = 20;
 const IDLE_MS = 30 * 60_000;
 const MAX_SESSION_MS = 12 * 60 * 60_000;
 const CHECK_MS = 60_000;
 const MAX_BUFFERED = 4 * 1024 * 1024;
-
-interface OpenTerminal {
-  ws: WebSocket;
-  shell: ShellSession | null;
-  server: string;
-  admin: string;
-  sessionId: string;
-  openedAt: number;
-  lastInput: number;
-}
 
 /** Clamps a terminal size from the browser. */
 export function terminalSize(cols: unknown, rows: unknown) {

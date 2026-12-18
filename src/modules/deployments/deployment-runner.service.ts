@@ -3,27 +3,28 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { Model, Types } from 'mongoose';
 import { AppConfigService } from '../config/app-config.service';
 import { ProjectsService } from '../projects/projects.service';
-import { ServicesService } from '../services/services.service';
+import { ProjectAppsService } from '../projects/project-apps.service';
 import { ServersService } from '../servers/servers.service';
 import { SshService } from '../ssh/ssh.service';
 import { SshKeysService } from '../ssh/ssh-keys.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { DeploymentLogService } from './deployment-log.service';
 import { DeploymentsService } from './deployments.service';
-import { Deployment, DeploymentDocument, type DeploymentStatus, type StepStatus } from './schemas/deployment.schema';
-import { gitCloneCommand, parseCloneOutput } from '../services/git-remote';
+import { Deployment, DeploymentDocument } from './schemas/deployment.schema';
+import type { DeploymentStatus, StepStatus } from './interfaces/deployment.interface';
+import { gitCloneCommand, parseCloneOutput } from '../projects/git-remote';
 import { containersReady, parseComposePs, remote } from './remote-commands';
 import { writeFileCmd } from '../../common/methods/shell-quote';
 import { deployDirCommand, deployDirFix } from '../../common/methods/deploy-dir';
 import { envValues, LogMasker } from '../../common/methods/log-masker';
 import { isImageTag } from '../../common/methods/deploy-validators';
-import { BUILD_COMPOSE_NAME, composeDir, parseReadCompose, planRepoCompose, type RepoComposePlan } from '../../common/methods/repo-compose';
+import { composeDir, parseReadCompose, planRepoCompose } from '../../common/methods/repo-compose';
+import { BUILD_COMPOSE_NAME } from '../../common/constants/repo-compose.constants';
+import type { RepoComposePlan } from '../../common/interfaces/repo-compose.interface';
 import { LineBuffer } from './line-buffer';
-import type { ServiceType } from '../services/interfaces/service-type.interface';
-import type { DecryptedEnvFile } from '../services/interfaces/decrypted-env-file.interface';
+import type { ProjectAppView } from '../projects/interfaces/project-app-view.interface';
 import type { ExecResult } from '../ssh/interfaces/ssh.interface';
-
-type ServerDoc = NonNullable<Awaited<ReturnType<ServersService['findById']>>>;
+import type { RunContext, ServerDoc } from './interfaces/deployment-runner.interface';
 
 /** A step failed; the message is shown as the deployment's error. */
 class StepError extends Error {}
@@ -31,23 +32,6 @@ class StepError extends Error {}
 class CancelledError extends Error {}
 
 const HEALTH_POLL_MS = 2000;
-
-interface RunContext {
-  id: string;
-  deployment: Deployment & { _id: Types.ObjectId };
-  service: ServiceType;
-  projectSlug: string;
-  projectName: string;
-  buildServer: ServerDoc | null;
-  targets: ServerDoc[];
-  envFiles: DecryptedEnvFile[];
-  masker: LogMasker;
-  signal: AbortSignal;
-  imageTag: string | null;
-  workspace: string | null;
-  /** The compose.yaml made from the repo's file (repo mode), or null. */
-  composeFile: string | null;
-}
 
 /**
  * Runs one Deployment: clone and build on the build Server, copy the image to
@@ -63,7 +47,7 @@ export class DeploymentRunner {
     @InjectModel(Deployment.name) private readonly model: Model<DeploymentDocument>,
     private readonly config: AppConfigService,
     private readonly projects: ProjectsService,
-    private readonly services: ServicesService,
+    private readonly apps: ProjectAppsService,
     private readonly servers: ServersService,
     private readonly ssh: SshService,
     private readonly keys: SshKeysService,
@@ -75,14 +59,9 @@ export class DeploymentRunner {
   async run(id: string, signal: AbortSignal): Promise<void> {
     const deployment = await this.model.findById(id).lean().exec();
     if (!deployment || deployment.status !== 'queued') return; // cancelled while waiting
-    const service = await this.services.findById(deployment.serviceId);
-    if (!service) {
-      await this.deployments.finish(id, 'failed', 'The Service was deleted');
-      return;
-    }
-    const project = await this.projects.findById(service.projectId.toString()).catch(() => null);
-    if (!project) {
-      await this.deployments.finish(id, 'failed', 'The Project was deleted');
+    const app = await this.apps.findById(deployment.projectId);
+    if (!app) {
+      await this.deployments.finish(id, 'failed', 'The Project was deleted, or its deployment was removed');
       return;
     }
 
@@ -95,18 +74,17 @@ export class DeploymentRunner {
     let error: string | null = null;
     let ctx: RunContext | null = null;
     try {
-      const envFiles = this.services.decryptEnvFiles(service);
+      const envFiles = this.apps.decryptEnvFiles(app);
       const secrets = envFiles.flatMap((f) => envValues(f.content));
-      const webhookSecret = this.services.webhookSecret(service);
+      const webhookSecret = this.apps.webhookSecret(app);
       if (webhookSecret) secrets.push(webhookSecret);
       const targets = await Promise.all(deployment.targets.map((t) => this.servers.findById(t.serverId)));
       ctx = {
         id,
         deployment,
-        service,
-        projectSlug: project.slug,
-        projectName: project.name,
-        buildServer: deployment.skipBuild ? null : await this.servers.findById(service.build.serverId),
+        app,
+        projectName: app.name,
+        buildServer: deployment.skipBuild ? null : await this.servers.findById(app.build.serverId),
         targets: targets.filter((t): t is ServerDoc => !!t),
         envFiles,
         masker: new LogMasker(secrets),
@@ -118,7 +96,7 @@ export class DeploymentRunner {
       if (ctx.targets.length !== deployment.targets.length) throw new StepError('A run server was deleted');
       if (!deployment.skipBuild && !ctx.buildServer) throw new StepError('The build server was deleted');
 
-      this.say(ctx, `Deployment ${id} of ${service.name} (${this.describe(deployment)}) by ${deployment.triggeredBy}`);
+      this.say(ctx, `Deployment ${id} of ${app.name} (${this.describe(deployment)}) by ${deployment.triggeredBy}`);
       if (deployment.trigger === 'stop') {
         await this.step(ctx, 'stop', 'deploying', () => this.stopTargets(ctx!));
       } else {
@@ -149,12 +127,12 @@ export class DeploymentRunner {
     await this.logs.end(id);
     await this.deployments.finish(id, outcome, error);
     if (outcome === 'succeeded') {
-      if (deployment.trigger === 'stop') await this.services.clearCurrent(service._id);
-      else if (ctx?.imageTag) await this.services.setCurrent(service._id, deployment._id, ctx.imageTag);
+      if (deployment.trigger === 'stop') await this.apps.clearCurrent(app._id);
+      else if (ctx?.imageTag) await this.apps.setCurrent(app._id, deployment._id, ctx.imageTag);
     }
-    const fresh = await this.services.findById(service._id);
-    await this.deployments.prune(service._id, fresh?.currentDeploymentId ?? null).catch(() => undefined);
-    await this.notify(project._id.toString(), service, deployment, outcome, error, ctx?.imageTag ?? null);
+    const fresh = await this.apps.findById(app._id);
+    await this.deployments.prune(app._id, fresh?.currentDeploymentId ?? null).catch(() => undefined);
+    await this.notify(app._id.toString(), app, deployment, outcome, error, ctx?.imageTag ?? null);
   }
 
   private firstStatus(d: Deployment): DeploymentStatus {
@@ -270,7 +248,7 @@ export class DeploymentRunner {
     ctx.workspace = workspace;
     this.say(ctx, `${server.name}: workspace ${workspace}`);
     const src = `${workspace}/src`;
-    const { repo } = ctx.service;
+    const { repo } = ctx.app;
     const requested = ctx.deployment.commit?.sha ?? null;
 
     const cloned = await this.sh(
@@ -285,7 +263,7 @@ export class DeploymentRunner {
     await this.model.updateOne({ _id: ctx.id }, { $set: { commit } }).exec();
     ctx.deployment.commit = commit;
 
-    for (const extra of ctx.service.extraRepos) {
+    for (const extra of ctx.app.extraRepos) {
       await this.sh(ctx, server, `clone ${extra.url} (${extra.branch}) into ${extra.path}`, gitCloneCommand(extra.url, extra.branch, `${src}/${extra.path}`, null), {
         stdin: await this.keys.privateKey(extra.sshKeyId),
       });
@@ -301,21 +279,21 @@ export class DeploymentRunner {
   private async build(ctx: RunContext) {
     const server = ctx.buildServer!;
     const sha = ctx.deployment.commit.sha!;
-    const tag = `devpulse/${ctx.projectSlug}-${ctx.service.slug}:${sha.slice(0, 7)}-${ctx.id.slice(-6)}`;
+    const tag = `devpulse/${ctx.app.namespace}-${ctx.app.slug}:${sha.slice(0, 7)}-${ctx.id.slice(-6)}`;
     if (!isImageTag(tag)) throw new StepError(`"${tag}" is not a valid image name`);
     const src = `${ctx.workspace}/src`;
     const labels = {
-      'devpulse.service': ctx.service._id.toString(),
+      'devpulse.project': ctx.app._id.toString(),
       'devpulse.deployment': ctx.id,
       'devpulse.commit': sha,
     };
 
-    if (ctx.service.composeSource === 'repo') {
+    if (ctx.app.composeSource === 'repo') {
       const { file, plan } = await this.readRepoCompose(ctx, server, src, tag, labels);
       if (plan.buildFile) {
         await this.composeBuild(ctx, server, src, file, plan, tag);
       } else {
-        this.say(ctx, `"${plan.app}" has no build: section, so the Dockerfile setting (${ctx.service.build.dockerfile}) builds it`);
+        this.say(ctx, `"${plan.app}" has no build: section, so the Dockerfile setting (${ctx.app.build.dockerfile}) builds it`);
         await this.dockerBuild(ctx, server, src, tag, labels);
       }
       ctx.composeFile = plan.runFile;
@@ -327,27 +305,27 @@ export class DeploymentRunner {
     await this.model.updateOne({ _id: ctx.id }, { $set: { imageTag: tag } }).exec();
   }
 
-  /** `docker build` with the Service's Dockerfile and context settings. */
+  /** `docker build` with the Project's Dockerfile and context settings. */
   private async dockerBuild(ctx: RunContext, server: ServerDoc, src: string, tag: string, labels: Record<string, string>) {
-    const context = ctx.service.build.context === '.' ? src : `${src}/${ctx.service.build.context}`;
+    const context = ctx.app.build.context === '.' ? src : `${src}/${ctx.app.build.context}`;
     await this.sh(
       ctx,
       server,
-      `docker build ${ctx.service.build.dockerfile} → ${tag}`,
-      remote.build(server.useSudo, `${src}/${ctx.service.build.dockerfile}`, context, tag, labels),
+      `docker build ${ctx.app.build.dockerfile} → ${tag}`,
+      remote.build(server.useSudo, `${src}/${ctx.app.build.dockerfile}`, context, tag, labels),
       { pty: true },
     );
   }
 
   /** Reads the repo's compose file from the checkout and plans the build and run files. */
   private async readRepoCompose(ctx: RunContext, server: ServerDoc, src: string, tag: string, labels: Record<string, string>) {
-    const path = ctx.service.composePath || '';
+    const path = ctx.app.composePath || '';
     const read = await this.sh(ctx, server, `read ${path || 'the compose file'}`, remote.readCompose(src, path), { quiet: true });
     const found = parseReadCompose(read.stdout);
     if (!found) throw new StepError('Could not read the compose file from the repo');
     let plan: RepoComposePlan;
     try {
-      plan = planRepoCompose(found.text, { file: found.file, service: ctx.service.composeService || null, imageTag: tag, labels });
+      plan = planRepoCompose(found.text, { file: found.file, service: ctx.app.composeService || null, imageTag: tag, labels });
     } catch (err) {
       throw new StepError((err as Error).message);
     }
@@ -356,7 +334,7 @@ export class DeploymentRunner {
       `Using ${found.file} from the repo: "${plan.app}" runs the built image${plan.sharing.length ? `, and so ${plan.sharing.length === 1 ? 'does' : 'do'} ${plan.sharing.join(', ')}` : ''}`,
     );
     if (plan.dropped.length) {
-      this.say(ctx, `Leaving out ${plan.dropped.join(', ')}: ${plan.dropped.length === 1 ? 'it builds an image' : 'they build images'} of ${plan.dropped.length === 1 ? 'its' : 'their'} own (deploy ${plan.dropped.length === 1 ? 'it' : 'each'} as a separate Service)`);
+      this.say(ctx, `Leaving out ${plan.dropped.join(', ')}: ${plan.dropped.length === 1 ? 'it builds an image' : 'they build images'} of ${plan.dropped.length === 1 ? 'its' : 'their'} own (deploy ${plan.dropped.length === 1 ? 'it' : 'each'} as a separate Project)`);
     }
     return { file: found.file, plan };
   }
@@ -410,7 +388,7 @@ export class DeploymentRunner {
     // The build server for a fresh build; any server that still has it for a rollback
     let source: ServerDoc | null = ctx.buildServer;
     if (!source) {
-      const candidates = [await this.servers.findById(ctx.service.build.serverId), ...ctx.targets.filter((t) => !missing.includes(t))];
+      const candidates = [await this.servers.findById(ctx.app.build.serverId), ...ctx.targets.filter((t) => !missing.includes(t))];
       for (const c of candidates) {
         if (c && c.hostKey && (await this.hasImage(ctx, c))) {
           source = c;
@@ -451,11 +429,11 @@ export class DeploymentRunner {
   }
 
   private composeProject(ctx: RunContext) {
-    return `devpulse-${ctx.projectSlug}-${ctx.service.slug}`;
+    return `devpulse-${ctx.app.namespace}-${ctx.app.slug}`;
   }
 
   private serviceDir(ctx: RunContext, server: ServerDoc) {
-    return `${server.deployRoot}/${ctx.projectSlug}/${ctx.service.slug}`;
+    return `${server.deployRoot}/${ctx.app.namespace}/${ctx.app.slug}`;
   }
 
   /**
@@ -464,13 +442,13 @@ export class DeploymentRunner {
    * repo mode) the file written in Dev Pulse.
    */
   private composeFor(ctx: RunContext): string {
-    if (ctx.service.composeSource !== 'repo') return ctx.service.compose;
+    if (ctx.app.composeSource !== 'repo') return ctx.app.compose;
     if (ctx.composeFile) {
       if (ctx.deployment.skipBuild) this.say(ctx, 'Using the compose file that came with this image');
       return ctx.composeFile;
     }
-    this.say(ctx, 'This image was built before the Service read its compose file from the repo; using the file written in Dev Pulse');
-    return ctx.service.compose;
+    this.say(ctx, 'This image was built before the Project read its compose file from the repo; using the file written in Dev Pulse');
+    return ctx.app.compose;
   }
 
   /** Writes compose and env files, starts the containers, waits until they are up. */
@@ -510,10 +488,10 @@ export class DeploymentRunner {
   }
 
   private async waitHealthy(ctx: RunContext, target: ServerDoc, tag: string, project: string, dir: string) {
-    const deadline = Date.now() + ctx.service.healthTimeoutSec * 1000;
+    const deadline = Date.now() + ctx.app.healthTimeoutSec * 1000;
     let last = '';
     let failedPolls = 0;
-    this.say(ctx, `${target.name}: waiting up to ${ctx.service.healthTimeoutSec}s for the containers`);
+    this.say(ctx, `${target.name}: waiting up to ${ctx.app.healthTimeoutSec}s for the containers`);
     for (;;) {
       const r = await this.sh(ctx, target, 'docker compose ps', remote.composePs(target.useSudo, tag, project, dir), { quiet: true, allowFail: true, timeoutMs: 30_000 });
       const state = containersReady(parseComposePs(r.stdout));
@@ -532,7 +510,7 @@ export class DeploymentRunner {
         throw new StepError(
           failedPolls >= 3
             ? `${target.name}: containers failed (${state.summary})`
-            : `${target.name}: containers not up after ${ctx.service.healthTimeoutSec}s (${state.summary})`,
+            : `${target.name}: containers not up after ${ctx.app.healthTimeoutSec}s (${state.summary})`,
         );
       }
       await this.sleep(ctx, HEALTH_POLL_MS);
@@ -547,16 +525,16 @@ export class DeploymentRunner {
     await this.checkCancelled(ctx);
   }
 
-  /** Removes this Service's oldest images on every server (failures are only logged). */
+  /** Removes this Project's oldest images on every server (failures are only logged). */
   private async cleanup(ctx: RunContext) {
-    const repository = `devpulse/${ctx.projectSlug}-${ctx.service.slug}`;
+    const repository = `devpulse/${ctx.app.namespace}-${ctx.app.slug}`;
     const servers = new Map<string, ServerDoc>();
     for (const s of [ctx.buildServer, ...ctx.targets]) if (s) servers.set(s._id.toString(), s);
     for (const server of servers.values()) {
       try {
         const r = await this.sh(ctx, server, 'list images', remote.listImages(server.useSudo, repository), { quiet: true, allowFail: true, timeoutMs: 30_000 });
         const tags = r.stdout.split('\n').map((t) => t.trim()).filter((t) => isImageTag(t));
-        const keep = new Set([ctx.imageTag, ...tags.slice(0, ctx.service.keepImages)]);
+        const keep = new Set([ctx.imageTag, ...tags.slice(0, ctx.app.keepImages)]);
         const old = tags.filter((t) => !keep.has(t));
         if (old.length) {
           await this.sh(ctx, server, `remove ${old.length} old ${old.length === 1 ? 'image' : 'images'}`, remote.removeImages(server.useSudo, old), { allowFail: true, timeoutMs: 120_000 });
@@ -596,7 +574,7 @@ export class DeploymentRunner {
   }
 
   /** Sends deploy.succeeded / deploy.failed through the Project's Routes. */
-  private async notify(projectId: string, service: ServiceType, d: Deployment, outcome: string, error: string | null, imageTag: string | null) {
+  private async notify(projectId: string, app: ProjectAppView, d: Deployment, outcome: string, error: string | null, imageTag: string | null) {
     if (outcome === 'cancelled') return;
     try {
       const auth = await this.projects.findByIdCached(projectId);
@@ -605,13 +583,13 @@ export class DeploymentRunner {
       const what = d.trigger === 'stop' ? 'stopped' : 'deployed';
       await this.notifications.accept(auth, {
         type: ok ? 'deploy.succeeded' : 'deploy.failed',
-        title: ok ? `${service.name} ${what}` : `${service.name} ${d.trigger === 'stop' ? 'stop' : 'deployment'} failed`,
+        title: ok ? `${app.name} ${what}` : `${app.name} ${d.trigger === 'stop' ? 'stop' : 'deployment'} failed`,
         message: ok
           ? `${d.commit?.sha ? `${d.commit.sha.slice(0, 7)} ${d.commit.message ?? ''}`.trim() : imageTag ?? ''} on ${d.targets.map((t) => t.serverName).join(', ')}`
           : (error ?? 'Failed').slice(0, 1000),
         priority: ok ? 'normal' : 'high',
         metadata: {
-          service: service.slug,
+          project: app.projectSlug,
           branch: d.branch,
           trigger: d.trigger,
           by: d.triggeredBy,

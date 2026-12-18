@@ -114,27 +114,27 @@ export class SshKeysService {
     return decryptSecret(doc.privateKeyEncrypted, this.config.encryptionKey);
   }
 
-  /** Servers and Services that use a key. */
+  /** Servers, and Projects whose app clones with a key. */
   async usage(id: string): Promise<SshKeyUsage> {
     const oid = new Types.ObjectId(id);
-    const [servers, services] = await Promise.all([
+    const [servers, projects] = await Promise.all([
       this.connection.collection('servers').find({ sshKeyId: oid }, { projection: { name: 1 } }).toArray(),
       this.connection
-        .collection('services')
-        .find({ $or: [{ 'repo.sshKeyId': oid }, { 'extraRepos.sshKeyId': oid }] }, { projection: { name: 1, projectId: 1 } })
+        .collection('projects')
+        .find({ $or: [{ 'app.repo.sshKeyId': oid }, { 'app.extraRepos.sshKeyId': oid }] }, { projection: { name: 1 } })
         .toArray(),
     ]);
     return {
       servers: servers.map((s) => ({ id: s._id.toString(), name: s.name as string })),
-      services: services.map((s) => ({ id: s._id.toString(), name: s.name as string })),
+      projects: projects.map((p) => ({ id: p._id.toString(), name: p.name as string })),
     };
   }
 
   async delete(id: string) {
     await this.getById(id);
     const used = await this.usage(id);
-    if (used.servers.length || used.services.length) {
-      const names = [...used.servers, ...used.services].map((u) => u.name).join(', ');
+    if (used.servers.length || used.projects.length) {
+      const names = [...used.servers, ...used.projects].map((u) => u.name).join(', ');
       throw new ConflictException(`The key is still used by ${names}`);
     }
     await this.model.deleteOne({ _id: id }).exec();
