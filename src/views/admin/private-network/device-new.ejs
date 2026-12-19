@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start') %>
+
+  <header class="page-header">
+    <div>
+      <ol class="crumbs"><li><a href="/private-network"><%= network.name %></a></li><li aria-current="page">Add a device</li></ol>
+      <div class="page-title"><h1>Add a device</h1></div>
+      <p class="page-meta"><span>Connects to <span class="mono"><%= hub.endpoint %>:<%= hub.listenPort %></span></span><span class="mono"><%= network.subnet %></span></p>
+    </div>
+  </header>
+
+  <div class="cols cols-main">
+    <div class="stack">
+      <form class="panel" id="device-form" action="/private-network/devices" method="POST" data-csrf="<%= csrfToken %>" novalidate>
+        <div class="panel-body form">
+          <div class="field">
+            <label for="device-name" class="label">Name<span class="req" aria-hidden="true">*</span></label>
+            <input type="text" class="input" id="device-name" name="name" maxlength="64" required placeholder="e.g. Office laptop" autocomplete="off">
+          </div>
+          <fieldset class="field">
+            <legend class="label">What goes through the network</legend>
+            <label class="check"><input type="radio" name="tunnel" value="split" checked><span><strong>Only the private network</strong>: <span class="mono"><%= network.subnet %></span>. Everything else uses the device's own connection.</span></label>
+            <label class="check"><input type="radio" name="tunnel" value="full" <%= hub.forward ? '' : 'disabled' %>><span><strong>All traffic</strong>: the internet goes through the hub too.<% if (!hub.forward) { %> Not possible: the hub has no iptables.<% } %></span></label>
+          </fieldset>
+          <div class="callout is-info">
+            <%- include('../../partials/icon', { name: 'lock' }) %>
+            <div class="callout-body">The device's key is made in this browser. Only its public key is sent to Dev Pulse, so the config is shown <strong>once</strong>: download it or scan it now.</div>
+          </div>
+          <p class="sm text-error" id="device-error" role="alert" hidden></p>
+          <div class="form-actions">
+            <a href="/private-network" class="btn btn-ghost">Cancel</a>
+            <button type="submit" class="btn btn-primary" id="device-submit"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %><span>Make the key and add</span></button>
+          </div>
+        </div>
+      </form>
+
+      <section class="panel" id="device-result" hidden>
+        <div class="panel-head"><h2>Config for <span id="device-result-name"></span></h2><span class="sm muted mono" id="device-result-ip"></span></div>
+        <div class="panel-body stack">
+          <div class="callout is-warn">
+            <%- include('../../partials/icon', { name: 'warning' }) %>
+            <div class="callout-body">This is the only time it is shown. It holds the device's private key: don't send it over chat or email.</div>
+          </div>
+          <div class="device-config">
+            <div class="device-qr" id="device-qr" role="img" aria-label="QR code of the config, for the WireGuard mobile app"></div>
+            <div class="stack">
+              <pre class="code device-config-text" id="device-config"></pre>
+              <div class="row">
+                <a class="btn btn-primary" id="device-download" download="wireguard.conf" href="#">Download .conf</a>
+                <button type="button" class="btn" data-copy-target="#device-config"><%- include('../../partials/icon', { name: 'copy', size: 14 }) %><span>Copy</span></button>
+                <a href="/private-network#devices" class="btn btn-ghost">Done</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="stack">
+      <section class="panel">
+        <div class="panel-head"><h2>Connecting</h2></div>
+        <div class="panel-body">
+          <ol class="steps sm text-2">
+            <li>Install WireGuard: wireguard.com/install (Windows, macOS, Linux, iOS, Android).</li>
+            <li>On a phone, scan the QR code. On a computer, import the downloaded file.</li>
+            <li>Turn the tunnel on. The hub answers at <span class="mono"><%= hub.wgIp %></span>.</li>
+          </ol>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <%- include('../../partials/shell-end') %>
+  <script src="/vendor/qrcode/qrcode.js"></script>
+  <script src="/js/wg-device.js"></script>
+</body>
+</html>

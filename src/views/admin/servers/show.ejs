@@ -23,6 +23,7 @@
         <a href="/terminal/<%= server._id %>" class="btn" id="open-terminal"><%- include('../../partials/icon', { name: 'terminal', size: 14 }) %>Terminal</a>
         <a href="/servers/<%= server._id %>/containers" class="btn">Containers</a>
         <a href="/nginx?serverId=<%= server._id %>" class="btn"><%- include('../../partials/icon', { name: 'nginx', size: 14 }) %>Nginx</a>
+        <% if (['owner', 'admin'].includes(locals.userRole)) { %><a href="/private-network/firewall/<%= server._id %>" class="btn" id="open-firewall"><%- include('../../partials/icon', { name: 'shield', size: 14 }) %>Firewall</a><% } %>
         <form action="/servers/<%= server._id %>/check" method="POST" class="inline-form">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'refresh', size: 14 }) %>Check server</button>
@@ -106,6 +107,55 @@
         </section>
       <% } %>
 
+      <% if (server.hostKey) { %>
+        <section class="panel" id="private-network">
+          <div class="panel-head">
+            <h2>Private network</h2>
+            <% if (hub) { %><%- include('../../partials/status', { tone: { up: 'is-live', down: 'is-error', error: 'is-error', enabling: 'is-warn' }[hub.status], text: { up: 'Hub up', down: 'Hub down', error: 'Hub error', enabling: 'Turning on' }[hub.status] }) %><% } else if (wgPeer) { %><%- include('../../partials/status', { tone: 'is-live', text: 'On the network' }) %><% } %>
+          </div>
+          <% if (hub || wgPeer) { var wgIp = hub ? hub.wgIp : wgPeer.wgIp; %>
+            <div class="panel-body stack">
+              <% if (hub && hub.lastError) { %><p class="sm text-error"><%= hub.lastError %></p><% } %>
+              <dl class="kv">
+                <div><dt>Role</dt><dd><%= hub ? 'Hub' : 'Peer' %></dd></div>
+                <div><dt>Address</dt><dd class="mono sm" id="server-wg-ip"><%= wgIp %></dd></div>
+                <div class="full"><dt>Dev Pulse connects</dt><dd id="management-path"><%= server.managePrivately ? 'Over the private network (' + server.privateHost + ')' : 'At the public address (' + server.host + ')' %></dd></div>
+              </dl>
+              <div class="row">
+                <form action="/private-network/servers/<%= server._id %>/management" method="POST" class="inline-form">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <input type="hidden" name="from" value="server">
+                  <input type="hidden" name="path" value="<%= server.managePrivately ? 'public' : 'private' %>">
+                  <button type="submit" class="btn btn-sm" id="switch-management"><%= server.managePrivately ? 'Use the public address' : 'Manage over the private network' %></button>
+                </form>
+                <% if (wgPeer && !server.managePrivately) { %>
+                  <form action="/private-network/servers/<%= server._id %>/leave" method="POST" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="from" value="server">
+                    <button type="submit" class="btn btn-sm btn-ghost" id="leave-network">Leave the network</button>
+                  </form>
+                <% } %>
+                <a href="/private-network" class="btn btn-sm btn-ghost"><%- include('../../partials/icon', { name: 'shield', size: 14 }) %>Private network</a>
+              </div>
+              <p class="help">Switching is tested on a new connection first; if the test fails nothing changes. Open terminals on this server reconnect.</p>
+            </div>
+          <% } else { %>
+            <div class="action-row">
+              <div>
+                <h3>Not on the private network</h3>
+                <p><%= networkHasHub ? 'Join it, so devices and Dev Pulse reach this server on a private address. Nothing is opened on the server.' : 'Make this server the hub, so devices and other servers reach it over WireGuard.' %> You see every change first.</p>
+              </div>
+              <form action="<%= networkHasHub ? '/private-network/servers/preview' : '/private-network/hub/preview' %>" method="POST" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input type="hidden" name="serverId" value="<%= server._id %>">
+                <input type="hidden" name="from" value="server">
+                <button type="submit" class="btn btn-sm" id="preview-hub"><%= networkHasHub ? 'Join the network' : 'Make it the hub' %></button>
+              </form>
+            </div>
+          <% } %>
+        </section>
+      <% } %>
+
       <section class="panel">
         <div class="panel-head"><h2>Projects</h2></div>
         <% if (projects.length === 0) { %>
@@ -137,9 +187,9 @@
         <div class="action-row">
           <div>
             <h3>Remove this server</h3>
-            <p>Only from Dev Pulse; containers and files on the machine stay. Not possible while a Project deploys with it.</p>
+            <p>Only from Dev Pulse; containers and files on the machine stay. Not possible while a Project deploys with it or while it is on the private network.</p>
           </div>
-          <button type="button" class="btn btn-danger btn-sm" data-dialog-open="#deleteServerModal" <%= projects.length ? 'disabled' : '' %>>Remove</button>
+          <button type="button" class="btn btn-danger btn-sm" data-dialog-open="#deleteServerModal" <%= projects.length || hub || wgPeer ? 'disabled' : '' %>>Remove</button>
         </div>
       </section>
     </aside>

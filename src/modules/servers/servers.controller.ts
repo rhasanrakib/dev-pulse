@@ -108,11 +108,14 @@ export class ServersController {
       setFlash(req, { error: 'Server not found.' });
       return redirectWithSession(req, res, '/servers');
     }
-    const [key, projects] = await Promise.all([
+    const [key, projects, hub, wgPeer, networkHasHub] = await Promise.all([
       this.keys.findById(server.sshKeyId.toString()),
       this.servers.usage(id),
+      this.servers.privateNetworkHub(id),
+      this.servers.privateNetworkPeer(id),
+      this.servers.privateNetworkHasHub(),
     ]);
-    return res.render('admin/servers/show', { ...pageLocals(req, server.name, 'servers'), server, key, projects });
+    return res.render('admin/servers/show', { ...pageLocals(req, server.name, 'servers'), server, key, projects, hub, wgPeer, networkHasHub });
   }
 
   @Get(':id/edit')

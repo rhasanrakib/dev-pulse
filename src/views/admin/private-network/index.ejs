@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start') %>
+  <%
+    var canManage = typeof locals.can !== 'function' || locals.can('servers', 'manage');
+    var hubTone = !hub ? 'is-off' : { up: 'is-live', down: 'is-error', error: 'is-error', enabling: 'is-warn' }[hub.status];
+    var hubText = !hub ? 'No hub yet' : { up: 'Hub up', down: 'Hub down', error: 'Hub error', enabling: 'Turning on' }[hub.status];
+  %>
+
+  <header class="page-header">
+    <div>
+      <div class="page-title">
+        <h1><%= network.name %></h1>
+        <%- include('../../partials/status', { tone: hubTone, text: hubText, pill: true, id: 'hub-status' }) %>
+      </div>
+      <p class="page-meta"><span class="mono" id="network-subnet"><%= network.subnet %></span><% if (hub) { %><span>Hub <span class="mono"><%= hub.wgIp %></span></span><% } %><span>WireGuard</span></p>
+    </div>
+  </header>
+
+  <div class="cols cols-main">
+    <div class="stack">
+      <section class="panel" id="hub">
+        <div class="panel-head">
+          <h2>Hub</h2>
+          <% if (hub && hub.lastCheck) { %><span class="sm muted">Checked <%= new Date(hub.lastCheck.at).toLocaleString() %></span><% } %>
+        </div>
+        <% if (hub) { %>
+          <% if (hub.lastError) { %>
+            <div class="panel-body">
+              <div class="callout is-error" id="hub-error">
+                <%- include('../../partials/icon', { name: 'error' }) %>
+                <div class="callout-body"><%= hub.lastError %></div>
+              </div>
+            </div>
+          <% } %>
+          <div class="panel-body">
+            <dl class="kv">
+              <div><dt>Server</dt><dd><% if (hubServer) { %><a href="/servers/<%= hubServer._id %>#private-network" id="hub-server"><%= hubServer.name %></a><% } else { %>Missing<% } %></dd></div>
+              <div><dt>Address on the network</dt><dd class="mono sm" id="hub-ip"><%= hub.wgIp %></dd></div>
+              <div><dt>Devices connect to</dt><dd class="mono sm" id="hub-endpoint"><%= hub.endpoint %>:<%= hub.listenPort %></dd></div>
+              <div><dt>Firewall</dt><dd><%= { ufw: 'ufw allows UDP ' + hub.listenPort, iptables: 'iptables rule for UDP ' + hub.listenPort, none: 'No host firewall' }[hub.firewall] %></dd></div>
+              <div class="full"><dt>Public key</dt><dd class="mono sm" id="hub-public-key"><%= hub.publicKey || 'Not reported yet' %></dd></div>
+              <% if (hub.enabledAt) { %><div class="full"><dt>Turned on</dt><dd><%= new Date(hub.enabledAt).toLocaleString() %> by <%= hub.enabledBy %></dd></div><% } %>
+            </dl>
+          </div>
+          <% if (canManage && hubServer) { %>
+            <div class="action-row">
+              <div>
+                <h3>Check the hub</h3>
+                <p>Reads whether wg0 is running and turned on at boot. Changes nothing.</p>
+              </div>
+              <form action="/private-network/hub/refresh" method="POST" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input type="hidden" name="serverId" value="<%= hubServer._id %>">
+                <button type="submit" class="btn btn-sm"><%- include('../../partials/icon', { name: 'refresh', size: 14 }) %>Check</button>
+              </form>
+            </div>
+            <div class="action-row">
+              <div>
+                <h3>Set up again</h3>
+                <p>Rewrites wg0.conf from Dev Pulse and restarts nothing that is already right. You see every change first.</p>
+              </div>
+              <form action="/private-network/hub/preview" method="POST" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input type="hidden" name="serverId" value="<%= hubServer._id %>">
+                <button type="submit" class="btn btn-sm" id="reapply-hub">Preview</button>
+              </form>
+            </div>
+          <% } %>
+        <% } else if (!servers.length) { %>
+          <div class="empty" id="hub-empty">
+            <span class="empty-title">No connected server</span>
+            <p>The hub is one of your servers. Add a server and confirm its host key, then come back to turn the network on.</p>
+            <a href="/servers" class="btn">Servers</a>
+          </div>
+        <% } else { %>
+          <div class="panel-body stack">
+            <p class="sm text-2">Pick the server everything on the network connects to. It needs a public address and UDP 51820 open in any cloud firewall. Dev Pulse reads the server first and shows exactly what will change before anything does.</p>
+            <% if (canManage) { %>
+              <form action="/private-network/hub/preview" method="POST" class="row" id="hub-form">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <label for="hub-server-id" class="visually-hidden">Server</label>
+                <select class="select" id="hub-server-id" name="serverId" required>
+                  <% servers.forEach(function(s) { %><option value="<%= s._id %>"><%= s.name %> (<%= s.host %>)</option><% }); %>
+                </select>
+                <button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'shield', size: 14 }) %>Preview</button>
+              </form>
+            <% } %>
+          </div>
+        <% } %>
+      </section>
+
+      <% if (hub && hub.status === 'up') { %>
+        <section class="panel" id="servers">
+          <div class="panel-head"><h2>Servers</h2></div>
+          <div class="table-wrap">
+            <table class="table" id="servers-table">
+              <thead><tr><th>Server</th><th>Address</th><th>Dev Pulse connects</th><th class="actions"><span class="visually-hidden">Actions</span></th></tr></thead>
+              <tbody>
+                <% var rows = (hubServer ? [{ server: hubServer, ip: hub.wgIp, role: 'Hub' }] : []).concat(serverPeers.map(function(sp) { return { server: sp.server, ip: sp.peer.wgIp, role: 'Peer', name: sp.peer.name }; })); %>
+                <% rows.forEach(function(row) { var sv = row.server; %>
+                  <tr>
+                    <td><span class="cell-stack"><% if (sv) { %><a href="/servers/<%= sv._id %>#private-network" class="name"><%= sv.name %></a><% } else { %><span class="name"><%= row.name %></span><% } %><span class="xs muted"><%= row.role %></span></span></td>
+                    <td class="mono sm"><%= row.ip %></td>
+                    <td class="sm"><%= sv && sv.managePrivately ? 'Over the private network' : 'Public address' %></td>
+                    <td class="actions">
+                      <% if (canManage && sv) { %>
+                        <form action="/private-network/servers/<%= sv._id %>/management" method="POST" class="inline-form">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                          <input type="hidden" name="path" value="<%= sv.managePrivately ? 'public' : 'private' %>">
+                          <button type="submit" class="btn btn-sm btn-ghost" <%- !sv.managePrivately && !platform.fresh ? 'disabled title="Connect Dev Pulse to the network first"' : '' %>><%= sv.managePrivately ? 'Use public' : 'Use private' %></button>
+                        </form>
+                        <% if (row.role === 'Peer' && !sv.managePrivately) { %>
+                          <form action="/private-network/servers/<%= sv._id %>/leave" method="POST" class="inline-form">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <button type="submit" class="btn btn-sm btn-ghost">Leave</button>
+                          </form>
+                        <% } %>
+                      <% } %>
+                    </td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+          <% if (canManage && joinable.length) { %>
+            <form action="/private-network/servers/preview" method="POST" class="panel-section panel-body row" id="join-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <label for="join-server-id" class="visually-hidden">Server</label>
+              <select class="select" id="join-server-id" name="serverId" required>
+                <% joinable.forEach(function(sv) { %><option value="<%= sv._id %>"><%= sv.name %> (<%= sv.host %>)</option><% }); %>
+              </select>
+              <button type="submit" class="btn btn-sm">Preview joining</button>
+            </form>
+          <% } %>
+        </section>
+      <% } %>
+
+      <% if (hub) { %>
+        <section class="panel" id="devices" data-stats-url="/private-network/peers/stats">
+          <div class="panel-head">
+            <h2>Devices</h2>
+            <% if (canManage && hub.status === 'up' && hub.publicKey) { %><a href="/private-network/devices/new" class="btn btn-sm btn-primary" id="add-device"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add device</a><% } %>
+          </div>
+          <% if (!peers.length) { %>
+            <div class="panel-body"><p class="sm muted" id="devices-empty">No device yet. Add a laptop or phone: its key is made in your browser and the config is shown once.</p></div>
+          <% } else { %>
+            <p class="sm text-error panel-body" id="stats-error" hidden></p>
+            <div class="table-wrap">
+              <table class="table" id="devices-table">
+                <thead><tr><th>Name</th><th>Address</th><th>Status</th><th class="r">Traffic</th><th class="actions"><span class="visually-hidden">Actions</span></th></tr></thead>
+                <tbody>
+                  <% peers.forEach(function(p) {
+                       var online = p.lastHandshakeAt && (Date.now() - new Date(p.lastHandshakeAt).getTime() < onlineMs); %>
+                    <tr data-peer-id="<%= p._id %>">
+                      <td><span class="cell-stack"><span class="name"><%= p.name %></span><span class="xs muted"><%= p.kind === 'server' ? 'Server' : (p.tunnel === 'full' ? 'All traffic' : 'Private network only') %> · added by <%= p.ownerName || 'admin' %></span></span></td>
+                      <td class="mono sm"><%= p.wgIp %></td>
+                      <td><span class="cell-stack"><span data-peer-status><%- include('../../partials/status', { tone: online ? 'is-live' : 'is-off', text: online ? 'Online' : 'Offline' }) %></span><span class="xs muted" data-peer-seen><%= p.lastHandshakeAt ? 'Last handshake ' + new Date(p.lastHandshakeAt).toLocaleString() : 'Never connected' %></span></span></td>
+                      <td class="r num xs" data-peer-traffic>↓ <%= Math.round(p.rxBytes / 1024) %> KB · ↑ <%= Math.round(p.txBytes / 1024) %> KB</td>
+                      <td class="actions">
+                        <% if (canManage) { %><button type="button" class="btn btn-sm btn-ghost" data-dialog-open="#revoke-<%= p._id %>">Revoke</button><% } %>
+                      </td>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          <% } %>
+          <% if (revoked.length) { %>
+            <details class="panel-section panel-body">
+              <summary class="sm text-2">Revoked (<%= revoked.length %>)</summary>
+              <ul class="list" id="revoked-list">
+                <% revoked.forEach(function(p) { %>
+                  <li><span class="cell-stack"><span><%= p.name %></span><span class="xs muted mono"><%= p.wgIp %></span></span><span class="xs muted">Revoked <%= new Date(p.revokedAt).toLocaleString() %> by <%= p.revokedBy %></span></li>
+                <% }); %>
+              </ul>
+            </details>
+          <% } %>
+        </section>
+
+        <% if (canManage) { peers.forEach(function(p) { %>
+          <dialog class="dialog" id="revoke-<%= p._id %>" aria-labelledby="revoke-title-<%= p._id %>">
+            <div class="dialog-head"><h2 id="revoke-title-<%= p._id %>">Revoke <%= p.name %>?</h2></div>
+            <div class="dialog-body"><p>It is removed from the hub at once and can no longer connect, even with its config. Its address <span class="mono"><%= p.wgIp %></span> is not given to another device for a day.</p></div>
+            <div class="dialog-foot">
+              <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
+              <form action="/private-network/peers/<%= p._id %>/revoke" method="POST" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-danger">Revoke</button>
+              </form>
+            </div>
+          </dialog>
+        <% }); } %>
+      <% } %>
+
+      <section class="panel" id="activity">
+        <div class="panel-head"><h2>Activity</h2></div>
+        <% if (!events.length) { %>
+          <div class="panel-body"><p class="sm muted">Every change to the network is recorded here: who made it, when, and whether it worked.</p></div>
+        <% } else { %>
+          <div class="table-wrap">
+            <table class="table" id="activity-table">
+              <thead><tr><th>When</th><th>Who</th><th>What</th><th>Result</th></tr></thead>
+              <tbody>
+                <% events.forEach(function(e) { %>
+                  <tr>
+                    <td class="num"><%= new Date(e.at).toLocaleString() %></td>
+                    <td><%= e.actor %></td>
+                    <td><span class="cell-stack"><span><%= { 'private-network.hub.enable': 'Turned on the hub', 'private-network.settings': 'Changed settings', 'private-network.device.add': 'Added a device', 'private-network.peer.revoke': 'Revoked', 'private-network.server.join': 'Server joined', 'private-network.server.leave': 'Server left', 'private-network.server.management': 'Management path', 'private-network.platform.connect': 'Connected Dev Pulse', 'private-network.platform.disconnect': 'Disconnected Dev Pulse' }[e.action] || e.action %>: <%= e.target %></span><% if (e.detail) { %><span class="xs muted"><%= e.detail %></span><% } %></span></td>
+                    <td><%- include('../../partials/status', { tone: e.outcome === 'ok' ? 'is-live' : 'is-error', text: e.outcome === 'ok' ? 'Done' : 'Failed' }) %></td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </section>
+    </div>
+
+    <aside class="stack">
+      <section class="panel" id="platform">
+        <div class="panel-head">
+          <h2>Dev Pulse</h2>
+          <%- include('../../partials/status', { tone: platform.fresh ? 'is-live' : platform.peer ? 'is-warn' : 'is-off', text: platform.fresh ? 'Connected' : platform.peer ? 'Not connected yet' : 'Not on the network' }) %>
+        </div>
+        <div class="panel-body stack">
+          <% if (!platform.available) { %>
+            <p class="sm text-2" id="platform-unavailable">To manage servers over the private network, Dev Pulse needs its WireGuard sidecar: start it with <span class="mono">docker-compose.private-network.yml</span>.</p>
+          <% } else { %>
+            <dl class="kv kv-1">
+              <% if (platform.peer) { %><div><dt>Address</dt><dd class="mono sm"><%= platform.peer.wgIp %></dd></div><% } %>
+              <div><dt>Last handshake</dt><dd class="sm"><%= platform.status && platform.status.handshake ? new Date(platform.status.handshake).toLocaleString() : 'None yet' %></dd></div>
+              <% if (platform.status && platform.status.error) { %><div><dt>Sidecar</dt><dd class="sm text-error"><%= platform.status.error %></dd></div><% } %>
+            </dl>
+            <% if (canManage && hub && hub.status === 'up') { %>
+              <div class="row">
+                <form action="/private-network/platform/connect" method="POST" class="inline-form">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button type="submit" class="btn btn-sm" id="connect-platform" <%= platform.publicKey ? '' : 'disabled' %>><%= platform.peer ? 'Apply again' : 'Connect Dev Pulse' %></button>
+                </form>
+                <% if (platform.peer) { %>
+                  <form action="/private-network/platform/disconnect" method="POST" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit" class="btn btn-sm btn-ghost">Disconnect</button>
+                  </form>
+                <% } %>
+              </div>
+              <% if (!platform.publicKey) { %><p class="help">The sidecar has not published its key yet. Is the wg container running?</p><% } %>
+            <% } %>
+          <% } %>
+        </div>
+      </section>
+      <section class="panel" id="settings">
+        <div class="panel-head"><h2>Settings</h2></div>
+        <form action="/private-network/settings" method="POST" class="panel-body form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="field">
+            <label for="network-name" class="label">Name</label>
+            <input type="text" class="input" id="network-name" name="name" value="<%= network.name %>" maxlength="64" required <%= canManage ? '' : 'disabled' %>>
+          </div>
+          <div class="field">
+            <label for="network-subnet-input" class="label">Subnet</label>
+            <input type="text" class="input mono" id="network-subnet-input" name="subnet" value="<%= network.subnet %>" required aria-describedby="subnet-help" <%= canManage && !hub ? '' : 'readonly' %>>
+            <span class="help" id="subnet-help"><%= hub ? 'Fixed: every address on the network comes from it.' : 'A private IPv4 range from /16 to /29 that no server already uses, e.g. 10.8.0.0/24.' %></span>
+          </div>
+          <% if (canManage) { %><div class="row"><button type="submit" class="btn btn-sm">Save</button></div><% } %>
+        </form>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>How it works</h2></div>
+        <div class="panel-body">
+          <ol class="steps sm text-2">
+            <li>One server is the hub. It runs WireGuard and gets the first address, e.g. 10.8.0.1.</li>
+            <li>Devices and other servers join as peers and reach each other through the hub.</li>
+            <li>Private keys stay where they are made: on the server, or in your browser. Dev Pulse stores only public keys.</li>
+          </ol>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <%- include('../../partials/shell-end') %>
+  <% if (hub && peers.length) { %><script src="/js/wg-peers.js"></script><% } %>
+</body>
+</html>

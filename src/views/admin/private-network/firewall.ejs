@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start') %>
+
+  <header class="page-header">
+    <div>
+      <ol class="crumbs"><li><a href="/servers">Servers</a></li><li><a href="/servers/<%= server._id %>#private-network"><%= server.name %></a></li><li aria-current="page">Firewall</li></ol>
+      <div class="page-title"><h1>Firewall</h1></div>
+      <p class="page-meta"><span class="mono"><%= server.host %></span><% if (wgIp) { %><span>Private <span class="mono"><%= wgIp %></span></span><% } %><% if (fw && fw.appliedAt) { %><span>Last changed <%= new Date(fw.appliedAt).toLocaleString() %> by <%= fw.appliedBy %></span><% } %></p>
+    </div>
+  </header>
+
+  <% if (fw && fw.lastResult && !fw.lastResult.ok) { %>
+    <div class="callout is-error" id="fw-last-error">
+      <%- include('../../partials/icon', { name: 'error' }) %>
+      <div class="callout-body"><strong>The last change was not kept.</strong> <%= fw.lastResult.message %></div>
+    </div>
+  <% } %>
+
+  <% if (error) { %>
+    <section class="panel"><div class="panel-body"><div class="callout is-error"><%- include('../../partials/icon', { name: 'error' }) %><div class="callout-body"><%= error %></div></div></div></section>
+  <% } else { %>
+    <form action="/private-network/firewall/<%= server._id %>/preview" method="POST" class="stack" id="firewall-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <section class="panel">
+        <div class="panel-head"><h2>Ports</h2><span class="sm muted"><%= ports.length %> listening</span></div>
+        <div class="table-wrap">
+          <table class="table" id="ports-table">
+            <thead><tr><th>Port</th><th>What</th><th>Bound to</th><th>Who can reach it</th></tr></thead>
+            <tbody>
+              <% ports.forEach(function(p) { var name = 'exp:' + p.proto + ':' + p.port; %>
+                <tr data-port="<%= p.proto %>/<%= p.port %>">
+                  <td class="mono sm"><%= p.port %>/<%= p.proto %></td>
+                  <td class="sm"><%= p.containers.length ? p.containers.join(', ') : (p.locked ? (p.proto === 'udp' ? 'WireGuard' : 'SSH') : 'Process on the server') %></td>
+                  <td class="mono xs"><%= p.binds.join(', ') %></td>
+                  <td>
+                    <% if (p.locked) { %>
+                      <span class="sm muted">Always open: <%= p.proto === 'udp' ? 'the network needs it' : 'Dev Pulse uses it' %></span>
+                    <% } else { %>
+                      <label for="<%= name %>" class="visually-hidden">Who can reach port <%= p.port %></label>
+                      <select class="select" id="<%= name %>" name="<%= name %>">
+                        <option value="public" <%= p.exposure === 'public' ? 'selected' : '' %>>Public</option>
+                        <option value="private" <%= p.exposure === 'private' ? 'selected' : '' %> <%= wgIp ? '' : 'disabled' %>>Private network only</option>
+                        <option value="localhost" <%= p.exposure === 'localhost' ? 'selected' : '' %>>This server only</option>
+                      </select>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" id="ssh-lockdown">
+        <div class="panel-head"><h2>SSH only via the private network</h2></div>
+        <div class="panel-body stack">
+          <label class="check check-bare">
+            <input type="checkbox" name="sshLockdown" <%= fw && fw.sshLockdown ? 'checked' : '' %> <%= lockdownBlocker ? 'disabled' : '' %> aria-describedby="lockdown-help">
+            <span>Allow SSH on port <%= server.port %> only from the private network</span>
+          </label>
+          <p class="help" id="lockdown-help"><%= lockdownBlocker ? 'Not possible yet: ' + lockdownBlocker : 'Devices and Dev Pulse on the private network can still sign in. The public address stops answering on port ' + server.port + '.' %></p>
+        </div>
+      </section>
+
+      <div class="callout is-info">
+        <%- include('../../partials/icon', { name: 'info' }) %>
+        <div class="callout-body">You see every change before it is made. It is applied with an automatic undo: if Dev Pulse can't open a new connection afterwards, the server restores the previous rules within 2 minutes. ufw and other rules are left alone; container ports are limited in Docker's DOCKER-USER chain.</div>
+      </div>
+      <div class="row"><button type="submit" class="btn btn-primary" id="firewall-preview"><%- include('../../partials/icon', { name: 'shield', size: 14 }) %>Preview changes</button></div>
+    </form>
+  <% } %>
+
+  <%- include('../../partials/shell-end') %>
+</body>
+</html>

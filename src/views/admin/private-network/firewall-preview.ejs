@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start') %>
+
+  <header class="page-header">
+    <div>
+      <ol class="crumbs"><li><a href="/servers/<%= record.serverId %>#private-network"><%= server ? server.name : 'Server' %></a></li><li><a href="/private-network/firewall/<%= record.serverId %>">Firewall</a></li><li aria-current="page">Preview</li></ol>
+      <div class="page-title"><h1>Firewall change</h1></div>
+      <p class="page-meta"><span class="mono"><%= server ? server.host : '' %></span><span>Read <%= new Date(record.createdAt).toLocaleString() %></span></p>
+    </div>
+  </header>
+
+  <div class="stack">
+    <% if (!plan.ok) { %>
+      <section class="panel" id="plan-problems">
+        <div class="panel-head"><h2>Can't make this change</h2></div>
+        <div class="panel-body stack">
+          <% plan.problems.forEach(function(p) { %>
+            <div class="callout is-error"><%- include('../../partials/icon', { name: 'error' }) %><div class="callout-body"><%= p %></div></div>
+          <% }); %>
+          <p class="sm text-2">Nothing was changed on the server.</p>
+        </div>
+      </section>
+    <% } %>
+    <% if (plan.steps.length) { %>
+      <section class="panel" id="plan-steps">
+        <div class="panel-head"><h2><%= plan.ok ? 'What will change' : 'What would change' %></h2></div>
+        <div class="panel-body stack">
+          <ol class="steps sm"><% plan.steps.forEach(function(s) { %><li><%= s %></li><% }); %></ol>
+          <p class="sm text-2">The current rules are backed up with a timestamp in /var/backups/devpulse-wireguard first. The change undoes itself in 2 minutes unless Dev Pulse can open a new connection with the new rules.</p>
+        </div>
+      </section>
+    <% } %>
+    <div class="row">
+      <a href="/private-network/firewall/<%= record.serverId %>" class="btn btn-ghost">Back</a>
+      <% if (plan.ok) { %>
+        <form action="/private-network/firewall-apply" method="POST" class="inline-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="planId" value="<%= record.id %>">
+          <button type="submit" class="btn btn-primary" id="confirm-firewall"><%- include('../../partials/icon', { name: 'shield', size: 14 }) %>Apply with automatic undo</button>
+        </form>
+      <% } %>
+    </div>
+  </div>
+
+  <%- include('../../partials/shell-end') %>
+</body>
+</html>

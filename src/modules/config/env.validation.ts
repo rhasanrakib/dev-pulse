@@ -230,6 +230,11 @@ export class EnvironmentVariables {
   @IsOptional()
   CERTBOT_EMAIL?: string;
 
+  /** Folder shared with the WireGuard sidecar (docker-compose.private-network.yml). Unset: Dev Pulse is not on the private network. */
+  @IsString()
+  @IsOptional()
+  WG_SHARED_DIR?: string;
+
   /** Cloudflare API base URL. Only tests change it. */
   @IsString()
   @IsOptional()

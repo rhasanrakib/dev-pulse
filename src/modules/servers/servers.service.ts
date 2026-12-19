@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model, Types } from 'mongoose';
+import { randomBytes } from 'node:crypto';
 import type { Connection } from 'mongoose';
 import { SshService } from '../ssh/ssh.service';
 import { SshKeysService } from '../ssh/ssh-keys.service';
@@ -18,7 +19,8 @@ import type { ExecOptions, ExecResult, SshTarget } from '../ssh/interfaces/ssh.i
 import type { ServerInput } from './interfaces/server-input.interface';
 import { deployDirCommand, deployDirFix } from '../../common/methods/deploy-dir';
 
-type ServerLike = Pick<Server, 'host' | 'port' | 'username' | 'sshKeyId' | 'hostKey' | 'useSudo'> & { _id: Types.ObjectId };
+type ServerLike = Pick<Server, 'host' | 'port' | 'username' | 'sshKeyId' | 'hostKey' | 'useSudo'> &
+  Partial<Pick<Server, 'managePrivately' | 'privateHost'>> & { _id: Types.ObjectId };
 
 const CHECK_TIMEOUT_MS = 20_000;
 
@@ -118,17 +120,41 @@ export class ServersService {
       .toArray();
   }
 
+  /** The private network hub on this Server, if it is the hub (ADR 0011). */
+  async privateNetworkHub(id: string) {
+    if (!isValidObjectId(id)) return null;
+    return this.connection.collection('wireguard_hubs').findOne({ serverId: new Types.ObjectId(id) });
+  }
+
+  /** The Server's peer record on the private network, if it joined as a peer. */
+  async privateNetworkPeer(id: string) {
+    if (!isValidObjectId(id)) return null;
+    return this.connection.collection('wireguard_peers').findOne({ serverId: new Types.ObjectId(id), active: true });
+  }
+
+  /** Whether the network has a hub at all. */
+  async privateNetworkHasHub() {
+    return !!(await this.connection.collection('wireguard_hubs').findOne({}, { projection: { _id: 1 } }));
+  }
+
   async delete(id: string) {
     await this.getById(id);
     const used = await this.usage(id);
     if (used.length) {
       throw new ConflictException(`Still used by ${used.map((s) => s.name).join(', ')}. Move those Projects' deployments first.`);
     }
+    if (await this.privateNetworkHub(id)) {
+      throw new ConflictException('This server is the private network hub. Devices and servers on the network connect through it, so it cannot be removed.');
+    }
+    if (await this.connection.collection('wireguard_peers').findOne({ serverId: new Types.ObjectId(id), active: true })) {
+      throw new ConflictException('This server is on the private network. Take it off the network first (Private network panel on this page).');
+    }
     const oid = new Types.ObjectId(id);
     await Promise.all([
       this.model.deleteOne({ _id: oid }).exec(),
       this.connection.collection('nginx_sites').deleteMany({ serverId: oid }),
       this.connection.collection('certificates').deleteMany({ serverId: oid }),
+      this.connection.collection('wireguard_firewalls').deleteMany({ serverId: oid }),
     ]);
   }
 
@@ -156,16 +182,45 @@ export class ServersService {
   /** Connection details for SshService; the host key must be pinned. */
   async target(server: ServerLike): Promise<SshTarget> {
     if (!server.hostKey) throw new BadRequestException('Confirm the Server\'s host key before connecting');
+    const host = server.managePrivately && server.privateHost ? server.privateHost : server.host;
     return {
       id: server._id.toString(),
-      host: server.host,
+      host,
       port: server.port,
       username: server.username,
       privateKey: await this.keys.privateKey(server.sshKeyId),
       hostKeySha256: server.hostKey.fingerprint,
-      version: [server.host, server.port, server.username, server.sshKeyId.toString(), server.hostKey.fingerprint].join('|'),
+      version: [host, server.port, server.username, server.sshKeyId.toString(), server.hostKey.fingerprint].join('|'),
       useSudo: server.useSudo,
     };
+  }
+
+  /**
+   * Checks Dev Pulse can sign in at `host` (default: how it reaches the
+   * Server now) on a new connection of its own, never a pooled one, so the
+   * answer reflects the network as it is right now. Same pinned host key.
+   */
+  async probe(server: ServerLike, host?: string, timeoutMs = 15_000): Promise<{ ok: boolean; error: string | null }> {
+    try {
+      const base = await this.target(server);
+      const target = { ...base, host: host ?? base.host, id: `${base.id}#probe-${randomBytes(6).toString('hex')}` };
+      target.version = `${target.host}|${base.version}`;
+      // A dead address can stall the TCP connect itself: bound the whole test
+      let timer: NodeJS.Timeout | undefined;
+      const deadline = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), timeoutMs); });
+      const r = await Promise.race([this.ssh.exec(target, 'true', { timeoutMs }).catch((err: Error) => err), deadline]).finally(() => clearTimeout(timer));
+      if (r === null) return { ok: false, error: `No answer within ${Math.round(timeoutMs / 1000)} seconds` };
+      if (r instanceof Error) return { ok: false, error: r.message };
+      if (r.code === 0) return { ok: true, error: null };
+      return { ok: false, error: r.timedOut ? 'Timed out' : (r.stderr || r.stdout).trim().split('\n')[0] || `exit ${r.code}` };
+    } catch (err) {
+      return { ok: false, error: (err as Error).message };
+    }
+  }
+
+  /** Switches how Dev Pulse reaches the Server. The caller has tested the new path with probe(). */
+  async setManagementPath(id: string | Types.ObjectId, privateHost: string | null) {
+    await this.model.updateOne({ _id: id }, { $set: privateHost ? { managePrivately: true, privateHost } : { managePrivately: false } }).exec();
   }
 
   /** Runs one command on a Server. */

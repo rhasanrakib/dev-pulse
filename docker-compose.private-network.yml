@@ -1,0 +1,36 @@
+# Puts Dev Pulse itself on the private network (ADR 0011), so it can manage
+# Servers over WireGuard. Use with the main file:
+#   docker compose -f docker-compose.yml -f docker-compose.private-network.yml up -d
+# Then open Private network → "Connect Dev Pulse".
+#
+# Dev Pulse shares the `wg` container's network, so the published port moves
+# to `wg`. The platform's private key stays in the `wg-key` volume, which only
+# `wg` mounts; Dev Pulse sees just the public key and status in `wg-shared`.
+name: devrelay
+
+services:
+  wg:
+    build: ./docker/wireguard
+    image: devrelay-wg:latest
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    volumes:
+      - wg-key:/etc/wireguard
+      - wg-shared:/run/devpulse-wg
+    ports:
+      - '127.0.0.1:${HOST_PORT:-3000}:${DOCKER_PORT:-3000}'
+
+  devrelay:
+    network_mode: service:wg
+    ports: !reset []
+    depends_on:
+      - wg
+    volumes:
+      - wg-shared:/run/devpulse-wg
+    environment:
+      WG_SHARED_DIR: /run/devpulse-wg
+
+volumes:
+  wg-key:
+  wg-shared:

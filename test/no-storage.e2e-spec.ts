@@ -30,6 +30,7 @@ import {
 const ALLOWED_COLLECTIONS = [
   'admin_users',
   'app_settings',
+  'audit_events',
   'certificates',
   'cloudflare_tokens',
   'deployments',
@@ -42,6 +43,10 @@ const ALLOWED_COLLECTIONS = [
   'projects',
   'servers',
   'ssh_keys',
+  'wireguard_firewalls',
+  'wireguard_hubs',
+  'wireguard_networks',
+  'wireguard_peers',
 ];
 const SLUG = 'e2e-no-storage';
 const PREFIX = 'E2E NoStorage ';

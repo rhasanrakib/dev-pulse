@@ -23,6 +23,8 @@ import { NginxModule } from './nginx/nginx.module';
 import { DnsModule } from './dns/dns.module';
 import { UsersModule } from './users/users.module';
 import { TerminalModule } from './terminal/terminal.module';
+import { AuditModule } from './audit/audit.module';
+import { WireguardModule } from './wireguard/wireguard.module';
 
 @Module({
   imports: [
@@ -55,6 +57,8 @@ import { TerminalModule } from './terminal/terminal.module';
     DnsModule,
     UsersModule,
     TerminalModule,
+    AuditModule,
+    WireguardModule,
   ],
 })
 export class AppModule {}

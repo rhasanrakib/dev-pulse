@@ -200,6 +200,11 @@ export class AppConfigService {
     return this.env.CERTBOT_EMAIL?.trim() || null;
   }
 
+  /** Folder shared with the WireGuard sidecar, or null when there is none (ADR 0011). */
+  get wgSharedDir(): string | null {
+    return this.env.WG_SHARED_DIR?.trim() || null;
+  }
+
   /**
    * Cloudflare API base URL, without a trailing slash. Tokens are sent to
    * it, so anything but https is refused unless it is this machine (tests).

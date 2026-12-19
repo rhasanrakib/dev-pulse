@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/shell-start') %>
+
+  <header class="page-header">
+    <div>
+      <ol class="crumbs"><li><a href="/private-network"><%= network.name %></a></li><li aria-current="page">Preview</li></ol>
+      <div class="page-title">
+        <h1><%= record.kind === 'peer' ? 'Put ' + (server ? server.name : 'this server') + ' on the network' : 'Make ' + (server ? server.name : 'this server') + ' the hub' %></h1>
+      </div>
+      <p class="page-meta"><span class="mono"><%= server ? server.host : '' %></span><span>Read <%= new Date(record.createdAt).toLocaleString() %></span></p>
+    </div>
+  </header>
+
+  <div class="stack">
+    <% if (!plan.ok) { %>
+      <section class="panel" id="plan-problems">
+        <div class="panel-head"><h2><%= record.kind === 'peer' ? "Can't join the network yet" : "Can't turn on the hub here yet" %></h2></div>
+        <div class="panel-body stack">
+          <% plan.problems.forEach(function(p) { %>
+            <div class="callout is-error">
+              <%- include('../../partials/icon', { name: 'error' }) %>
+              <div class="callout-body"><%= p %></div>
+            </div>
+          <% }); %>
+          <p class="sm text-2">Nothing was changed on the server.</p>
+        </div>
+      </section>
+    <% } %>
+
+    <section class="panel" id="plan-steps">
+      <div class="panel-head"><h2><%= plan.ok ? 'What will change' : 'What would change' %></h2></div>
+      <div class="panel-body stack">
+        <ol class="steps sm">
+          <% plan.steps.forEach(function(s) { %><li><%= s %></li><% }); %>
+        </ol>
+        <p class="sm text-2">SSH, other firewall rules and running containers are not touched. Every file is backed up with a timestamp in /var/backups/devpulse-wireguard before it changes.</p>
+      </div>
+      <% if (plan.ok) { %>
+        <div class="form-actions panel-body">
+          <a href="/private-network" class="btn btn-ghost">Cancel</a>
+          <form action="/private-network/hub/enable" method="POST" class="inline-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="planId" value="<%= record.id %>">
+            <button type="submit" class="btn btn-primary" id="confirm-enable"><%- include('../../partials/icon', { name: 'shield', size: 14 }) %><%= record.kind === 'peer' ? 'Join the network' : 'Turn on the hub' %></button>
+          </form>
+        </div>
+      <% } else { %>
+        <div class="form-actions panel-body">
+          <a href="/private-network" class="btn">Back</a>
+        </div>
+      <% } %>
+    </section>
+  </div>
+
+  <%- include('../../partials/shell-end') %>
+</body>
+</html>

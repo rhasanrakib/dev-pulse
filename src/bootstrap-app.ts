@@ -94,6 +94,8 @@ export function configureApp(app: NestExpressApplication): void {
   app.useStaticAssets(path.join(process.cwd(), 'node_modules/@xterm/xterm/lib'), { prefix: '/vendor/xterm/' });
   app.useStaticAssets(path.join(process.cwd(), 'node_modules/@xterm/xterm/css'), { prefix: '/vendor/xterm/' });
   app.useStaticAssets(path.join(process.cwd(), 'node_modules/@xterm/addon-fit/lib'), { prefix: '/vendor/xterm-fit/' });
+  // QR codes for device configs, drawn in the browser so the private key never leaves it
+  app.useStaticAssets(path.join(process.cwd(), 'node_modules/qrcode-generator'), { prefix: '/vendor/qrcode/', index: false });
   app.setBaseViewsDir(path.join(process.cwd(), 'src/views'));
   app.setViewEngine('ejs');
 

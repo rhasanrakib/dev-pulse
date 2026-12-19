@@ -87,6 +87,18 @@ export class Server {
   @Prop({ type: Object, default: null })
   nginxScan!: NginxScanInfo | null;
 
+  /**
+   * Dev Pulse reaches this Server over the private network (ADR 0011):
+   * SSH goes to `privateHost` instead of `host`. Set only after a test
+   * connection over WireGuard worked.
+   */
+  @Prop({ default: false })
+  managePrivately!: boolean;
+
+  /** The Server's address on the private network, e.g. 10.8.0.5. */
+  @Prop({ type: String, default: null })
+  privateHost!: string | null;
+
   createdAt!: Date;
   updatedAt!: Date;
 }

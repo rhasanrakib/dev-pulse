@@ -598,6 +598,17 @@ a.tag:hover { text-decoration: none; border-color: var(--border-strong); color: 
 #records-table td.r { white-space: nowrap; }
 .steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
 
+/* Private network ------------------------------------------------------- */
+fieldset.field { border: 0; padding: 0; margin: 0; }
+fieldset.field > .check { padding-left: 0; padding-right: 0; align-items: flex-start; }
+fieldset.field > .check:hover { background: none; }
+fieldset.field > .check input { margin-top: 2px; }
+.device-config { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
+.device-qr { width: 220px; aspect-ratio: 1; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; }
+.device-qr svg { display: block; width: 100%; height: 100%; }
+.device-config-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font-size: var(--fs-xs); }
+.peer-revoked td { color: var(--text-3); }
+
 /* Nginx ----------------------------------------------------------------- */
 .filters-bare { padding: 0 0 16px; border-bottom: 0; }
 .check-bare { padding: 0; }
@@ -710,6 +721,10 @@ a.who:hover, a.who[aria-current="page"] { background: var(--surface-sunken); tex
   .matrix th:first-child, .matrix td:first-child { min-width: 136px; }
   .matrix thead th.integration-col { min-width: 112px; }
   .matrix th, .matrix td { padding: 8px 10px; }
+}
+@media (max-width: 720px) {
+  .device-config { grid-template-columns: minmax(0, 1fr); }
+  .device-qr { width: min(260px, 100%); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
