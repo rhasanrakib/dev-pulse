@@ -9,7 +9,7 @@ import { Area } from '../../common/decorators/area.decorator';
 import { errorText, pageLocals, redirectWithSession, session, setFlash } from '../../common/methods/admin-page';
 import { accessSummary } from '../../common/methods/access';
 import { ROLE_LABELS } from '../../common/constants/access.constants';
-import { newPasswordProblem } from '../../common/methods/password-policy';
+import { newPasswordIssue } from '../../common/methods/password-policy';
 import { PASSWORD_MIN } from '../../common/constants/password-policy.constants';
 import type { CurrentUser } from '../admin-auth/interfaces/admin-user.interface';
 import { UsersService } from './services/users.service';
@@ -152,15 +152,20 @@ export class AccountController {
   @Post('password')
   async password(@Req() req: Request, @Res() res: Response, @Body() body: Record<string, string>) {
     const me = current(req);
-    const problem = newPasswordProblem(body.newPassword, body.confirmPassword, me.email);
-    if (problem || !body.currentPassword) {
-      setFlash(req, { error: problem ?? 'Enter your current password' });
-      return redirectWithSession(req, res, '/account');
+    // `field` puts the message under the input it is about (account.ejs)
+    if (!body.currentPassword) {
+      setFlash(req, { error: 'Enter your current password', field: 'currentPassword' });
+      return redirectWithSession(req, res, '/account#account-password');
+    }
+    const problem = newPasswordIssue(body.newPassword, body.confirmPassword, me.email);
+    if (problem) {
+      setFlash(req, { error: problem.message, field: problem.field === 'confirm' ? 'confirmPassword' : 'newPassword' });
+      return redirectWithSession(req, res, '/account#account-password');
     }
     const version = await this.auth.changePassword(me.id, body.currentPassword, body.newPassword);
     if (version === null) {
-      setFlash(req, { error: 'Your current password is wrong' });
-      return redirectWithSession(req, res, '/account');
+      setFlash(req, { error: 'Your current password is wrong', field: 'currentPassword' });
+      return redirectWithSession(req, res, '/account#account-password');
     }
     // This session stays signed in; every other one is signed out
     session(req).adminUser = { ...session(req).adminUser, v: version };

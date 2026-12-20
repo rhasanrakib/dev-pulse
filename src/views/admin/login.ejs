@@ -28,10 +28,7 @@
               <input type="text" inputmode="email" autocapitalize="off" spellcheck="false" class="input" id="email" name="email" value="<%= locals.email || '' %>" required <%= locals.email ? '' : 'autofocus' %> autocomplete="username" maxlength="254">
             </div>
 
-            <div class="field">
-              <div class="label-row"><label for="password" class="label">Password</label><a class="link xs" href="/forgot-password">Forgot password?</a></div>
-              <input type="password" class="input" id="password" name="password" required <%= locals.email ? 'autofocus' : '' %> autocomplete="current-password" maxlength="1024">
-            </div>
+            <%- include('../partials/password-input', { id: 'password', name: 'password', label: 'Password', autocomplete: 'current-password', maxlength: 1024, autofocus: !!locals.email, labelExtra: '<a class="link xs" href="/forgot-password">Forgot password?</a>', flash: locals.flash }) %>
 
             <button type="submit" class="btn btn-primary btn-block">Sign in</button>
           </form>

@@ -1,10 +1,12 @@
-<% if (locals.flash && (flash.error || flash.warning || flash.success || flash.apiKey || flash.link)) { %>
+<%# An error with a `field` is shown under that input instead (partials/password-input) %>
+<% var pageError = locals.flash && !flash.field ? flash.error : null; %>
+<% if (locals.flash && (pageError || flash.warning || flash.success || flash.apiKey || flash.link)) { %>
   <div class="flashes">
     <% [
          ['error', 'is-error', 'error', 'alert'],
          ['warning', 'is-warn', 'warning', 'alert'],
          ['success', 'is-live', 'check', 'status'],
-       ].forEach(function(kind) { if (flash[kind[0]]) { %>
+       ].forEach(function(kind) { if (kind[0] === 'error' ? pageError : flash[kind[0]]) { %>
       <div class="callout <%= kind[1] %>" role="<%= kind[3] %>" data-dismissible>
         <%- include('icon', { name: kind[2] }) %>
         <div class="callout-body"><%= flash[kind[0]] %></div>

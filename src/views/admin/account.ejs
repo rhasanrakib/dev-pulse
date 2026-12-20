@@ -25,10 +25,7 @@
               <label for="new-email" class="label">Email<span class="req" aria-hidden="true">*</span></label>
               <input type="email" class="input" id="new-email" name="email" required maxlength="254" autocomplete="email" autofocus>
             </div>
-            <div class="field">
-              <label for="email-password" class="label">Current password<span class="req" aria-hidden="true">*</span></label>
-              <input type="password" class="input" id="email-password" name="currentPassword" required autocomplete="current-password">
-            </div>
+            <%- include('../partials/password-input', { id: 'email-password', name: 'currentPassword', label: 'Current password', autocomplete: 'current-password', reqMark: true, flash: locals.flash }) %>
           </div>
           <div><button type="submit" class="btn btn-primary">Save email</button></div>
         </div>
@@ -51,20 +48,10 @@
         <div class="panel-head"><h2>Password</h2></div>
         <div class="panel-body form">
           <input type="email" name="username" value="<%= user.email %>" autocomplete="username" hidden>
-          <div class="field">
-            <label for="currentPassword" class="label">Current password</label>
-            <input type="password" class="input" id="currentPassword" name="currentPassword" autocomplete="current-password" required>
-          </div>
+          <%- include('../partials/password-input', { id: 'currentPassword', name: 'currentPassword', label: 'Current password', autocomplete: 'current-password', flash: locals.flash }) %>
           <div class="field-row">
-            <div class="field">
-              <label for="newPassword" class="label">New password</label>
-              <input type="password" class="input" id="newPassword" name="newPassword" minlength="<%= passwordMin %>" maxlength="128" autocomplete="new-password" required>
-              <span class="help">At least <%= passwordMin %> characters. A few unrelated words work well.</span>
-            </div>
-            <div class="field">
-              <label for="confirmPassword" class="label">Confirm new password</label>
-              <input type="password" class="input" id="confirmPassword" name="confirmPassword" minlength="<%= passwordMin %>" maxlength="128" autocomplete="new-password" required>
-            </div>
+            <%- include('../partials/password-input', { id: 'newPassword', name: 'newPassword', label: 'New password', autocomplete: 'new-password', minlength: passwordMin, maxlength: 128, help: 'At least ' + passwordMin + ' characters. A few unrelated words work well.', newPassword: 'new', flash: locals.flash }) %>
+            <%- include('../partials/password-input', { id: 'confirmPassword', name: 'confirmPassword', label: 'Confirm new password', autocomplete: 'new-password', minlength: passwordMin, maxlength: 128, newPassword: 'confirm', flash: locals.flash }) %>
           </div>
           <p class="help">Changing it signs you out everywhere else.</p>
           <div><button type="submit" class="btn btn-primary">Change password</button></div>
@@ -80,10 +67,7 @@
               <label for="change-email" class="label">New email</label>
               <input type="email" class="input" id="change-email" name="email" required maxlength="254" autocomplete="email" placeholder="<%= user.email %>">
             </div>
-            <div class="field">
-              <label for="change-email-password" class="label">Current password</label>
-              <input type="password" class="input" id="change-email-password" name="currentPassword" required autocomplete="current-password">
-            </div>
+            <%- include('../partials/password-input', { id: 'change-email-password', name: 'currentPassword', label: 'Current password', labelHint: 'to change your email', autocomplete: 'current-password', flash: locals.flash }) %>
           </div>
           <div><button type="submit" class="btn">Change email</button></div>
         </div>
@@ -100,10 +84,7 @@
           <form method="POST" class="form" id="authenticator-confirm">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="field-row">
-              <div class="field">
-                <label for="auth-password" class="label">Current password</label>
-                <input type="password" class="input" id="auth-password" name="currentPassword" required autocomplete="current-password">
-              </div>
+              <%- include('../partials/password-input', { id: 'auth-password', name: 'currentPassword', label: 'Current password', labelHint: 'to change your authenticator', autocomplete: 'current-password', flash: locals.flash }) %>
               <div class="field">
                 <label for="auth-code" class="label">Code from your app</label>
                 <input type="text" class="input mono" id="auth-code" name="code" required autocomplete="one-time-code" inputmode="numeric" maxlength="16">

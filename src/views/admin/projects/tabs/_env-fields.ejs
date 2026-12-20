@@ -17,11 +17,12 @@
       <%- include('../../../partials/icon', { name: 'lock', size: 16 }) %>
       <div class="callout-body">
         <p class="sm">The values are hidden. Type your password to load them for editing; who opened them, and when, is logged.</p>
+        <label for="<%= prefix %>-unlock" class="label">Your password</label>
         <div class="row env-unlock-row">
-          <input type="password" class="input" aria-label="Your password" autocomplete="current-password" data-env-unlock-password>
+          <input type="password" class="input" id="<%= prefix %>-unlock" autocomplete="current-password" aria-describedby="<%= prefix %>-unlock-error" data-env-unlock-password>
           <button type="button" class="btn btn-sm" data-env-unlock-submit>Edit values</button>
         </div>
-        <p class="sm text-error" role="alert" data-env-unlock-error hidden></p>
+        <p class="field-error" id="<%= prefix %>-unlock-error" role="alert" data-env-unlock-error hidden><%- include('../../../partials/icon', { name: 'error', size: 14 }) %><span data-field-error-text></span></p>
         <p class="help">Only changing the name or where the file is used? Save without opening the values.</p>
       </div>
     </div>
@@ -48,7 +49,7 @@
       </tr>
     </template>
   </div>
-  <p class="sm text-error" role="alert" data-env-error hidden></p>
+  <p class="field-error" role="alert" data-env-error hidden><%- include('../../../partials/icon', { name: 'error', size: 14 }) %><span data-field-error-text></span></p>
 </div>
 <label class="check"><input type="checkbox" name="runtime" value="on" <%= !f || f.runtime ? 'checked' : '' %>><span>Use at runtime</span></label>
 <div class="field">

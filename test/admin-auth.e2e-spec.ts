@@ -248,6 +248,17 @@ describe('Admin Authentication & Session (e2e)', () => {
     expect(lastRes.text).toContain('Too many sign-in attempts');
   });
 
+  it('serves the favicon and links it from every page head', async () => {
+    const login = await request(app.getHttpServer()).get('/login');
+    expect(login.text).toContain('<link rel="icon" href="/favicon.svg" type="image/svg+xml">');
+    expect(login.text).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png">');
+    for (const [file, type] of [['/favicon.ico', 'image/'], ['/favicon.svg', 'image/svg+xml'], ['/apple-touch-icon.png', 'image/png']]) {
+      const res = await request(app.getHttpServer()).get(file);
+      expect([file, res.status]).toEqual([file, 200]);
+      expect(res.headers['content-type']).toContain(type);
+    }
+  });
+
   describe('with TWO_FACTOR_ENABLED=false', () => {
     // An own property shadows the class getter; deleting it turns 2FA back on
     const turnOn = () => delete (configService as any).twoFactorEnabled;

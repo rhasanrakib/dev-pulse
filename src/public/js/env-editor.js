@@ -140,9 +140,14 @@
       label.appendChild(req);
     }
 
+    // Writes into the error's text span, keeping its icon
+    function say(box, message) {
+      box.querySelector('[data-field-error-text]').textContent = message || '';
+      box.hidden = !message;
+    }
+
     function showError(message) {
-      error.textContent = message || '';
-      error.hidden = !message;
+      say(error, message);
     }
 
     function sync() {
@@ -256,6 +261,10 @@
       views.hidden = true;
       unlock.hidden = false;
       showError('');
+      var pw = unlock.querySelector('[data-env-unlock-password]');
+      pw.value = '';
+      pw.removeAttribute('aria-invalid');
+      say(unlock.querySelector('[data-env-unlock-error]'), '');
     }
 
     function open(content) {
@@ -318,9 +327,15 @@
     var csrf = form.querySelector('input[name="_csrf"]');
 
     function load() {
-      if (!password.value) { password.focus(); return; }
+      if (!password.value) {
+        say(unlockError, 'Type your password to load the values.');
+        password.setAttribute('aria-invalid', 'true');
+        password.focus();
+        return;
+      }
       submit.disabled = true;
-      unlockError.hidden = true;
+      say(unlockError, '');
+      password.removeAttribute('aria-invalid');
       var body = new URLSearchParams();
       body.set('_csrf', csrf ? csrf.value : '');
       body.set('password', password.value);
@@ -340,8 +355,8 @@
           open(data.content);
         });
       }).catch(function (e) {
-        unlockError.textContent = e.message;
-        unlockError.hidden = false;
+        say(unlockError, e.message);
+        password.setAttribute('aria-invalid', 'true');
         password.select();
       }).then(function () {
         submit.disabled = false;
@@ -349,6 +364,11 @@
     }
 
     submit.addEventListener('click', load);
+    password.addEventListener('input', function () {
+      if (password.getAttribute('aria-invalid') !== 'true') return;
+      password.removeAttribute('aria-invalid');
+      say(unlockError, '');
+    });
     password.addEventListener('keydown', function (event) {
       if (event.key === 'Enter') {
         event.preventDefault(); // not the Save button

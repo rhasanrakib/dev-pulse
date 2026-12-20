@@ -6,7 +6,7 @@ import type { PendingSignIn } from '../../common/interfaces/admin-auth.interface
 import { AdminRateLimiterService } from '../admin-auth/services/admin-rate-limiter.service';
 import { errorText, session } from '../../common/methods/admin-page';
 import { normalizeEmail } from '../../common/methods/auth-token';
-import { newPasswordProblem } from '../../common/methods/password-policy';
+import { newPasswordIssue } from '../../common/methods/password-policy';
 import { PASSWORD_MIN } from '../../common/constants/password-policy.constants';
 import { UsersService } from './services/users.service';
 import { RESET_MINUTES } from '../../common/constants/users.constants';
@@ -78,7 +78,7 @@ export class PublicAuthController {
     }
     const user = await this.users.findInvite(body.token);
     if (!user) return res.redirect(303, `/invite/expired`);
-    const problem = newPasswordProblem(body.password, body.confirmPassword, user.email);
+    const problem = newPasswordIssue(body.password, body.confirmPassword, user.email);
     if (problem) {
       return this.page(req, res, 'auth/invite', 200, {
         title: 'Join Dev Pulse',
@@ -86,7 +86,7 @@ export class PublicAuthController {
         email: user.email,
         name: typeof body.name === 'string' ? body.name : '',
         invitedBy: user.invite?.invitedBy ?? null,
-        flash: { error: problem },
+        flash: { error: problem.message, field: problem.field === 'confirm' ? 'confirmPassword' : 'password' },
       });
     }
     try {
@@ -183,13 +183,13 @@ export class PublicAuthController {
     }
     const user = await this.users.findReset(body.token);
     if (!user) return res.redirect(303, '/reset-password/expired');
-    const problem = newPasswordProblem(body.password, body.confirmPassword, user.email);
+    const problem = newPasswordIssue(body.password, body.confirmPassword, user.email);
     if (problem) {
       return this.page(req, res, 'auth/reset', 200, {
         title: 'Choose a new password — Dev Pulse',
         token: body.token,
         email: user.email,
-        flash: { error: problem },
+        flash: { error: problem.message, field: problem.field === 'confirm' ? 'confirmPassword' : 'password' },
       });
     }
     try {

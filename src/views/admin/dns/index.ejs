@@ -94,11 +94,7 @@
             <label for="token-name" class="label">Name<span class="req" aria-hidden="true">*</span></label>
             <input type="text" class="input" id="token-name" name="name" value="<%= draftName %>" placeholder="e.g. Jatri zones" required maxlength="64">
           </div>
-          <div class="field">
-            <label for="token-secret" class="label">API token<span class="req" aria-hidden="true">*</span></label>
-            <input type="password" class="input mono" id="token-secret" name="token" required maxlength="200" autocomplete="off" spellcheck="false">
-            <span class="help">Checked with Cloudflare, then stored encrypted. It is never shown again.</span>
-          </div>
+          <%- include('../../partials/password-input', { id: 'token-secret', name: 'token', label: 'API token', autocomplete: 'off', reqMark: true, maxlength: 200, extraClass: 'mono', secret: true, help: 'Checked with Cloudflare, then stored encrypted. It is never shown again.' }) %>
           <div><button type="submit" class="btn btn-primary"><%- include('../../partials/icon', { name: 'plus', size: 14 }) %>Add token</button></div>
         </div>
       </form>

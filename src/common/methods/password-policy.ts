@@ -21,9 +21,23 @@ export function passwordProblem(password: string, email?: string | null): string
   return null;
 }
 
+/**
+ * Problem with a new password and its confirmation, or null, with the field
+ * it belongs to so the form can show it there.
+ */
+export function newPasswordIssue(
+  password: unknown,
+  confirm: unknown,
+  email?: string | null,
+): { field: 'password' | 'confirm'; message: string } | null {
+  if (typeof password !== 'string' || !password) return { field: 'password', message: 'Enter a new password' };
+  const weak = passwordProblem(password, email);
+  if (weak) return { field: 'password', message: weak };
+  if (password !== confirm) return { field: 'confirm', message: "The passwords don't match" };
+  return null;
+}
+
 /** Problem with a new password and its confirmation, or null. */
 export function newPasswordProblem(password: unknown, confirm: unknown, email?: string | null): string | null {
-  if (typeof password !== 'string' || !password) return 'Enter a new password';
-  if (password !== confirm) return "The passwords don't match";
-  return passwordProblem(password, email);
+  return newPasswordIssue(password, confirm, email)?.message ?? null;
 }

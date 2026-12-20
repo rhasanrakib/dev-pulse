@@ -3,3 +3,6 @@
 // in their own .env are pinned here, so the suite tests the same app for
 // everyone (tests of the other setting override it themselves).
 process.env.TWO_FACTOR_ENABLED = 'true';
+// Provider and webhook tests deliver to mock servers on 127.0.0.1, which only
+// this setting allows (never in production; Jest runs with NODE_ENV=test).
+process.env.ALLOW_CUSTOM_WEBHOOK_HOSTS = 'true';

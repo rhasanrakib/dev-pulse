@@ -161,7 +161,22 @@ describe('Settings & Config Cache (E2E)', () => {
     const tooShort = await agent.post('/account/password').type('form')
       .send({ currentPassword: initialPassword, newPassword: 'short', confirmPassword: 'short', _csrf: csrf });
     expect(tooShort.status).toBe(302);
-    expect((await agent.get('/account')).text).toContain('Use at least 12 characters');
+    // The message sits under the field it is about, which is marked invalid and focused
+    let page = (await agent.get('/account')).text;
+    expect(page).toMatch(/<p class="field-error" id="newPassword-error">[\s\S]*?Use at least 12 characters/);
+    expect(page).toMatch(/id="newPassword"[^>]*aria-describedby="newPassword-help newPassword-error"[^>]*aria-invalid="true"[^>]*autofocus/);
+    expect(page).not.toContain('class="callout is-error"');
+
+    const mismatch = await agent.post('/account/password').type('form')
+      .send({ currentPassword: initialPassword, newPassword: 'brand new password for e2e', confirmPassword: 'something else entirely', _csrf: csrf });
+    expect(mismatch.status).toBe(302);
+    page = (await agent.get('/account')).text;
+    expect(page).toMatch(/<p class="field-error" id="confirmPassword-error">[\s\S]*?The passwords don&#39;t match/);
+
+    const wrongCurrent = await agent.post('/account/password').type('form')
+      .send({ currentPassword: 'not my password at all', newPassword: 'brand new password for e2e', confirmPassword: 'brand new password for e2e', _csrf: csrf });
+    expect(wrongCurrent.status).toBe(302);
+    expect((await agent.get('/account')).text).toMatch(/<p class="field-error" id="currentPassword-error">[\s\S]*?Your current password is wrong/);
 
     const newPassword = 'brand new password for e2e';
     const changeRes = await agent.post('/account/password').type('form')

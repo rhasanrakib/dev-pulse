@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { newPasswordProblem, passwordProblem } from './password-policy';
+import { newPasswordIssue, newPasswordProblem, passwordProblem } from './password-policy';
 
 describe('password policy', () => {
   it('needs 12 to 128 characters', () => {
@@ -22,5 +22,14 @@ describe('password policy', () => {
     expect(newPasswordProblem('', '')).toMatch(/Enter/);
     expect(newPasswordProblem('correct horse battery', 'correct horse')).toMatch(/match/);
     expect(newPasswordProblem('correct horse battery', 'correct horse battery')).toBeNull();
+  });
+
+  it('says which field a problem belongs to', () => {
+    expect(newPasswordIssue('', '')).toEqual({ field: 'password', message: 'Enter a new password' });
+    expect(newPasswordIssue('short', 'short')?.field).toBe('password');
+    // A weak password is reported on the password, even when the repeat differs too
+    expect(newPasswordIssue('Password1234', 'other')).toEqual({ field: 'password', message: 'That password is too easy to guess' });
+    expect(newPasswordIssue('correct horse battery', 'correct horse')).toEqual({ field: 'confirm', message: "The passwords don't match" });
+    expect(newPasswordIssue('correct horse battery', 'correct horse battery')).toBeNull();
   });
 });

@@ -27,15 +27,8 @@
               <label for="name" class="label">Your name</label>
               <input type="text" class="input" id="name" name="name" value="<%= name %>" maxlength="80" autocomplete="name">
             </div>
-            <div class="field">
-              <label for="password" class="label">New password</label>
-              <input type="password" class="input" id="password" name="password" required minlength="<%= passwordMin %>" maxlength="128" autocomplete="new-password">
-              <span class="help">At least <%= passwordMin %> characters. A few unrelated words work well.</span>
-            </div>
-            <div class="field">
-              <label for="confirmPassword" class="label">Confirm password</label>
-              <input type="password" class="input" id="confirmPassword" name="confirmPassword" required minlength="<%= passwordMin %>" maxlength="128" autocomplete="new-password">
-            </div>
+            <%- include('../partials/password-input', { id: 'password', name: 'password', label: 'New password', autocomplete: 'new-password', minlength: passwordMin, maxlength: 128, help: 'At least ' + passwordMin + ' characters. A few unrelated words work well.', newPassword: 'new', flash: locals.flash }) %>
+            <%- include('../partials/password-input', { id: 'confirmPassword', name: 'confirmPassword', label: 'Confirm password', autocomplete: 'new-password', minlength: passwordMin, maxlength: 128, newPassword: 'confirm', flash: locals.flash }) %>
             <button type="submit" class="btn btn-primary btn-block">Accept and sign in</button>
           </form>
         </div>

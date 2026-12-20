@@ -42,11 +42,7 @@
         <label for="smtpUsername" class="label">Username<span class="opt">optional</span></label>
         <input type="text" class="input" id="smtpUsername" name="smtpUsername" autocomplete="off" placeholder="apikey" value="<%= cfg.username || '' %>">
       </div>
-      <div class="field">
-        <label for="smtpPassword" class="label">Password<span class="opt">optional</span></label>
-        <input type="password" class="input" id="smtpPassword" name="smtpPassword" autocomplete="new-password" placeholder="<%= isEdit ? keep : '' %>">
-        <% if (isEdit) { %><span class="help">Encrypted. Never displayed; enter a new one only to replace it.</span><% } %>
-      </div>
+      <%- include('../../partials/password-input', { id: 'smtpPassword', name: 'smtpPassword', label: 'Password', autocomplete: 'off', optional: true, secret: true, placeholder: isEdit ? keep : '', help: isEdit ? 'Encrypted. Never displayed; enter a new one only to replace it.' : null }) %>
     </div>
     <div class="field-row">
       <div class="field">

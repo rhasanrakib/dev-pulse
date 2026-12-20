@@ -74,6 +74,8 @@
 
     function show() {
       if (!password.value) {
+        error.textContent = 'Type your password to show the values.';
+        error.hidden = false;
         password.focus();
         return;
       }
