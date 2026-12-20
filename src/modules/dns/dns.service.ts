@@ -62,7 +62,7 @@ export class DnsService {
   }
 
   private secret(token: CloudflareTokenType): string {
-    return decryptSecret(token.tokenEncrypted, this.config.encryptionKey);
+    return decryptSecret(token.tokenEncrypted, this.config.encryptionKey, `the Cloudflare token "${token.name}"`);
   }
 
   private async recordCheck(id: Types.ObjectId, ok: boolean, error: string | null, zones: number) {

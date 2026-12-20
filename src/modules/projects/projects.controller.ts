@@ -26,6 +26,7 @@ import {
 import { groupNotificationTypes } from '../../common/methods/notification-type-key';
 import { Area } from '../../common/decorators/area.decorator';
 import { allows } from '../../common/methods/access';
+import { SecretDecryptError } from '../../common/methods/crypto.util';
 import type { CurrentUser } from '../admin-auth/interfaces/admin-user.interface';
 import { ProjectAppsService } from './project-apps.service';
 import { ProjectTagsService } from './project-tags.service';
@@ -277,7 +278,13 @@ export class ProjectsController {
   @Post(':id/api-key')
   async revealKey(@Param('id') id: string, @Res() res: Response) {
     res.set('Cache-Control', 'no-store');
-    const result = await this.projectsService.revealApiKey(id).catch(() => null);
+    let result: Awaited<ReturnType<ProjectsService['revealApiKey']>> | null;
+    try {
+      result = await this.projectsService.revealApiKey(id);
+    } catch (err) {
+      if (err instanceof SecretDecryptError) return res.status(409).json({ message: err.message });
+      result = null;
+    }
     if (!result) return res.status(404).json({ message: 'Project not found.' });
     if (!result.apiKey) {
       return res.status(409).json({

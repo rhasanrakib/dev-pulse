@@ -200,9 +200,11 @@ export class IntegrationsService implements OnApplicationBootstrap {
 
   /** Secrets of an Email / SMS Integration (JSON inside the ciphertext). */
   decryptMessagingCredentials<T = SmtpCredentials | SmsGatewayCredentials>(
-    integration: { credentialsEncrypted: string },
+    integration: { credentialsEncrypted: string; name?: string },
   ): T {
-    return JSON.parse(decryptSecret(integration.credentialsEncrypted, this.config.encryptionKey)) as T;
+    return JSON.parse(
+      decryptSecret(integration.credentialsEncrypted, this.config.encryptionKey, integrationLabel(integration.name)),
+    ) as T;
   }
 
   private encryptJson(value: unknown): string {
@@ -434,13 +436,12 @@ export class IntegrationsService implements OnApplicationBootstrap {
   }
 
   decryptWebhookUrl(
-    integration: { credentialsEncrypted: string } | string,
+    integration: { credentialsEncrypted: string; name?: string } | string,
   ): string {
-    const enc =
-      typeof integration === 'string'
-        ? integration
-        : integration.credentialsEncrypted;
-    return decryptSecret(enc, this.config.encryptionKey);
+    if (typeof integration === 'string') {
+      return decryptSecret(integration, this.config.encryptionKey, integrationLabel());
+    }
+    return decryptSecret(integration.credentialsEncrypted, this.config.encryptionKey, integrationLabel(integration.name));
   }
 
   getDecryptedWebhookUrl(
@@ -639,4 +640,9 @@ export class IntegrationsService implements OnApplicationBootstrap {
     ]);
     return true;
   }
+}
+
+/** Names an Integration's credentials in a decrypt error. */
+function integrationLabel(name?: string): string {
+  return name ? `the credentials of Integration "${name}"` : 'the credentials of an Integration';
 }

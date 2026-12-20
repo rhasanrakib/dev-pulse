@@ -19,6 +19,7 @@ import { deployDirCommand, deployDirFix } from '../../common/methods/deploy-dir'
 import { envValues, LogMasker } from '../../common/methods/log-masker';
 import { isImageTag } from '../../common/methods/deploy-validators';
 import { composeDir, parseReadCompose, planRepoCompose } from '../../common/methods/repo-compose';
+import { SecretDecryptError } from '../../common/methods/crypto.util';
 import { BUILD_COMPOSE_NAME } from '../../common/constants/repo-compose.constants';
 import type { RepoComposePlan } from '../../common/interfaces/repo-compose.interface';
 import { LineBuffer } from './line-buffer';
@@ -115,8 +116,10 @@ export class DeploymentRunner {
         outcome = 'cancelled';
         error = 'Cancelled by an admin';
       } else {
-        error = err instanceof StepError ? err.message : `Unexpected error: ${(err as Error).message}`;
-        if (!(err instanceof StepError)) this.logger.error(`Deployment ${id} crashed: ${(err as Error).stack}`);
+        // A secret that will not decrypt is a setup problem, not a crash: its message says what to fix
+        const known = err instanceof StepError || err instanceof SecretDecryptError;
+        error = known ? (err as Error).message : `Unexpected error: ${(err as Error).message}`;
+        if (!known) this.logger.error(`Deployment ${id} crashed: ${(err as Error).stack}`);
       }
       if (ctx) this.say(ctx, `✗ ${error}`);
     } finally {

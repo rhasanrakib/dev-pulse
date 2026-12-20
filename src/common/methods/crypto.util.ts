@@ -1,8 +1,24 @@
-import crypto from 'node:crypto';
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH_BYTES = 12; // 96-bit recommended IV length for GCM
 const FORMAT_VERSION = 'v1';
+
+/**
+ * A stored secret did not decrypt: it was saved with a different
+ * ENCRYPTION_KEY (e.g. another instance sharing the database), or the stored
+ * value was changed. The message names the secret and is safe to show.
+ */
+export class SecretDecryptError extends Error {
+  constructor(readonly what: string) {
+    super(
+      `Could not decrypt ${what}. It was saved with a different ENCRYPTION_KEY ` +
+        `(another Dev Pulse instance sharing this database?) or the stored value is damaged. ` +
+        `Use the ENCRYPTION_KEY that saved it, or save ${what} again.`,
+    );
+    this.name = 'SecretDecryptError';
+  }
+}
 
 /**
  * Encrypts plaintext into an authenticated envelope:
@@ -16,8 +32,8 @@ export function encryptSecret(plaintext: string, key: Buffer): string {
     throw new Error('Encryption key must be a 32-byte Buffer');
   }
 
-  const iv = crypto.randomBytes(IV_LENGTH_BYTES);
-  const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
+  const iv = randomBytes(IV_LENGTH_BYTES);
+  const cipher = createCipheriv(ALGORITHM, key, iv);
   const ciphertext = Buffer.concat([
     cipher.update(plaintext, 'utf8'),
     cipher.final(),
@@ -34,8 +50,10 @@ export function encryptSecret(plaintext: string, key: Buffer): string {
 
 /**
  * Decrypts a `v1:<iv_base64>:<authTag_base64>:<ciphertext_base64>` envelope.
+ * `what` names the secret in the error when it does not decrypt, e.g.
+ * `the env file ".env" of Project "web"`.
  */
-export function decryptSecret(envelope: string, key: Buffer): string {
+export function decryptSecret(envelope: string, key: Buffer, what = 'a stored secret'): string {
   if (!envelope || typeof envelope !== 'string') {
     throw new Error('Invalid encrypted secret envelope');
   }
@@ -57,13 +75,13 @@ export function decryptSecret(envelope: string, key: Buffer): string {
     throw new Error('Invalid IV or authentication tag length');
   }
 
-  const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
+  const decipher = createDecipheriv(ALGORITHM, key, iv);
   decipher.setAuthTag(authTag);
 
-  const plaintext = Buffer.concat([
-    decipher.update(ciphertext),
-    decipher.final(),
-  ]);
-
-  return plaintext.toString('utf8');
+  try {
+    return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+  } catch {
+    // OpenSSL only says "Unsupported state or unable to authenticate data"
+    throw new SecretDecryptError(what);
+  }
 }

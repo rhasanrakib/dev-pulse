@@ -252,14 +252,14 @@ export class ProjectAppsService {
     const app = await this.getById(projectId);
     const file = isValidObjectId(fileId) ? app.envFiles.find((f) => f._id.toString() === fileId) : null;
     if (!file) throw new NotFoundException('Env file not found');
-    return { name: file.name, content: decryptSecret(file.contentEncrypted, this.config.encryptionKey), projectName: app.name };
+    return { name: file.name, content: decryptSecret(file.contentEncrypted, this.config.encryptionKey, envFileLabel(file.name, app.name)), projectName: app.name };
   }
 
   /** Every env file with its content, for a deployment only. */
   decryptEnvFiles(app: ProjectAppView): DecryptedEnvFile[] {
     return app.envFiles.map((f) => ({
       name: f.name,
-      content: decryptSecret(f.contentEncrypted, this.config.encryptionKey),
+      content: decryptSecret(f.contentEncrypted, this.config.encryptionKey, envFileLabel(f.name, app.name)),
       runtime: f.runtime,
       buildPath: f.buildPath,
     }));
@@ -306,7 +306,9 @@ export class ProjectAppsService {
   }
 
   webhookSecret(app: ProjectAppView): string | null {
-    return app.webhook?.secretEncrypted ? decryptSecret(app.webhook.secretEncrypted, this.config.encryptionKey) : null;
+    return app.webhook?.secretEncrypted
+      ? decryptSecret(app.webhook.secretEncrypted, this.config.encryptionKey, `the webhook secret of Project "${app.name}"`)
+      : null;
   }
 
   /**
@@ -418,4 +420,9 @@ export class ProjectAppsService {
     if (bad) throw new BadRequestException(`"${bad}" is not a valid domain`);
     return domains.slice(0, 20);
   }
+}
+
+/** Names an env file in a decrypt error. */
+function envFileLabel(file: string, project: string): string {
+  return `the env file "${file}" of Project "${project}"`;
 }

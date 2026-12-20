@@ -33,7 +33,7 @@ export class TwoFactorService {
   }
 
   async setupView(secretEncrypted: string, account: string): Promise<AuthenticatorSetupView> {
-    const secret = decryptSecret(secretEncrypted, this.config.encryptionKey);
+    const secret = decryptSecret(secretEncrypted, this.config.encryptionKey, 'the authenticator setup secret');
     const qrSvg = await QRCode.toString(otpauthUri(secret, account), { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
     return { qrSvg, secret: groupSecret(secret) };
   }
@@ -43,7 +43,7 @@ export class TwoFactorService {
    * any older one. Returns the new recovery codes, shown once.
    */
   async enable(userId: string, secretEncrypted: string, code: unknown): Promise<string[]> {
-    const secret = decryptSecret(secretEncrypted, this.config.encryptionKey);
+    const secret = decryptSecret(secretEncrypted, this.config.encryptionKey, 'the authenticator setup secret');
     const step = verifyTotp(secret, code);
     if (step === null) throw new BadRequestException("That code doesn't match. Check the time on your phone and try the newest code.");
     const codes = newRecoveryCodes();

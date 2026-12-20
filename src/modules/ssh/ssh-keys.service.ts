@@ -109,9 +109,9 @@ export class SshKeysService {
 
   /** The decrypted private key, for opening connections only. */
   async privateKey(id: string | Types.ObjectId): Promise<string> {
-    const doc = await this.model.findById(id).select('privateKeyEncrypted').lean().exec();
+    const doc = await this.model.findById(id).select('name privateKeyEncrypted').lean().exec();
     if (!doc) throw new NotFoundException('SSH key not found');
-    return decryptSecret(doc.privateKeyEncrypted, this.config.encryptionKey);
+    return decryptSecret(doc.privateKeyEncrypted, this.config.encryptionKey, `the SSH key "${doc.name}"`);
   }
 
   /** Servers, and Projects whose app clones with a key. */

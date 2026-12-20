@@ -346,11 +346,11 @@ export class ProjectsService {
    */
   async revealApiKey(id: string): Promise<{ apiKey: string | null; reason?: 'revoked' | 'not-kept' }> {
     if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Project not found');
-    const project = await this.projectModel.findById(id).select('+apiKeyEncrypted apiKeyId').lean().exec();
+    const project = await this.projectModel.findById(id).select('+apiKeyEncrypted apiKeyId name').lean().exec();
     if (!project) throw new NotFoundException('Project not found');
     if (!project.apiKeyId) return { apiKey: null, reason: 'revoked' };
     if (!project.apiKeyEncrypted) return { apiKey: null, reason: 'not-kept' };
-    const apiKey = decryptSecret(project.apiKeyEncrypted, this.config.encryptionKey);
+    const apiKey = decryptSecret(project.apiKeyEncrypted, this.config.encryptionKey, `the API key of Project "${project.name}"`);
     // A stale copy (should not happen) must never be handed out as the current key
     if (!apiKey.startsWith(`dr_live_${project.apiKeyId}.`)) return { apiKey: null, reason: 'not-kept' };
     return { apiKey };

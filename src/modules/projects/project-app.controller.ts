@@ -11,6 +11,7 @@ import { SshKeysService } from '../ssh/ssh-keys.service';
 import { DnsService } from '../dns/dns.service';
 import { checked, errorText, pageLocals, redirectWithSession, session, setFlash, str, strList } from '../../common/methods/admin-page';
 import { repoHost } from '../../common/methods/deploy-validators';
+import { SecretDecryptError } from '../../common/methods/crypto.util';
 import { Area } from '../../common/decorators/area.decorator';
 import { AdminAuthService } from '../admin-auth/services/admin-auth.service';
 import { AdminRateLimiterService } from '../admin-auth/services/admin-rate-limiter.service';
@@ -248,6 +249,7 @@ export class ProjectAppController {
       return res.status(200).json({ name: file.name, content: file.content });
     } catch (err) {
       if (err instanceof NotFoundException) return res.status(404).json({ message: 'Env file not found' });
+      if (err instanceof SecretDecryptError) return res.status(409).json({ message: err.message });
       return res.status(500).json({ message: 'The env file could not be decrypted. Paste it again to replace it.' });
     }
   }
