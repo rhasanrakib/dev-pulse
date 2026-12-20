@@ -180,6 +180,11 @@ export class AppConfigService {
     return this.env.ALLOW_CUSTOM_WEBHOOK_HOSTS;
   }
 
+  /** TWO_FACTOR_ENABLED: whether signing in needs an authenticator code. */
+  get twoFactorEnabled(): boolean {
+    return this.env.TWO_FACTOR_ENABLED;
+  }
+
   get deployStepTimeoutMs(): number {
     return this.env.DEPLOY_STEP_TIMEOUT_MS;
   }

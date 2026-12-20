@@ -90,6 +90,14 @@ export class AdminAuthController {
     }
 
     await this.rateLimiter.reset(ip);
+
+    if (!this.twoFactor.enabled) {
+      // TWO_FACTOR_ENABLED=false: the password is enough
+      await this.rateLimiter.clear('login-account', perAccount);
+      const pending: PendingSignIn = { id: String(user._id), v: user.sessionVersion ?? 0, at: Date.now(), tries: 0, account: perAccount, step: 'verify' };
+      return res.redirect((await this.finish(req, pending)) ? '/dashboard' : '/login');
+    }
+
     // The password was right; the authenticator comes next (set up first if there is none)
     session.pendingSignIn = {
       id: String(user._id),
@@ -104,6 +112,7 @@ export class AdminAuthController {
 
   /** The half-finished sign-in in this session, if it is still fresh. */
   private pending(req: Request, step: PendingSignIn['step']): PendingSignIn | null {
+    if (!this.twoFactor.enabled) return null; // no code steps while TWO_FACTOR_ENABLED=false
     const p = (req as any).session?.pendingSignIn as PendingSignIn | undefined;
     if (!p || p.step !== step || Date.now() - p.at > PENDING_MS) return null;
     return p;

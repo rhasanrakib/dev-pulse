@@ -33,6 +33,7 @@ export class AccountController {
    * change to the authenticator itself. Null when both are right, else why.
    */
   private async confirm(me: CurrentUser, body: Record<string, string>): Promise<string | null> {
+    if (!this.twoFactor.enabled) return 'Authenticators are turned off on this Dev Pulse (TWO_FACTOR_ENABLED=false)';
     if (await this.limiter.isOver('account-confirm', me.id, 10)) return 'Too many wrong attempts. Try again in 15 minutes.';
     const passwordOk = await this.auth.checkPassword(me.id, typeof body.currentPassword === 'string' ? body.currentPassword : '');
     const codeOk = passwordOk && (await this.twoFactor.verify(me.id, body.code)) !== null;
@@ -75,7 +76,7 @@ export class AccountController {
 
   @Get('authenticator')
   async newAuthenticatorPage(@Req() req: Request, @Res() res: Response) {
-    const secret = this.newSetup(req);
+    const secret = this.twoFactor.enabled ? this.newSetup(req) : null;
     if (!secret) return res.redirect('/account');
     res.setHeader('Cache-Control', 'no-store');
     return res.render('auth/setup', {
@@ -90,7 +91,7 @@ export class AccountController {
 
   @Post('authenticator')
   async saveNewAuthenticator(@Req() req: Request, @Res() res: Response, @Body() body: Record<string, string>) {
-    const secret = this.newSetup(req);
+    const secret = this.twoFactor.enabled ? this.newSetup(req) : null;
     if (!secret) return res.redirect('/account');
     try {
       const codes = await this.twoFactor.enable(current(req).id, secret, body.code);
@@ -122,6 +123,7 @@ export class AccountController {
       summary: accessSummary(me.access),
       passwordMin: PASSWORD_MIN,
       recoveryLeft: user.recoveryCodes?.length ?? 0,
+      twoFactorEnabled: this.twoFactor.enabled,
     });
   }
 

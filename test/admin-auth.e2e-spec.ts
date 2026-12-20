@@ -247,4 +247,55 @@ describe('Admin Authentication & Session (e2e)', () => {
     expect(lastRes.status).toBe(429);
     expect(lastRes.text).toContain('Too many sign-in attempts');
   });
+
+  describe('with TWO_FACTOR_ENABLED=false', () => {
+    // An own property shadows the class getter; deleting it turns 2FA back on
+    const turnOn = () => delete (configService as any).twoFactorEnabled;
+    beforeEach(() => {
+      Object.defineProperty(configService, 'twoFactorEnabled', { get: () => false, configurable: true });
+    });
+    afterEach(turnOn);
+
+    it('signs in with the password alone, even a User without an authenticator', async () => {
+      const email = 'e2e-auth-no-2fa@example.test';
+      const password = 'e2e user correct horse battery';
+      await ensureUser(app, email, password, 'viewer', ROLE_PRESETS.viewer);
+      await adminUserModel.updateOne({ email }, { $set: { totp: null } });
+
+      const agent = request.agent(app.getHttpServer());
+      const csrf = extractCsrf((await agent.get('/login')).text);
+      const res = await agent.post('/login').type('form').send({ email, password, _csrf: csrf });
+      expect(res.status).toBe(302);
+      expect(res.headers.location).toBe('/dashboard');
+      expect((await agent.get('/dashboard')).status).toBe(200);
+
+      // No code steps, and no authenticator on the Account page
+      expect((await agent.get('/login/verify')).headers.location).toBe('/login');
+      expect((await agent.get('/login/setup')).headers.location).toBe('/login');
+      const account = await agent.get('/account');
+      expect(account.status).toBe(200);
+      expect(account.text).not.toContain('id="account-authenticator"');
+      await adminUserModel.deleteOne({ email });
+    });
+
+    it('still refuses a wrong password', async () => {
+      const agent = request.agent(app.getHttpServer());
+      const csrf = extractCsrf((await agent.get('/login')).text);
+      const res = await agent.post('/login').type('form').send({ email: E2E_OWNER.email, password: 'not the password', _csrf: csrf });
+      expect(res.status).toBe(200);
+      expect(res.text).toContain('Wrong email or password');
+    });
+
+    it('asks for the authenticator again once turned back on', async () => {
+      turnOn();
+      const email = 'e2e-auth-2fa-back-on@example.test';
+      const password = 'e2e user correct horse battery';
+      await ensureUser(app, email, password, 'viewer', ROLE_PRESETS.viewer);
+      const agent = request.agent(app.getHttpServer());
+      const csrf = extractCsrf((await agent.get('/login')).text);
+      const res = await agent.post('/login').type('form').send({ email, password, _csrf: csrf });
+      expect(res.headers.location).toBe('/login/verify');
+      await adminUserModel.deleteOne({ email });
+    });
+  });
 });

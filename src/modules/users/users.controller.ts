@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AdminAuthGuard } from '../admin-auth/guards/admin-auth.guard';
 import { CsrfGuard } from '../admin-auth/guards/csrf.guard';
@@ -85,6 +85,7 @@ export class UsersController {
       summary: (u: { access: unknown }) => accessSummary(normalizeAccess(u.access)),
       roleLabels: ROLE_LABELS,
       now: Date.now(),
+      twoFactorEnabled: this.twoFactor.enabled,
     });
   }
 
@@ -205,6 +206,7 @@ export class UsersController {
   @Post(':id/authenticator/reset')
   async resetAuthenticator(@Param('id') id: string, @Req() req: Request, @Res() res: Response) {
     try {
+      if (!this.twoFactor.enabled) throw new BadRequestException('Authenticators are turned off on this Dev Pulse (TWO_FACTOR_ENABLED=false)');
       const user = await this.users.checkAuthenticatorReset(current(req), id);
       await this.twoFactor.reset(String(user._id));
       setFlash(req, { success: `Reset the authenticator of ${user.name || user.email}. They are signed out, and set up a new one when they next sign in.` });

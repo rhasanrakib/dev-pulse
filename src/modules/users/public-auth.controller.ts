@@ -91,9 +91,15 @@ export class PublicAuthController {
     }
     try {
       const active = await this.users.acceptInvite(body.token, body.name, body.password);
-      // Every User has an authenticator: set it up before the first sign-in completes
       await new Promise<void>((done) => session(req).regenerate(() => done()));
       const s = session(req);
+      if (!this.twoFactor.enabled) {
+        // TWO_FACTOR_ENABLED=false: no authenticator to set up, so sign in with the new password
+        s.flash = { success: 'Your account is ready. Sign in with your email and password.' };
+        await new Promise<void>((done) => s.save(() => done()));
+        return res.redirect(303, '/login');
+      }
+      // Every User has an authenticator: set it up before the first sign-in completes
       s.pendingSignIn = {
         id: String(active._id),
         v: active.sessionVersion ?? 0,

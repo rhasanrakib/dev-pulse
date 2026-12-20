@@ -44,7 +44,7 @@
               <td class="sm"><%= roleLabels[u.role] || u.role %></td>
               <td class="sm text-2 hide-sm users-access"><%= summary(u) %></td>
               <td>
-                <% if (u.status === 'active' && !u.totp) { %><%- include('../../partials/status', { tone: 'is-off', text: 'No authenticator yet' }) %>
+                <% if (twoFactorEnabled && u.status === 'active' && !u.totp) { %><%- include('../../partials/status', { tone: 'is-off', text: 'No authenticator yet' }) %>
                 <% } else if (u.status === 'active') { %><%- include('../../partials/status', { tone: 'is-live', text: 'Active' }) %>
                 <% } else if (expired) { %><%- include('../../partials/status', { tone: 'is-warn', text: 'Invite expired' }) %>
                 <% } else { %><%- include('../../partials/status', { tone: 'is-off', text: 'Invited' }) %><% } %>
@@ -65,7 +65,7 @@
                         <button type="submit" class="btn btn-ghost btn-sm" data-reset="<%= u.email %>"><%= mail.ready ? 'Send reset link' : 'Reset link' %></button>
                       </form>
                     <% } %>
-                    <% if (!isMe && u.totp) { %>
+                    <% if (twoFactorEnabled && !isMe && u.totp) { %>
                       <button type="button" class="btn btn-ghost btn-sm" data-dialog-open="#reset-2fa-<%= id %>">Reset authenticator</button>
                     <% } %>
                     <% if (!isMe) { %>
@@ -82,7 +82,7 @@
   </section>
 
   <% users.forEach(function(u) { var id = String(u._id); if (id === me.id || !can('admin', 'manage') || (u.role === 'owner' && me.role !== 'owner')) return; %>
-    <% if (u.totp) { %>
+    <% if (twoFactorEnabled && u.totp) { %>
       <dialog class="dialog" id="reset-2fa-<%= id %>" aria-labelledby="reset-2fa-title-<%= id %>">
         <div class="dialog-head"><h2 id="reset-2fa-title-<%= id %>">Reset the authenticator of <%= u.name || u.email %>?</h2></div>
         <div class="dialog-body"><p>Do this when they lost their phone and their recovery codes. They are signed out everywhere and set up a new authenticator at their next sign-in, so make sure the request really comes from them.</p></div>

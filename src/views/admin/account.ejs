@@ -89,6 +89,7 @@
         </div>
       </form>
 
+      <% if (twoFactorEnabled) { %>
       <section class="panel" id="account-authenticator">
         <div class="panel-head"><h2>Authenticator</h2><%- include('../partials/status', { tone: 'is-live', text: 'On' }) %></div>
         <div class="panel-body stack">
@@ -116,6 +117,7 @@
           </form>
         </div>
       </section>
+      <% } %>
 
       <section class="panel" id="account-sessions">
         <div class="panel-head"><h2>Sessions</h2></div>

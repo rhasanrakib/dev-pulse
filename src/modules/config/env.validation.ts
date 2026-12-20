@@ -198,6 +198,21 @@ export class EnvironmentVariables {
   @IsOptional()
   ALLOW_CUSTOM_WEBHOOK_HOSTS: boolean = false;
 
+  /**
+   * Whether signing in needs an authenticator code. On unless set to
+   * false/0/off/no; turning it off keeps every User's saved authenticator,
+   * so turning it back on asks for the same codes again.
+   */
+  @IsBoolean()
+  // The raw value: implicit conversion has already turned "false" into true
+  @Transform(({ obj }) => {
+    const raw = obj.TWO_FACTOR_ENABLED;
+    if (raw === undefined || raw === null || String(raw).trim() === '') return true;
+    return !['false', '0', 'off', 'no'].includes(String(raw).trim().toLowerCase());
+  })
+  @IsOptional()
+  TWO_FACTOR_ENABLED: boolean = true;
+
   /** Longest a single deployment step (clone, build, transfer…) may run. */
   @IsInt()
   @Min(10000)

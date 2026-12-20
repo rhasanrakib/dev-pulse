@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import QRCode from 'qrcode';
@@ -18,14 +18,28 @@ import type { AuthenticatorSetupView } from '../interfaces/two-factor.interface'
 
 /**
  * The authenticator app every User must have: setting it up, checking its
- * codes, recovery codes, and resetting it when a phone is lost.
+ * codes, recovery codes, and resetting it when a phone is lost. With
+ * TWO_FACTOR_ENABLED=false nobody is asked for it (see `enabled`).
  */
 @Injectable()
-export class TwoFactorService {
+export class TwoFactorService implements OnModuleInit {
+  private readonly logger = new Logger(TwoFactorService.name);
+
   constructor(
     @InjectModel(AdminUser.name) private readonly users: Model<AdminUserDocument>,
     private readonly config: AppConfigService,
   ) {}
+
+  onModuleInit() {
+    if (!this.enabled) {
+      this.logger.warn('TWO_FACTOR_ENABLED=false: signing in needs only a password. Turn it back on for production.');
+    }
+  }
+
+  /** Whether signing in needs an authenticator code (TWO_FACTOR_ENABLED). */
+  get enabled(): boolean {
+    return this.config.twoFactorEnabled;
+  }
 
   /** A new secret, encrypted, to keep in the session until it is confirmed. */
   newSetup(): string {

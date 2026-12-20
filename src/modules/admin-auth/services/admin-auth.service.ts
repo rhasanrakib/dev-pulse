@@ -7,6 +7,7 @@ import { normalizeAccess } from '../../../common/methods/access';
 import type { Access, Role } from '../../../common/interfaces/access.interface';
 import { normalizeEmail } from '../../../common/methods/auth-token';
 import type { CurrentUser, SessionUser } from '../interfaces/admin-user.interface';
+import { AppConfigService } from '../../config/app-config.service';
 
 const HASH_OPTIONS = { type: argon2.argon2id } as const;
 
@@ -22,6 +23,7 @@ export class AdminAuthService {
   constructor(
     @InjectModel(AdminUser.name)
     private readonly adminUserModel: Model<AdminUserDocument>,
+    private readonly config: AppConfigService,
   ) {}
 
   hashPassword(password: string): Promise<string> {
@@ -80,8 +82,10 @@ export class AdminAuthService {
       .findById(s.id)
       .select('email name role access status sessionVersion totp.enabledAt')
       .lean<{ email?: string; name: string | null; role: Role; access: Access; status: string; sessionVersion?: number; totp?: { enabledAt?: Date } | null }>();
+    if (!user || user.status !== 'active' || (user.sessionVersion ?? 0) !== s.v) return null;
     // Every session must have passed the authenticator step, so a User without one is signed out
-    if (!user || user.status !== 'active' || (user.sessionVersion ?? 0) !== s.v || !user.totp?.enabledAt) return null;
+    // (unless TWO_FACTOR_ENABLED=false, when the password alone signs in)
+    if (this.config.twoFactorEnabled && !user.totp?.enabledAt) return null;
     return {
       id: s.id,
       email: user.email ?? null,
