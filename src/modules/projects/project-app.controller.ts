@@ -228,8 +228,9 @@ export class ProjectAppController {
 
   /**
    * An env file's values, after the admin types their password again (every
-   * time). JSON for env-reveal.js; never cached. Who looked at which file is
-   * logged, never the values.
+   * time). JSON for env-reveal.js and env-editor.js (`purpose=edit`, to load
+   * them into the editor); never cached. Who looked at which file, and why,
+   * is logged, never the values.
    */
   @Post(':id/app/env-files/:fileId/reveal')
   async revealEnvFile(@Param('id') id: string, @Param('fileId') fileId: string, @Req() req: Request, @Res() res: Response, @Body() body: any) {
@@ -245,7 +246,8 @@ export class ProjectAppController {
     }
     try {
       const file = await this.apps.revealEnvFile(id, fileId);
-      this.logger.log(`Env file ${file.name} of Project ${id} shown to user ${me.id}`);
+      const why = body?.purpose === 'edit' ? 'opened for editing by' : 'shown to';
+      this.logger.log(`Env file ${file.name} of Project ${id} ${why} user ${me.id}`);
       return res.status(200).json({ name: file.name, content: file.content });
     } catch (err) {
       if (err instanceof NotFoundException) return res.status(404).json({ message: 'Env file not found' });

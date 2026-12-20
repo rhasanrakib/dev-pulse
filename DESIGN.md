@@ -310,7 +310,7 @@ Ground-tinted, bordered 12px mono blocks. Several snippets share one slot: CSS s
 A table panel can open with a filter bar: a wrapping row of auto-width selects and a fluid search input, 12px by 16px, above a hairline. Selects carry `data-auto-submit` so a choice applies at once (a Filter button covers no-JS). Below a long table, a pager row on a hairline gives a tertiary count on the left and small Newer / Older buttons on the right.
 
 ### Segmented control
-Two or three sibling views of one page (Compose's Email and SMS) are links in a Surface Sunken track with a 2px inset. The current link (`aria-current="page"`) is a white chip with a hairline shadow; the rest are Ink Secondary.
+Two or three sibling views of one page (Compose's Email and SMS) are links in a Surface Sunken track with a 2px inset. The current link (`aria-current="page"`) is a white chip with a hairline shadow; the rest are Ink Secondary. Views switched in place, without a page load (the env editor's Plain / Attributes), are `<button type="button">`s marked with `aria-pressed="true"` instead, at 12px when they sit in a field's label row.
 
 ### Log viewer (signature)
 Live build and command output (`.log-viewer`): a toolbar row on a hairline with the stream state ("Connecting…", "Live", "Finished") on the left and a **Follow** checkbox and Download on the right, above a Ground-tinted 12px mono `<pre class="log">` capped at 70vh. Output arrives over Server-Sent Events from `log-stream.js` (`data-log-viewer`, `data-src`); scrolling up stops following, and ticking Follow jumps back to the end. `data-reload-on-end` reloads the page when the stream ends so the final status shows. Deployment steps (`[data-step-key]`), targets (`[data-target-id]`) and the header pill (`[data-deploy-status]`) update live from `state` events.
@@ -328,7 +328,10 @@ Invite and edit User forms set access with a table (`.access-grid`): one row per
 The sign-in card widens to 460px for setup: a numbered list (install an app, scan, type a code). The QR code is a server-drawn SVG in a 184px white tile with a 1px border; the typed-in key sits behind a `<details>` "Can't scan it?". Code fields are mono, large and letter-spaced, `autocomplete="one-time-code"`. Recovery codes show once as a two-column mono grid on Surface Sunken with Copy and "I saved them, continue".
 
 ### Secrets shown on request
-A secret that can be shown again (env file values) sits behind a ghost button with a lock icon. It opens a wide dialog that asks for the password; the values then replace the field in a scrollable `.code` block with Copy, and closing the dialog clears them.
+A secret that can be shown again (env file values) sits behind a ghost button with a lock icon. It opens a wide dialog that asks for the password; the values then replace the field, as a Key / Value table or a scrollable `.code` block (a Plain / Attributes switch, remembered with the editor's), with Copy, and closing the dialog clears them.
+
+### Env editor
+An env file is edited in two synced views over one textarea (`env-editor.js`): **Plain**, the file as text, and **Attributes**, a bordered table of mono Key input, Value textarea (one row, growing to eight lines) and a ghost remove button, with **Add variable** and a tertiary count in its foot. Pasting `KEY=value` lines into a key field makes a row of each. Lines nobody changed are written back as they were, comments included; an edited value is quoted only when it needs it. A saved file's editor starts locked behind a neutral callout with a lock icon and a password field: unlocking loads the values (logged), and closing the edit row forgets them. Without JS only the textarea shows, where blank keeps the saved values.
 
 ### View-only pages
 When a User can view an Area but not manage it, the page starts with a quiet line, a lock icon and "View only: you can see … but not change it", and `.main.is-readonly` hides its POST forms, dialog openers and "new" links. The server refuses changes anyway, with a 403 page that says what is missing.

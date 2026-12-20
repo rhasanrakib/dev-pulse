@@ -642,6 +642,33 @@ fieldset.field > .check input { margin-top: 2px; }
 /* Env file values */
 .dialog.dialog-wide { width: min(720px, calc(100vw - 32px)); max-width: none; }
 .env-values { max-height: 50vh; overflow: auto; white-space: pre; margin: 0; }
+.stack-sm > .env-values, .env-values-table { align-self: stretch; }
+.env-values-table { max-height: 50vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.env-value-cell { white-space: pre-wrap; word-break: break-all; }
+
+/* Env file editor: Plain / Attributes */
+.seg button {
+  padding: 4px 12px; border: 0; border-radius: 4px; background: transparent; cursor: pointer;
+  font: inherit; font-size: var(--fs-sm); font-weight: 500; color: var(--text-2);
+}
+.seg button:hover { color: var(--text); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.06); }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.env-editor-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.env-editor-head .seg button { padding: 2px 10px; font-size: var(--fs-xs); }
+.env-unlock .callout-body > * + * { margin-top: 8px; }
+.env-unlock-row { flex-wrap: nowrap; }
+.env-unlock-row .input { flex: 1; min-width: 0; }
+.env-attrs { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.env-attrs-table th, .env-attrs-table td { padding: 6px 8px; vertical-align: top; }
+.env-attrs-table th { padding-top: 7px; padding-bottom: 7px; }
+.env-attrs-table .env-key-cell { width: 40%; }
+.env-attrs-table td.actions { width: 1%; padding-left: 0; }
+.env-attrs-table .input, .env-attrs-table .textarea { font-size: var(--fs-xs); }
+.env-attrs-table .textarea.env-value { min-height: 34px; resize: vertical; }
+.env-attrs-table tbody tr:hover td { background: transparent; }
+.env-attrs-table .input.is-invalid { border-color: var(--error); }
+.env-attrs-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px; border-top: 1px solid var(--border); }
 
 /* Authenticator */
 .auth-card-wide { max-width: 460px; }

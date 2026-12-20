@@ -1,11 +1,54 @@
-<%# Env file fields. Locals: f (existing file or null), prefix (unique id prefix) %>
+<%# Env file fields. Locals: f (existing file or null), prefix (unique id prefix), unlockUrl (existing files: the reveal URL that loads the values for editing) %>
 <div class="field">
   <label for="<%= prefix %>-name" class="label">File name<span class="req" aria-hidden="true">*</span></label>
   <input type="text" class="input mono" id="<%= prefix %>-name" name="name" value="<%= f ? f.name : '.env' %>" required maxlength="64">
 </div>
-<div class="field">
-  <label for="<%= prefix %>-content" class="label">Content<% if (!f) { %><span class="req" aria-hidden="true">*</span><% } %></label>
-  <textarea class="textarea mono" id="<%= prefix %>-content" name="content" rows="<%= f ? 6 : 8 %>" spellcheck="false" autocomplete="off" placeholder="<%= f ? 'Configured. Leave blank to keep the current values; paste the whole file to replace them.' : 'DATABASE_URL=…\nJWT_SECRET=…' %>" <%= f ? '' : 'required' %>></textarea>
+<%# Without JS only the textarea shows (blank keeps the saved values); env-editor.js adds the Plain / Attributes views and, for a saved file, the unlock step %>
+<div class="field env-editor" data-env-editor<% if (f) { %> data-env-unlock-url="<%= locals.unlockUrl %>"<% } %>>
+  <div class="env-editor-head">
+    <label for="<%= prefix %>-content" class="label" data-env-label>Content<% if (!f) { %><span class="req" aria-hidden="true">*</span><% } %></label>
+    <span class="seg" role="group" aria-label="Editor view" data-env-views hidden>
+      <button type="button" data-env-view="plain" aria-pressed="false">Plain</button>
+      <button type="button" data-env-view="attrs" aria-pressed="true">Attributes</button>
+    </span>
+  </div>
+  <% if (f) { %>
+    <div class="callout env-unlock" data-env-unlock hidden>
+      <%- include('../../../partials/icon', { name: 'lock', size: 16 }) %>
+      <div class="callout-body">
+        <p class="sm">The values are hidden. Type your password to load them for editing; who opened them, and when, is logged.</p>
+        <div class="row env-unlock-row">
+          <input type="password" class="input" aria-label="Your password" autocomplete="current-password" data-env-unlock-password>
+          <button type="button" class="btn btn-sm" data-env-unlock-submit>Edit values</button>
+        </div>
+        <p class="sm text-error" role="alert" data-env-unlock-error hidden></p>
+        <p class="help">Only changing the name or where the file is used? Save without opening the values.</p>
+      </div>
+    </div>
+  <% } %>
+  <div data-env-plain>
+    <textarea class="textarea mono" id="<%= prefix %>-content" name="content" rows="<%= f ? 6 : 8 %>" spellcheck="false" autocomplete="off" placeholder="<%= f ? 'Configured. Leave blank to keep the current values; paste the whole file to replace them.' : 'DATABASE_URL=…\nJWT_SECRET=…' %>" <%= f ? '' : 'required' %>></textarea>
+  </div>
+  <div class="env-attrs" data-env-attrs hidden>
+    <div class="table-wrap">
+      <table class="table env-attrs-table">
+        <thead><tr><th scope="col">Key</th><th scope="col">Value</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
+        <tbody data-env-rows></tbody>
+      </table>
+    </div>
+    <div class="env-attrs-foot">
+      <button type="button" class="btn btn-sm" data-env-add><%- include('../../../partials/icon', { name: 'plus', size: 14 }) %>Add variable</button>
+      <span class="xs muted" data-env-count></span>
+    </div>
+    <template data-env-row>
+      <tr>
+        <td class="env-key-cell"><input type="text" class="input mono" aria-label="Key" spellcheck="false" autocomplete="off" placeholder="KEY" data-env-key></td>
+        <td><textarea class="textarea mono env-value" rows="1" aria-label="Value" spellcheck="false" autocomplete="off" placeholder="value" data-env-value></textarea></td>
+        <td class="actions"><button type="button" class="btn btn-ghost btn-ghost-danger btn-sm" data-env-remove><%- include('../../../partials/icon', { name: 'close', size: 14 }) %><span class="visually-hidden">Remove</span></button></td>
+      </tr>
+    </template>
+  </div>
+  <p class="sm text-error" role="alert" data-env-error hidden></p>
 </div>
 <label class="check"><input type="checkbox" name="runtime" value="on" <%= !f || f.runtime ? 'checked' : '' %>><span>Use at runtime</span></label>
 <div class="field">

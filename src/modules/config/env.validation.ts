@@ -194,7 +194,7 @@ export class EnvironmentVariables {
   SMTP_TIMEOUT_MS: number = 30000;
 
   @IsBoolean()
-  @Transform(({ value }) => value === 'true' || value === true)
+  @Transform(({ obj }) => envFlag(obj.ALLOW_CUSTOM_WEBHOOK_HOSTS, false))
   @IsOptional()
   ALLOW_CUSTOM_WEBHOOK_HOSTS: boolean = false;
 
@@ -204,12 +204,7 @@ export class EnvironmentVariables {
    * so turning it back on asks for the same codes again.
    */
   @IsBoolean()
-  // The raw value: implicit conversion has already turned "false" into true
-  @Transform(({ obj }) => {
-    const raw = obj.TWO_FACTOR_ENABLED;
-    if (raw === undefined || raw === null || String(raw).trim() === '') return true;
-    return !['false', '0', 'off', 'no'].includes(String(raw).trim().toLowerCase());
-  })
+  @Transform(({ obj }) => envFlag(obj.TWO_FACTOR_ENABLED, true))
   @IsOptional()
   TWO_FACTOR_ENABLED: boolean = true;
 
@@ -259,6 +254,22 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   APP_URL?: string;
+}
+
+/**
+ * A true/false variable from its raw text: true/1/on/yes or false/0/off/no,
+ * any case; unset or blank gives `fallback`. Boolean @Transforms must read the
+ * raw value from `obj`: implicit conversion has already turned "false" into
+ * true by the time `value` arrives. Anything else is left as text, so
+ * @IsBoolean rejects it with a clear error.
+ */
+export function envFlag(raw: unknown, fallback: boolean): boolean | string {
+  if (typeof raw === 'boolean') return raw;
+  const text = raw === undefined || raw === null ? '' : String(raw).trim().toLowerCase();
+  if (!text) return fallback;
+  if (['true', '1', 'on', 'yes'].includes(text)) return true;
+  if (['false', '0', 'off', 'no'].includes(text)) return false;
+  return String(raw);
 }
 
 export function parseEncryptionKey(rawKey: string): Buffer {

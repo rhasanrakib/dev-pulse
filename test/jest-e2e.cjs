@@ -3,6 +3,7 @@ module.exports = {
   testEnvironment: 'node',
   rootDir: '.',
   testRegex: '.e2e-spec.ts$',
+  setupFiles: ['<rootDir>/support/e2e-env.cjs'],
   transform: {
     '^.+\\.(t|j)s$': [
       'ts-jest',

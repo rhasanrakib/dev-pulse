@@ -1,5 +1,7 @@
 // Env files: "Show values" asks for the password every time, fetches the
 // values with the page's CSRF token, and forgets them when the dialog closes.
+// The values show as Plain text or as an Attributes table (parsed by
+// env-editor.js, loaded first); the choice is shared with the editor.
 // Static file because the Content-Security-Policy forbids inline scripts.
 (function () {
   document.querySelectorAll('[data-env-reveal]').forEach(function (dialog) {
@@ -11,9 +13,56 @@
     var values = dialog.querySelector('[data-env-reveal-values]');
     var copy = dialog.querySelector('[data-env-reveal-copy]');
     var submit = dialog.querySelector('[data-env-reveal-submit]');
+    var views = dialog.querySelector('[data-env-reveal-views]');
+    var attrs = dialog.querySelector('[data-env-reveal-attrs]');
+    var rows = dialog.querySelector('[data-env-reveal-rows]');
+
+    function showView(view) {
+      views.querySelectorAll('[data-env-reveal-view]').forEach(function (b) {
+        b.setAttribute('aria-pressed', String(b.getAttribute('data-env-reveal-view') === view));
+      });
+      values.hidden = view !== 'plain';
+      attrs.hidden = view !== 'attrs';
+    }
+
+    function fillRows(content) {
+      rows.textContent = '';
+      var env = window.DevPulseEnv;
+      var vars = env ? env.parse(content).filter(env.isVar) : [];
+      vars.forEach(function (it) {
+        var tr = document.createElement('tr');
+        var key = document.createElement('td');
+        key.className = 'mono name';
+        key.textContent = it.key;
+        var value = document.createElement('td');
+        value.className = 'mono env-value-cell';
+        value.textContent = it.value;
+        tr.appendChild(key);
+        tr.appendChild(value);
+        rows.appendChild(tr);
+      });
+      if (!vars.length) {
+        var empty = document.createElement('tr');
+        var cell = document.createElement('td');
+        cell.colSpan = 2;
+        cell.className = 'muted';
+        cell.textContent = 'No KEY=value lines in this file. See Plain.';
+        empty.appendChild(cell);
+        rows.appendChild(empty);
+      }
+    }
+
+    views.addEventListener('click', function (event) {
+      var button = event.target.closest('[data-env-reveal-view]');
+      if (!button) return;
+      var view = button.getAttribute('data-env-reveal-view');
+      try { localStorage.setItem('devpulse.envView', view); } catch (e) { /* private mode */ }
+      showView(view);
+    });
 
     function reset() {
       values.textContent = '';
+      rows.textContent = '';
       password.value = '';
       result.hidden = true;
       copy.hidden = true;
@@ -44,6 +93,10 @@
           }
           password.value = '';
           values.textContent = data.content;
+          fillRows(data.content);
+          var stored = 'attrs';
+          try { stored = localStorage.getItem('devpulse.envView') === 'plain' ? 'plain' : 'attrs'; } catch (e) { /* private mode */ }
+          showView(stored);
           ask.hidden = true;
           submit.hidden = true;
           result.hidden = false;
